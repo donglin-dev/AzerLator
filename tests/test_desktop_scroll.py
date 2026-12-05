@@ -149,7 +149,7 @@ class WindowHeightTests(FullWindowCase):
                 window._fit()
                 self.assertEqual(top.winfo_height(), tallest, self.sizes(window))
         window._fit()
-        self.assertEqual(top.winfo_height(), cap, self.sizes(window))
+        self.assertEqual(top.winfo_height(), min(cap, tallest_window_the_system_gives()), self.sizes(window))
         self.assertEqual(top.winfo_width(), window._width)
 
     def test_getting_less_than_asked_once_does_not_spoil_later_sizes(self):
