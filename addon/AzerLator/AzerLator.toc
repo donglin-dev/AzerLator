@@ -1,7 +1,7 @@
 ## Interface: 16001
 ## Title: AzerLator
 ## IconTexture: Interface\AddOns\AzerLator\AzerLator
-## Version: 0.5.0
+## Version: 0.6.0
 ## X-License: MIT
 ## SavedVariables: AzerLatorSettings
 AzerLator.lua
