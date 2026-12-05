@@ -3,7 +3,14 @@ from datetime import timedelta
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from tkinter import ttk
+from unittest.mock import patch
 
+from small_screen import (
+    decoration_height,
+    outer_height_limited_to,
+    screen_description,
+    tallest_window_the_system_gives,
+)
 from test_desktop_usage import TODAY, DesktopSettingsCase, FakeStyle, FakeUsage
 from test_desktop_window import FakeLanguages
 
@@ -22,7 +29,7 @@ HEIGHT_CAP = 760
 WORK_MARGIN = 32
 NOTCH_PIXELS = 60
 CUT_SHORT = 60
-SMALL_SCREEN_SLACK = 28
+TALLEST_OUTER_WINDOW_ON_A_768_PIXEL_SCREEN = 788
 WEEK = tuple((TODAY - timedelta(days=offset), DayUsage(120, 61200, 7950, 1)) for offset in range(7))
 
 
@@ -61,6 +68,13 @@ class FullWindowCase(DesktopSettingsCase):
             self.pump(seconds)
         finally:
             self.root = real
+
+    def sizes(self, window):
+        top = window._top
+        return (
+            f"height limit {window._height_limit()}, correction {window._correction}, "
+            f"geometry {top.geometry()}, {screen_description(top)}"
+        )
 
     def px(self, window, value):
         return max(1, round(value * window._scale))
@@ -103,25 +117,57 @@ class WindowHeightTests(FullWindowCase):
         self.limit_work_area(3000)
         root, window = self.full_window()
         self.show_window(root, window)
+        top = window._top
+        expected = min(self.px(window, HEIGHT_CAP), tallest_window_the_system_gives())
         self.assertGreater(window._pad.winfo_reqheight(), self.px(window, HEIGHT_CAP))
-        self.assertEqual(window._top.winfo_height(), self.px(window, HEIGHT_CAP))
+        self.assertEqual(top.winfo_height(), expected, self.sizes(window))
         self.assertTrue(window._scrollbar.winfo_ismapped())
+
+    def test_window_on_a_screen_too_short_for_the_cap_takes_the_tallest_height_the_system_gives(self):
+        self.limit_work_area(3000)
+        root, window = self.full_window()
+        top = window._top
+        with outer_height_limited_to(top, TALLEST_OUTER_WINDOW_ON_A_768_PIXEL_SCREEN) as tallest:
+            self.assertLess(tallest, self.px(window, HEIGHT_CAP))
+            self.show_window(root, window)
+            self.assertEqual(top.winfo_height(), tallest, self.sizes(window))
+            self.assertTrue(window._scrollbar.winfo_ismapped())
+            for _ in range(3):
+                window._fit()
+                self.assertEqual(top.winfo_height(), tallest, self.sizes(window))
+            self.assertEqual(top.winfo_width(), window._width)
 
     def test_window_returns_to_its_height_after_the_system_cut_it_short(self):
         self.limit_work_area(3000)
         root, window = self.full_window()
         top = window._top
+        cap = self.px(window, HEIGHT_CAP)
+        with outer_height_limited_to(top, cap - CUT_SHORT + decoration_height()) as tallest:
+            self.assertEqual(tallest, cap - CUT_SHORT)
+            self.show_window(root, window)
+            for _ in range(3):
+                window._fit()
+                self.assertEqual(top.winfo_height(), tallest, self.sizes(window))
+        window._fit()
+        self.assertEqual(top.winfo_height(), cap, self.sizes(window))
+        self.assertEqual(top.winfo_width(), window._width)
+
+    def test_getting_less_than_asked_once_does_not_spoil_later_sizes(self):
+        self.limit_work_area(3000)
+        root, window = self.full_window()
+        top = window._top
         self.show_window(root, window)
         cap = self.px(window, HEIGHT_CAP)
-        width = top.maxsize()[0]
+        width, usual = top.maxsize()
         top.maxsize(width, cap - CUT_SHORT)
-        for _ in range(3):
+        with patch.object(window, "_height_limit", lambda: cap):
+            for _ in range(3):
+                window._fit()
+        self.assertEqual(top.winfo_height(), cap - CUT_SHORT, self.sizes(window))
+        top.maxsize(width, usual)
+        with outer_height_limited_to(top, TALLEST_OUTER_WINDOW_ON_A_768_PIXEL_SCREEN) as tallest:
             window._fit()
-        self.assertEqual(top.winfo_height(), cap - CUT_SHORT)
-        top.maxsize(width, cap + SMALL_SCREEN_SLACK)
-        window._fit()
-        self.assertEqual(top.winfo_height(), cap)
-        self.assertEqual(top.winfo_width(), window._width)
+            self.assertEqual(top.winfo_height(), tallest, self.sizes(window))
 
     def test_short_work_area_leaves_a_margin(self):
         self.limit_work_area(500)

@@ -102,6 +102,8 @@ WS_THICKFRAME = 0x00040000
 WS_MAXIMIZEBOX = 0x00010000
 WS_MINIMIZEBOX = 0x00020000
 WS_SYSMENU = 0x00080000
+WS_OVERLAPPEDWINDOW = 0x00CF0000
+WM_GETMINMAXINFO = 0x0024
 SWP_NOSIZE = 0x0001
 SWP_NOMOVE = 0x0002
 SWP_NOZORDER = 0x0004
@@ -112,6 +114,8 @@ HWND_NOTOPMOST = -2
 
 MONITOR_DEFAULTTONEAREST = 2
 SPI_GETWORKAREA = 0x0030
+SM_CXMAXTRACK = 59
+SM_CYMAXTRACK = 60
 SM_XVIRTUALSCREEN = 76
 SM_YVIRTUALSCREEN = 77
 OFFSCREEN_MARGIN = 3
@@ -142,6 +146,28 @@ class MonitorInfo(ct.Structure):
 _monitor_from_window = _bind("MonitorFromWindow", wt.HMONITOR, wt.HWND, wt.DWORD)
 _get_monitor_info = _bind("GetMonitorInfoW", wt.BOOL, wt.HMONITOR, ct.POINTER(MonitorInfo))
 _system_parameter = _bind("SystemParametersInfoW", wt.BOOL, wt.UINT, wt.UINT, ct.c_void_p, wt.UINT)
+
+
+class MinMaxInfo(ct.Structure):
+    _fields_ = [
+        ("reserved", wt.POINT), ("max_size", wt.POINT), ("max_position", wt.POINT),
+        ("min_track", wt.POINT), ("max_track", wt.POINT),
+    ]
+
+
+_send_message = _bind("SendMessageW", ct.c_ssize_t, wt.HWND, wt.UINT, wt.WPARAM, wt.LPARAM)
+_adjust_window_rect = _bind("AdjustWindowRectEx", wt.BOOL, ct.POINTER(wt.RECT), wt.DWORD, wt.BOOL, wt.DWORD)
+
+
+def tallest_height(handle: int) -> int | None:
+    decoration = wt.RECT()
+    if not _adjust_window_rect(ct.byref(decoration), WS_OVERLAPPEDWINDOW, False, 0):
+        return None
+    info = MinMaxInfo()
+    info.max_track.x = _system_metric(SM_CXMAXTRACK)
+    info.max_track.y = _system_metric(SM_CYMAXTRACK)
+    _send_message(handle, WM_GETMINMAXINFO, 0, ct.addressof(info))
+    return info.max_track.y - (decoration.bottom - decoration.top)
 
 
 def frame_handle(window: tk.Misc) -> int | None:
@@ -508,6 +534,9 @@ class DesktopWindow:
         limit = self._px(MAX_HEIGHT)
         if work is not None:
             limit = min(limit, work[3] - work[1] - self._px(WORK_MARGIN))
+        tallest = tallest_height(handle) if handle else None
+        if tallest is not None:
+            limit = min(limit, tallest)
         return max(limit, self._px(MIN_HEIGHT))
 
     def _show_scrollbar(self, overflowing: bool) -> None:
