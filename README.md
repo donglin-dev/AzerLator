@@ -6,19 +6,19 @@
 
 **Can't follow what your party is saying? AzerLingo translates World of Warcraft chat into your language as it comes in and shows it in a small overlay on top of the game.** Write a line in your own language and it turns that into English for your reply. Free and open source, for Windows on US realms.
 
-![The AzerLingo overlay sits at the upper left of the game screen with five chat lines translated into Chinese above their English originals; the game's own chat frame at the lower left shows the same five lines in English. The screenshots on this page use the Simplified Chinese interface](docs/images/hero.png)
+![The AzerLingo overlay sits at the upper left of the game screen with five chat lines translated into Spanish above their English originals; the game's own chat frame at the lower left shows the same five lines in English](docs/images/hero.en.png)
 
 ## What it does
 
 ### Chat comes in, the translation follows
 
-![Animation: an English line appears in the game's chat frame, the overlay first shows "Translating…" and a second or two later the translation takes its place](docs/images/live-translation.gif)
+![Animation: an English line appears in the game's chat frame, the overlay first shows "Translating…" and a second or two later the translation takes its place](docs/images/live-translation.en.gif)
 
 When someone talks in say, party, guild or a channel, the overlay first shows "Translating…" and then the translation, with the original line kept underneath. Common abbreviations such as `brb` are explained on the spot without going online. When a line uses game slang, an extra line under the translation explains it.
 
 ### Write replies in your own language
 
-<img src="docs/images/reply.png" width="520" alt="The overlay's Reply page: a draft in Chinese in the upper box, the English it was turned into in the preview box below, and the Copy English button at the lower right">
+<img src="docs/images/reply.en.png" width="520" alt="The overlay's Reply page: a draft in Spanish in the upper box, the English it was turned into in the preview box below, and the Copy English button at the lower right">
 
 On the Reply page, write a draft, click "Preview English", then "Copy English", go back to the game, paste and press Enter. Whether to send it, and what to send, is always up to you.
 

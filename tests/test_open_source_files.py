@@ -62,6 +62,9 @@ IMAGE_REFERENCE = re.compile(r"""(?:!\[[^\]]*\]\(|<img[^>]*src=")([^)"\s]+)""")
 IMAGE_WITH_ALT = re.compile(r"""!\[[^\]]+\]\([^)]+\)|<img[^>]*alt="[^"]+"[^>]*>""")
 ANY_IMAGE = re.compile(r"""!\[[^\]]*\]\([^)]+\)|<img[^>]*>""")
 MINIMUM_README_IMAGES = 6
+IMAGE_FOLDER = "docs/images"
+LOCALIZED_IMAGES = ("hero.{}.png", "live-translation.{}.gif", "reply.{}.png", "how-it-works.{}.svg", "main-window.{}.png")
+SHARED_IMAGES = frozenset({"color-block.png"})
 
 
 def read(name: str) -> str:
@@ -189,6 +192,24 @@ class ReadmeTests(unittest.TestCase):
             for reference in references:
                 with self.subTest(readme=name, image=reference):
                     self.assertTrue((ROOT / reference).is_file())
+
+    def test_each_readme_shows_the_images_made_for_its_language(self):
+        for language, name in READMES.items():
+            shown = {
+                reference.removeprefix(IMAGE_FOLDER + "/")
+                for reference in IMAGE_REFERENCE.findall(read(name)) if reference.startswith(IMAGE_FOLDER + "/")
+            }
+            expected = {template.format(language) for template in LOCALIZED_IMAGES} | SHARED_IMAGES
+            with self.subTest(readme=name):
+                self.assertEqual(shown, expected)
+
+    def test_image_folder_holds_only_images_that_a_readme_shows(self):
+        shown = {
+            reference for name in READMES.values()
+            for reference in IMAGE_REFERENCE.findall(read(name)) if reference.startswith(IMAGE_FOLDER + "/")
+        }
+        stored = {f"{IMAGE_FOLDER}/{path.name}" for path in (ROOT / IMAGE_FOLDER).iterdir()}
+        self.assertEqual(stored, shown)
 
     def test_every_image_in_a_readme_has_alt_text(self):
         for name in READMES.values():
