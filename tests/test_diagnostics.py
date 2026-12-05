@@ -84,7 +84,8 @@ class DiagnosticsTests(unittest.TestCase):
         self.assertIn("test_exception_messages_are_not_written", text)
 
     def test_replaces_user_profile_in_tracebacks(self):
-        profile = os.environ["USERPROFILE"]
+        profile = str(Path(__file__).resolve().parents[1])
+        self.enterContext(patch.dict(os.environ, {"USERPROFILE": profile}))
         self.configure()
         try:
             raise RuntimeError

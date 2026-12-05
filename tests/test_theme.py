@@ -8,6 +8,8 @@ from azerlingo import interface_text, theme
 from azerlingo.chat_source import CHANNELS
 from azerlingo.languages import UILanguage
 
+INSTALLED_FAMILY = "Times New Roman"
+
 
 def pixel(image, x, y):
     return "#{:02X}{:02X}{:02X}".format(*image.get(x, y))
@@ -58,11 +60,12 @@ class ThemeTests(TkCase):
         self.assertEqual(pixel(off, 5, 1), theme.NOTE)
 
     def test_styles_use_parchment_buttons_and_kai_tabs(self):
-        images = theme.install_styles(self.root, kai="KaiTi")
+        images = theme.install_styles(self.root, kai=INSTALLED_FAMILY)
         self.assertTrue(images)
         style = ttk.Style(self.root)
         tab_font = font.Font(root=self.root, font=style.lookup("Chat.TNotebook.Tab", "font"))
-        self.assertEqual(tab_font.cget("family"), "KaiTi")
+        self.assertIn(INSTALLED_FAMILY, font.families(self.root))
+        self.assertEqual(tab_font.cget("family"), INSTALLED_FAMILY)
         self.assertEqual(style.lookup("Action.TButton", "foreground").upper(), theme.GOLD)
         self.assertEqual(style.lookup("TCheckbutton", "background").upper(), theme.PARCHMENT)
 

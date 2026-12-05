@@ -7,6 +7,7 @@ from dataclasses import replace
 from pathlib import Path
 from unittest.mock import patch
 
+from roomy_window import give_room
 from tk_case import TkCase
 
 from azerlingo import desktop_window, interface_text
@@ -23,9 +24,9 @@ ICON = ROOT / "assets" / "icon" / "azerlingo.ico"
 EXECUTABLE = Path(r"C:\Program Files\AzerLingo\AzerLingo.exe")
 OFFICIAL = ("GPT-6 Luna  (gpt-6-luna)", "gpt-5-mini")
 DEMO_KEY = "demo-key-for-tests"
+MINIMUM_FIELD_WIDTH = 100
 GWL_EXSTYLE = -20
 WS_EX_TOPMOST = 0x00000008
-ROOMY_HEIGHT = 4000
 
 user = ct.WinDLL("user32")
 user.GetParent.argtypes = [wt.HWND]
@@ -89,7 +90,7 @@ class FakeService:
 class DesktopServiceCase(TkCase):
     def setUp(self):
         self.root = self.make_root()
-        self.enterContext(patch.object(desktop_window, "MAX_HEIGHT", ROOMY_HEIGHT))
+        give_room(self, self.root)
         self.service = FakeService()
         self.presence = Presence.WAITING
         self.window = self.make_window(service=self.service)
@@ -197,7 +198,7 @@ class ServiceSectionTests(DesktopServiceCase):
                 right = window._content.winfo_rootx() + window._content.winfo_width()
                 for field in (section.base_url, section.key, section.model, section.save_button):
                     self.assertLessEqual(field.winfo_rootx() + field.winfo_width(), right)
-                    self.assertGreater(field.winfo_width(), 100)
+                    self.assertGreater(field.winfo_width(), window._px(MINIMUM_FIELD_WIDTH))
                 self.close_root(root)
 
     def test_saved_address_is_shown_and_an_empty_one_hints_at_the_official_address(self):

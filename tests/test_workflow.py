@@ -118,12 +118,17 @@ class ChecksWorkflowTests(unittest.TestCase):
                 "actions/checkout@",
                 "python-version-file: packaging/python-version.txt",
                 "python -m pip install -e '.[dev]'",
+                "python -m pip install --require-hashes -r packaging/requirements-build.txt",
                 "python -m unittest discover -s tests",
                 "python -m ruff check .",
                 "python -m build",
             )
         ]
         self.assertEqual(positions, sorted(positions))
+
+    def test_packaging_tools_are_installed_so_no_test_module_is_skipped(self):
+        self.assertIn("pyinstaller==", (ROOT / "packaging/requirements-build.txt").read_text(encoding="utf-8"))
+        self.assertIn("requirements-build.txt", self.jobs["check"])
 
 
 class WorkflowTests(unittest.TestCase):

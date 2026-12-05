@@ -21,6 +21,8 @@ SCALES = (1.0, 1.25, 1.5)
 HEIGHT_CAP = 760
 WORK_MARGIN = 32
 NOTCH_PIXELS = 60
+CUT_SHORT = 60
+SMALL_SCREEN_SLACK = 28
 WEEK = tuple((TODAY - timedelta(days=offset), DayUsage(120, 61200, 7950, 1)) for offset in range(7))
 
 
@@ -104,6 +106,22 @@ class WindowHeightTests(FullWindowCase):
         self.assertGreater(window._pad.winfo_reqheight(), self.px(window, HEIGHT_CAP))
         self.assertEqual(window._top.winfo_height(), self.px(window, HEIGHT_CAP))
         self.assertTrue(window._scrollbar.winfo_ismapped())
+
+    def test_window_returns_to_its_height_after_the_system_cut_it_short(self):
+        self.limit_work_area(3000)
+        root, window = self.full_window()
+        top = window._top
+        self.show_window(root, window)
+        cap = self.px(window, HEIGHT_CAP)
+        width = top.maxsize()[0]
+        top.maxsize(width, cap - CUT_SHORT)
+        for _ in range(3):
+            window._fit()
+        self.assertEqual(top.winfo_height(), cap - CUT_SHORT)
+        top.maxsize(width, cap + SMALL_SCREEN_SLACK)
+        window._fit()
+        self.assertEqual(top.winfo_height(), cap)
+        self.assertEqual(top.winfo_width(), window._width)
 
     def test_short_work_area_leaves_a_margin(self):
         self.limit_work_area(500)

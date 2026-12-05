@@ -499,8 +499,8 @@ class DesktopWindow:
             extra_height = top.winfo_height() - height
             if not extra_width and not extra_height:
                 return
-            self._correction[0] -= extra_width
-            self._correction[1] -= extra_height
+            self._correction[0] = min(0, self._correction[0] - extra_width)
+            self._correction[1] = min(0, self._correction[1] - extra_height)
 
     def _height_limit(self) -> int:
         handle = frame_handle(self._top)

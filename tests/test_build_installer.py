@@ -284,7 +284,7 @@ class LicenseCollectionTests(unittest.TestCase):
     def setUp(self):
         directory = tempfile.TemporaryDirectory()
         self.addCleanup(directory.cleanup)
-        self.root = Path(directory.name)
+        self.root = Path(directory.name).resolve()
         self.source = self.root / "source"
         self.python_home = self.root / "python"
         self.site_packages = self.root / "venv" / "Lib" / "site-packages"
@@ -455,7 +455,7 @@ class BuildOrchestrationTests(unittest.TestCase):
     def setUp(self):
         directory = tempfile.TemporaryDirectory()
         self.addCleanup(directory.cleanup)
-        self.root = Path(directory.name)
+        self.root = Path(directory.name).resolve()
         self.repository = self.root / "repo"
         files = {
             "packaging/python-version.txt": "3.13.17\n",

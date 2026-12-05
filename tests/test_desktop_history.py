@@ -5,11 +5,10 @@ from dataclasses import replace
 from datetime import date, datetime
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from unittest.mock import patch
 
+from roomy_window import give_room
 from tk_case import TkCase
 
-from azerlingo import desktop_window
 from azerlingo.block_presence import Presence
 from azerlingo.desktop_history import HistoryAccess
 from azerlingo.desktop_state import (
@@ -25,7 +24,6 @@ from azerlingo.settings import Settings
 ROOT = Path(__file__).resolve().parents[1]
 ICON = ROOT / "assets" / "icon" / "azerlingo.ico"
 EXECUTABLE = Path(r"C:\Program Files\AzerLingo\AzerLingo.exe")
-ROOMY_HEIGHT = 4000
 
 
 def local(year, month, day, hour=12, minute=0, second=0):
@@ -89,7 +87,7 @@ class Dialogs:
 class DesktopHistoryCase(TkCase):
     def setUp(self):
         self.root = self.make_root()
-        self.enterContext(patch.object(desktop_window, "MAX_HEIGHT", ROOMY_HEIGHT))
+        give_room(self, self.root)
         self.data = Path(self.enterContext(TemporaryDirectory()))
         self.store = HistoryStore(self.data)
         self.saved = SavedSettings()
