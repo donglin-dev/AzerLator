@@ -2,11 +2,24 @@
 
 **English** | [简体中文](user-guide.zh-Hans.md) | [繁體中文](user-guide.zh-Hant.md) | [日本語](user-guide.ja.md)
 
-This guide supplements the [README](../README.md) and covers each feature in detail. Downloading the installer, verifying the checksum, and the risks and privacy notes you need to know before use are in the README. Please read the README first.
+This guide supplements the [README](../README.md) and covers each feature in detail. The README explains what AzerLingo is and how to download it and get started, so read the README first. The steps for verifying the checksum and the privacy details are in this guide.
 
 ## Install
 
-Download the installer from the [Releases page](../../../releases) of this project. The file is named like `AzerLingo-<version>-setup.exe`, for example `AzerLingo-0.5.0-setup.exe`. After downloading, verify the SHA256 checksum as described in the README section “Download and verify the checksum” before you run it.
+Download the installer from the [Releases page](../../../releases) of this project. The file is named like `AzerLingo-<version>-setup.exe`, for example `AzerLingo-0.5.0-setup.exe`. To check that the installer is intact, verify the SHA256 checksum as described under “Download and verify the checksum” below before you run it.
+
+### Download and verify the checksum
+
+1. Open the [Releases page](../../../releases) of this project and download `AzerLingo-<version>-setup.exe` and `SHA256SUMS.txt` of the latest version. The installers on the Releases page are built by GitHub Actions from the source code in this repository.
+2. Open PowerShell and run this command, replacing `<file>` with the full path of the installer:
+
+   ```powershell
+   Get-FileHash <file> -Algorithm SHA256
+   ```
+
+3. The value in the `Hash` column must match the SHA256 checksum in `SHA256SUMS.txt` (upper and lower case do not matter). If it does not match, do not run the file. Delete it and open an issue.
+
+The installer is not code signed. Windows SmartScreen may show "Windows protected your PC", and antivirus software may block it. Only if the checksum matches, click "More info → Run anyway", and allow this one file only. Do not turn off your antivirus software to run it.
 
 ### Run the installer
 
@@ -218,3 +231,16 @@ The log does not record original chat text, translations, player and character n
 When an unexpected error occurs, the overlay shows “Something went wrong. Details are in the log”, and messages received afterwards are translated as usual. When the same error keeps occurring, the log writes the full content only once and then only counts. If it occurs again 60 seconds or more after the last write, one line with the number of repetitions is written, and the remaining count is written at exit. If the log folder cannot be created or written to, the overlay runs as usual and simply writes no log.
 
 When something goes wrong, click “Open log folder” in the tray icon's right-click menu or in the main window, and attach the `azerlingo.log` in it to an issue. Please read it through yourself before attaching it. Issues are public.
+
+## Privacy and data
+
+- **What is sent to the translation API**: the text of the chat message being translated, the text of the last few messages in the same channel, the translation style you wrote, and your reply drafts. The speaker's name, your character name and your Windows user name are not sent. Names mentioned inside a chat message are sent as part of the message.
+- **What the provider does with this is up to the provider.** Some providers may use what their API receives to train models, or keep it for some time. Read the data policy of the provider you choose before you start. What you send is other players' chat, so please respect their privacy.
+- **What is stored on this computer**: settings, the encrypted API key, the log and the token usage statistics, all in `%LOCALAPPDATA%\AzerLingo`. Translation history is not saved by default. When you turn it on, it is stored encrypted on this computer. Exported files are not encrypted and contain other players' chat, so do not publish them.
+- **The log** does not record chat, translations, player names or the API key.
+- **Clipboard**: after you click "Copy English", the English reply stays on the clipboard. If Windows clipboard history (Win + V) is turned on, it also stays in the clipboard history.
+- AzerLingo uploads nothing, has no analytics or telemetry, and does not check for updates on its own. It only connects to the translation API you entered.
+- **Use only the official endpoint of a provider you trust.** A third-party API relay can see your API key and every chat message. Do not use one. The endpoint must start with `https://`.
+- We recommend setting a spending limit for this API key in the provider's console. The main window shows token usage for the last 7 days and lets you set a daily limit. The actual cost is what the provider bills.
+- **Translations are for reference only.** Language models make mistakes, and other players can write messages on purpose that distort the translation. Do not open links, trade or give out account details because of a translation alone.
+- For problems while using AzerLingo and for wrong translations or interface text, open an [issue](../../../issues). **Do not paste your API key. Do not paste logs or screenshots that show other players' chat or names.** The color block in a game screenshot encodes recent chat, so turn the color block off or crop the two bottom corners before you take a screenshot.

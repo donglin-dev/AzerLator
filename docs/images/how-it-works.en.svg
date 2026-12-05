@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 944 168" width="944" height="168" role="img" aria-label="How AzerLingo works: chat in the game is drawn into the color block, AzerLingo reads the color block from the screen, sends the chat to the translation API you chose and shows the translation in the overlay">
+<title>How AzerLingo works: chat in the game is drawn into the color block, AzerLingo reads the color block from the screen, sends the chat to the translation API you chose and shows the translation in the overlay</title>
+<rect width="944" height="168" rx="12" fill="#2B2118"/>
+<rect x="12" y="18" width="362" height="132" rx="10" fill="none" stroke="#7A6A4A" stroke-dasharray="5 4"/>
+<rect x="384" y="18" width="548" height="132" rx="10" fill="none" stroke="#7A6A4A" stroke-dasharray="5 4"/>
+<text x="72" y="36.0" text-anchor="middle" dominant-baseline="middle" font-family="'Segoe UI', 'Microsoft YaHei', 'Microsoft JhengHei', 'Yu Gothic UI', 'Noto Sans CJK SC', sans-serif" font-size="12" font-weight="400" fill="#B9A77C">In the game</text>
+<text x="444" y="36.0" text-anchor="middle" dominant-baseline="middle" font-family="'Segoe UI', 'Microsoft YaHei', 'Microsoft JhengHei', 'Yu Gothic UI', 'Noto Sans CJK SC', sans-serif" font-size="12" font-weight="400" fill="#B9A77C">On Windows</text>
+<rect x="22" y="64" width="156" height="76" rx="8" fill="#4A3520" stroke="#D9B45A" stroke-width="1.5"/>
+<text x="100.0" y="102.0" text-anchor="middle" dominant-baseline="middle" font-family="'Segoe UI', 'Microsoft YaHei', 'Microsoft JhengHei', 'Yu Gothic UI', 'Noto Sans CJK SC', sans-serif" font-size="15" font-weight="600" fill="#F6EFD9">Chat in the game</text>
+<path d="M183 102.0 H201 M195 96.0 L203 102.0 L195 108.0" fill="none" stroke="#D9B45A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="208" y="64" width="156" height="76" rx="8" fill="#1A1410" stroke="#D9B45A" stroke-width="1.5"/>
+<rect x="226" y="114" width="10" height="8" fill="#FF00FF"/>
+<rect x="236" y="114" width="10" height="8" fill="#00FFFF"/>
+<rect x="246" y="114" width="10" height="8" fill="#FFFF00"/>
+<rect x="256" y="114" width="10" height="8" fill="#00FF00"/>
+<rect x="266" y="114" width="10" height="8" fill="#FF0000"/>
+<rect x="276" y="114" width="10" height="8" fill="#0000FF"/>
+<rect x="286" y="114" width="10" height="8" fill="#FFFFFF"/>
+<rect x="296" y="114" width="10" height="8" fill="#FF00FF"/>
+<rect x="306" y="114" width="10" height="8" fill="#00FF00"/>
+<rect x="316" y="114" width="10" height="8" fill="#FFFF00"/>
+<rect x="326" y="114" width="10" height="8" fill="#00FFFF"/>
+<rect x="336" y="114" width="10" height="8" fill="#FF0000"/>
+<text x="286.0" y="90.0" text-anchor="middle" dominant-baseline="middle" font-family="'Segoe UI', 'Microsoft YaHei', 'Microsoft JhengHei', 'Yu Gothic UI', 'Noto Sans CJK SC', sans-serif" font-size="15" font-weight="600" fill="#F6EFD9">Color block</text>
+<path d="M369 102.0 H387 M381 96.0 L389 102.0 L381 108.0" fill="none" stroke="#D9B45A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="394" y="64" width="156" height="76" rx="8" fill="#4A3520" stroke="#D9B45A" stroke-width="1.5"/>
+<text x="472.0" y="93.0" text-anchor="middle" dominant-baseline="middle" font-family="'Segoe UI', 'Microsoft YaHei', 'Microsoft JhengHei', 'Yu Gothic UI', 'Noto Sans CJK SC', sans-serif" font-size="15" font-weight="600" fill="#F6EFD9">Reads that small</text><text x="472.0" y="111.0" text-anchor="middle" dominant-baseline="middle" font-family="'Segoe UI', 'Microsoft YaHei', 'Microsoft JhengHei', 'Yu Gothic UI', 'Noto Sans CJK SC', sans-serif" font-size="15" font-weight="600" fill="#F6EFD9">patch of the screen</text>
+<path d="M555 102.0 H573 M567 96.0 L575 102.0 L567 108.0" fill="none" stroke="#D9B45A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="580" y="64" width="156" height="76" rx="8" fill="#4A3520" stroke="#D9B45A" stroke-width="1.5"/>
+<text x="658.0" y="93.0" text-anchor="middle" dominant-baseline="middle" font-family="'Segoe UI', 'Microsoft YaHei', 'Microsoft JhengHei', 'Yu Gothic UI', 'Noto Sans CJK SC', sans-serif" font-size="15" font-weight="600" fill="#F6EFD9">The translation</text><text x="658.0" y="111.0" text-anchor="middle" dominant-baseline="middle" font-family="'Segoe UI', 'Microsoft YaHei', 'Microsoft JhengHei', 'Yu Gothic UI', 'Noto Sans CJK SC', sans-serif" font-size="15" font-weight="600" fill="#F6EFD9">API you chose</text>
+<path d="M741 102.0 H759 M753 96.0 L761 102.0 L753 108.0" fill="none" stroke="#D9B45A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="766" y="64" width="156" height="76" rx="8" fill="#4A3520" stroke="#D9B45A" stroke-width="1.5"/>
+<text x="844.0" y="93.0" text-anchor="middle" dominant-baseline="middle" font-family="'Segoe UI', 'Microsoft YaHei', 'Microsoft JhengHei', 'Yu Gothic UI', 'Noto Sans CJK SC', sans-serif" font-size="15" font-weight="600" fill="#F6EFD9">Overlay shows</text><text x="844.0" y="111.0" text-anchor="middle" dominant-baseline="middle" font-family="'Segoe UI', 'Microsoft YaHei', 'Microsoft JhengHei', 'Yu Gothic UI', 'Noto Sans CJK SC', sans-serif" font-size="15" font-weight="600" fill="#F6EFD9">the translation</text>
+</svg>

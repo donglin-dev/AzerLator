@@ -40,7 +40,7 @@ AzerLingo 没有自动更新，也不会联网检查新版本。安全修复随�
 
 ## 已知的风险
 
-对玩家有影响的已知风险写在 [README](README.zh-Hans.md) 的「使用前须知」和「隐私和数据」两节。报告之前可以先看一下问题是否已经写在里面。项目做过的安全审查属于开发过程的记录，不在本仓库。
+对玩家有影响的已知风险写在[使用说明](docs/user-guide.zh-Hans.md)的「隐私和数据」一节。报告之前可以先看一下问题是否已经写在里面。项目做过的安全审查属于开发过程的记录，不在本仓库。
 
 ---
 
@@ -82,4 +82,4 @@ AzerLingo does not update itself and does not check for new versions. Security f
 
 ## Known risks
 
-The known risks that affect players are described in the [README](README.md), in the sections "Before you use it" and "Privacy and data". Please check there before you report. The project's security review is a record of the development process and is not part of this repository.
+The known risks that affect players are described in the [user guide](docs/user-guide.md), in the section "Privacy and data". Please check there before you report. The project's security review is a record of the development process and is not part of this repository.

@@ -28,31 +28,40 @@ ORDERED_ITEM = re.compile(r"^\s*\d+\. ", re.MULTILINE)
 BULLET_ITEM = re.compile(r"^\s*- ", re.MULTILINE)
 README_TOPICS = {
     "zh-Hans": (
-        "非官方", "暴雪", "封号", "Releases", "SHA256", "Get-FileHash", "API Key", "官方接口地址",
-        "中转", "训练", "数据政策", "剪贴板历史", "韩文、西班牙文和葡萄牙文", "没有懂这些语言的人核对",
+        "Releases", "SHA256", "Get-FileHash", "API Key", "免费翻译", "色块", "小窗", "主窗口",
+        "韩文、西班牙文和葡萄牙文", "没有懂这些语言的人核对",
         "简体中文、繁體中文、日本語、English", "한국어、Español、Português (Brasil)",
         "SECURITY.md", "LICENSE", "THIRD-PARTY-NOTICES",
     ),
     "zh-Hant": (
-        "非官方", "暴雪", "停權", "Releases", "SHA256", "Get-FileHash", "API Key", "官方介面位址",
-        "中轉", "訓練", "資料政策", "剪貼簿歷程記錄", "韓文、西班牙文和葡萄牙文", "沒有懂這些語言的人核對",
+        "Releases", "SHA256", "Get-FileHash", "API Key", "免費翻譯", "色塊", "小視窗", "主視窗",
+        "韓文、西班牙文和葡萄牙文", "沒有懂這些語言的人核對",
         "简体中文、繁體中文、日本語、English", "한국어、Español、Português (Brasil)",
         "SECURITY.md", "LICENSE", "THIRD-PARTY-NOTICES",
     ),
     "ja": (
-        "非公式", "Blizzard", "アカウント停止", "Releases", "SHA256", "Get-FileHash", "APIキー", "公式のエンドポイント",
-        "中継", "学習", "データポリシー", "クリップボードの履歴", "韓国語、スペイン語、ポルトガル語", "確認していません",
+        "Releases", "SHA256", "Get-FileHash", "APIキー", "無料の翻訳", "カラーブロック", "オーバーレイ", "メインウィンドウ",
+        "韓国語、スペイン語、ポルトガル語", "確認していません",
         "简体中文、繁體中文、日本語、English", "한국어、Español、Português (Brasil)",
         "SECURITY.md", "LICENSE", "THIRD-PARTY-NOTICES",
     ),
     "en": (
-        "unofficial", "Blizzard", "suspended or banned", "Releases", "SHA256", "Get-FileHash", "API key",
-        "official endpoint", "relay", "train", "data policy", "clipboard history",
+        "Releases", "SHA256", "Get-FileHash", "API key", "free translation", "color block", "overlay", "main window",
         "Korean, Spanish and Portuguese", "has not been checked",
         "简体中文, 繁體中文, 日本語, English", "한국어, Español, Português (Brasil)",
         "SECURITY.md", "LICENSE", "THIRD-PARTY-NOTICES",
     ),
 }
+README_DROPPED = {
+    "zh-Hans": ("非官方", "封号", "使用前须知"),
+    "zh-Hant": ("非官方", "停權", "使用前須知"),
+    "ja": ("非公式", "アカウント停止"),
+    "en": ("unofficial", "suspended or banned", "Before you use it"),
+}
+IMAGE_REFERENCE = re.compile(r"""(?:!\[[^\]]*\]\(|<img[^>]*src=")([^)"\s]+)""")
+IMAGE_WITH_ALT = re.compile(r"""!\[[^\]]+\]\([^)]+\)|<img[^>]*alt="[^"]+"[^>]*>""")
+ANY_IMAGE = re.compile(r"""!\[[^\]]*\]\([^)]+\)|<img[^>]*>""")
+MINIMUM_README_IMAGES = 6
 
 
 def read(name: str) -> str:
@@ -156,6 +165,39 @@ class ReadmeTests(unittest.TestCase):
 
     def test_readmes_have_the_same_sections(self):
         counts = {name: len(re.findall(r"^## ", read(name), re.MULTILINE)) for name in READMES.values()}
+        self.assertEqual(len(set(counts.values())), 1, counts)
+
+    def test_readmes_have_the_same_number_of_headings_at_every_level(self):
+        counts = {
+            name: tuple(len(re.findall(rf"^{'#' * level} ", read(name), re.MULTILINE)) for level in (1, 2, 3))
+            for name in READMES.values()
+        }
+        self.assertEqual(len(set(counts.values())), 1, counts)
+
+    def test_readmes_leave_out_the_dropped_warnings(self):
+        for language, name in READMES.items():
+            text = read(name)
+            for phrase in README_DROPPED[language]:
+                with self.subTest(readme=name, phrase=phrase):
+                    self.assertNotIn(phrase, text)
+
+    def test_every_image_in_a_readme_exists(self):
+        for name in READMES.values():
+            references = IMAGE_REFERENCE.findall(read(name))
+            with self.subTest(readme=name):
+                self.assertGreaterEqual(len(references), MINIMUM_README_IMAGES)
+            for reference in references:
+                with self.subTest(readme=name, image=reference):
+                    self.assertTrue((ROOT / reference).is_file())
+
+    def test_every_image_in_a_readme_has_alt_text(self):
+        for name in READMES.values():
+            text = read(name)
+            with self.subTest(readme=name):
+                self.assertEqual(len(IMAGE_WITH_ALT.findall(text)), len(ANY_IMAGE.findall(text)))
+
+    def test_readmes_show_the_same_number_of_images(self):
+        counts = {name: len(ANY_IMAGE.findall(read(name))) for name in READMES.values()}
         self.assertEqual(len(set(counts.values())), 1, counts)
 
     def test_pyproject_uses_the_default_readme(self):
