@@ -89,6 +89,25 @@ class SpecTests(unittest.TestCase):
         self.assertIn("launch.py", self.text)
         self.assertIn("azerlingo.ico", self.text)
 
+    def left_out_prefixes(self) -> tuple[str, ...]:
+        for node in ast.parse(self.text).body:
+            if isinstance(node, ast.Assign) and node.targets[0].id == "C_RUNTIME_THAT_WINDOWS_HAS":
+                return ast.literal_eval(node.value)
+        self.fail("the spec does not name the C runtime files it leaves out")
+
+    def test_spec_leaves_out_the_c_runtime_that_windows_already_has(self):
+        prefixes = self.left_out_prefixes()
+        for name in ("ucrtbase.dll", "api-ms-win-crt-runtime-l1-1-0.dll", "api-ms-win-core-file-l1-2-0.dll"):
+            self.assertTrue(name.startswith(prefixes), name)
+        for name in ("python314.dll", "vcruntime140.dll", "tcl90.dll", "libssl-3.dll", "_tkinter.pyd"):
+            self.assertFalse(name.startswith(prefixes), name)
+        self.assertIn("Path(entry[0]).name.lower().startswith(C_RUNTIME_THAT_WINDOWS_HAS)", self.text)
+
+    def test_spec_collects_only_the_binaries_that_ship(self):
+        collect = self.text[self.text.index("COLLECT(") :]
+        self.assertIn("ships_with_azerlingo", collect)
+        self.assertNotRegex(collect, r"(?m)^\s*analysis\.binaries,")
+
     def test_spec_has_no_comments_and_no_source_path(self):
         self.assertNotRegex(self.text, r"(?m)^\s*#")
         self.assertNotRegex(self.text, r"pathex\s*=\s*\[\s*[^\]\s]")

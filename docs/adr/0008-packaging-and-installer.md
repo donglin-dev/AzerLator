@@ -24,6 +24,7 @@ The same self-check program was used for trial packaging on the development mach
 - Nuitka was rejected: its strength is that the code is hard to recover, and this project is going to be open source, so that is of no use. It builds slowly, needs a compiler, and its machine-code output is harder to compare against the source.
 - The official embeddable Python distribution was rejected: it does not include Tkinter.
 - UPX compression is not used, for the same reason as one-file mode.
+- Revision of 2026-12-05: the Universal C Runtime files (`ucrtbase.dll` and the `api-ms-win-*` files) are left out of the package. Windows 10 and later already have them. Whether PyInstaller picks them up depends on the build machine: the development machine did not, the GitHub runner added 44 of them. Leaving them out keeps the package the same wherever it is built, and the artifact check keeps rejecting any DLL outside its list.
 
 ### Delivery form: an installer made with Inno Setup
 

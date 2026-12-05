@@ -4,6 +4,12 @@ from PyInstaller.utils.hooks import collect_data_files
 
 ROOT = Path(SPECPATH).parent
 ICON = ROOT / "assets" / "icon" / "azerlingo.ico"
+C_RUNTIME_THAT_WINDOWS_HAS = ("api-ms-win-", "ucrtbase.")
+
+
+def ships_with_azerlingo(entry):
+    return not Path(entry[0]).name.lower().startswith(C_RUNTIME_THAT_WINDOWS_HAS)
+
 
 analysis = Analysis(
     [str(ROOT / "packaging" / "launch.py")],
@@ -28,7 +34,7 @@ exe = EXE(
 )
 coll = COLLECT(
     exe,
-    analysis.binaries,
+    [entry for entry in analysis.binaries if ships_with_azerlingo(entry)],
     analysis.datas,
     strip=False,
     upx=False,
