@@ -1,0 +1,492 @@
+import ctypes as ct
+import time
+import tkinter as tk
+import unittest
+from ctypes import wintypes as wt
+from dataclasses import replace
+from pathlib import Path
+from unittest.mock import patch
+
+from tk_case import TkCase
+
+from azerlingo import desktop_window, interface_text
+from azerlingo.block_presence import Presence
+from azerlingo.desktop_state import BlockSection, BlockView
+from azerlingo.desktop_text import text as words
+from azerlingo.desktop_window import DesktopWindow
+from azerlingo.languages import UILanguage
+from azerlingo.panel_service import ServiceView
+from azerlingo.theme import ALERT
+
+ROOT = Path(__file__).resolve().parents[1]
+ICON = ROOT / "assets" / "icon" / "azerlingo.ico"
+EXECUTABLE = Path(r"C:\Program Files\AzerLingo\AzerLingo.exe")
+OFFICIAL = ("GPT-6 Luna  (gpt-6-luna)", "gpt-5-mini")
+DEMO_KEY = "demo-key-for-tests"
+GWL_EXSTYLE = -20
+WS_EX_TOPMOST = 0x00000008
+ROOMY_HEIGHT = 4000
+
+user = ct.WinDLL("user32")
+user.GetParent.argtypes = [wt.HWND]
+user.GetParent.restype = wt.HWND
+user.GetWindowLongPtrW.argtypes = [wt.HWND, ct.c_int]
+user.GetWindowLongPtrW.restype = ct.c_ssize_t
+
+
+class StillController:
+    def __init__(self):
+        self.section = BlockSection(BlockView.NOT_FOUND, None)
+        self.auto_install = False
+
+    def is_fixed_drive(self, _letter):
+        return True
+
+    def refresh(self):
+        return self.section
+
+    install = recheck = refresh
+
+    def choose(self, _chosen):
+        return self.section
+
+
+class FakeService:
+    def __init__(self):
+        self.shown = ServiceView(base_url="", key_saved=False, models=(), model="", typed_model=False,
+                                 busy=False, ready=False, error="")
+        self.saves = []
+        self.save_error = ""
+        self.chosen = []
+        self.typed = []
+        self.accept_model = True
+
+    def change(self, **changes):
+        self.shown = replace(self.shown, **changes)
+
+    def view(self):
+        return self.shown
+
+    def save(self, base_url, new_key):
+        self.saves.append((base_url, new_key))
+        if not self.save_error:
+            self.change(busy=True)
+        return self.save_error
+
+    def choose_model(self, label):
+        self.chosen.append(label)
+        if self.accept_model:
+            self.change(model=label, ready=True)
+        return self.accept_model
+
+    def type_model(self, model_id):
+        self.typed.append(model_id)
+        if self.accept_model:
+            self.change(model=model_id.strip(), ready=True)
+        return self.accept_model
+
+
+class DesktopServiceCase(TkCase):
+    def setUp(self):
+        self.root = self.make_root()
+        self.enterContext(patch.object(desktop_window, "MAX_HEIGHT", ROOMY_HEIGHT))
+        self.service = FakeService()
+        self.presence = Presence.WAITING
+        self.window = self.make_window(service=self.service)
+        self.section = self.window.service_section
+
+    def make_window(self, **options):
+        return DesktopWindow(
+            self.root, version="0.0.0", controller=StillController(), presence=lambda: self.presence,
+            run_key=None, executable=EXECUTABLE, open_folder=lambda _path: False, quit=lambda: None, icon=ICON,
+            ask_directory=lambda **_options: "", run_in_background=lambda work: work(), **options,
+        )
+
+    def show(self):
+        self.window.show()
+        self.pump()
+
+    def pump(self, seconds=0.15):
+        end = time.monotonic() + seconds
+        while time.monotonic() < end:
+            self.root.update()
+            time.sleep(0.01)
+
+    def wait_until(self, condition):
+        deadline = time.monotonic() + 3
+        while not condition() and time.monotonic() < deadline:
+            self.root.update()
+            time.sleep(0.01)
+        self.assertTrue(condition())
+
+    def enabled(self, widget):
+        return not widget.instate(["disabled"])
+
+    def texts(self):
+        return [widget.cget("text") for widget in descendants(self.section.frame)
+                if isinstance(widget, tk.Label) and widget.winfo_manager()]
+
+    def status(self):
+        label = self.section.status
+        return label.cget("text") if label.winfo_manager() else ""
+
+    def connect(self, **changes):
+        options = {"key_saved": True, "models": OFFICIAL, "model": OFFICIAL[0], "ready": True, "busy": False}
+        options.update(changes)
+        self.service.change(**options)
+        self.section.refresh()
+
+    def type_into(self, field, value):
+        field.delete(0, "end")
+        field.insert(0, value)
+
+
+def descendants(widget):
+    for child in widget.winfo_children():
+        yield child
+        yield from descendants(child)
+
+
+class ServiceSectionTests(DesktopServiceCase):
+    def test_section_is_absent_without_a_service(self):
+        other = self.make_root()
+        window = DesktopWindow(
+            other, version="0.0.0", controller=StillController(), presence=lambda: Presence.WAITING,
+            run_key=None, executable=EXECUTABLE, open_folder=lambda _path: False, quit=lambda: None, icon=ICON,
+            ask_directory=lambda **_options: "", run_in_background=lambda work: work(),
+        )
+        self.assertIsNone(window.service_section)
+        window.show_service()
+        other.update()
+        self.assertTrue(window.visible())
+
+    def test_section_sits_between_the_block_section_and_autostart(self):
+        self.show()
+        frame = self.section.frame
+        self.assertTrue(frame.winfo_ismapped())
+        self.assertGreater(frame.winfo_rooty(), self.window._block_section.winfo_rooty())
+        self.assertLess(frame.winfo_rooty(), self.window._autostart_part.winfo_rooty())
+        self.assertEqual(self.section.heading.cget("text"), "翻译服务")
+        self.assertEqual(self.window._top.winfo_height(), self.window._frame.winfo_reqheight())
+
+    def test_rows_are_address_key_and_model_followed_by_the_save_button(self):
+        self.show()
+        labels = [text for text in self.texts() if text in {"接口地址", "API Key", "翻译模型"}]
+        self.assertEqual(labels, ["接口地址", "API Key", "翻译模型"])
+        self.assertEqual(self.section.save_button.cget("text"), "保存并刷新模型")
+        rows = [self.section.base_url.winfo_rooty(), self.section.key.winfo_rooty(),
+                self.section.model.winfo_rooty(), self.section.save_button.winfo_rooty()]
+        self.assertEqual(rows, sorted(rows))
+        self.assertEqual(len(set(rows)), 4)
+
+    def test_fields_stay_inside_the_window(self):
+        self.addCleanup(interface_text.use, UILanguage.ZH_HANS)
+        for language in UILanguage:
+            with self.subTest(language=language.value):
+                interface_text.use(language)
+                root = self.make_root()
+                window = DesktopWindow(
+                    root, version="0.0.0", controller=StillController(), presence=lambda: Presence.WAITING,
+                    run_key=None, executable=EXECUTABLE, open_folder=lambda _path: False, quit=lambda: None,
+                    icon=ICON, ask_directory=lambda **_options: "", run_in_background=lambda work: work(),
+                    service=self.service,
+                )
+                window.show()
+                root.update()
+                section = window.service_section
+                right = window._content.winfo_rootx() + window._content.winfo_width()
+                for field in (section.base_url, section.key, section.model, section.save_button):
+                    self.assertLessEqual(field.winfo_rootx() + field.winfo_width(), right)
+                    self.assertGreater(field.winfo_width(), 100)
+                self.close_root(root)
+
+    def test_saved_address_is_shown_and_an_empty_one_hints_at_the_official_address(self):
+        self.show()
+        hint = self.section.base_url_hint
+        self.assertEqual(self.section.base_url.get(), "")
+        self.assertEqual(hint.cget("text"), "https://api.openai.com/v1")
+        self.assertTrue(hint.winfo_manager())
+        self.type_into(self.section.base_url, "https://api.deepseek.com")
+        self.assertFalse(hint.winfo_manager())
+        self.connect(base_url="https://example.com/v1")
+        self.assertEqual(self.section.base_url.get(), "https://example.com/v1")
+
+    def test_key_field_hides_what_is_typed_and_tells_whether_a_key_is_saved(self):
+        self.show()
+        key, hint = self.section.key, self.section.key_hint
+        self.assertEqual(key.cget("show"), "•")
+        self.assertEqual(hint.cget("text"), "还没有保存")
+        self.assertTrue(hint.winfo_manager())
+        self.connect()
+        self.assertEqual(key.get(), "")
+        self.assertEqual(hint.cget("text"), "已保存。要更换时填入新的 API Key")
+        self.type_into(key, DEMO_KEY)
+        self.assertFalse(hint.winfo_manager())
+        self.assertNotIn(DEMO_KEY, self.texts())
+
+    def test_save_passes_both_fields_and_clears_the_key(self):
+        self.show()
+        self.type_into(self.section.base_url, " https://api.deepseek.com/v1 ")
+        self.type_into(self.section.key, DEMO_KEY)
+        self.section.save_button.invoke()
+        self.assertEqual(self.service.saves, [(" https://api.deepseek.com/v1 ", DEMO_KEY)])
+        self.assertEqual(self.section.key.get(), "")
+        self.assertEqual(self.section.base_url.get(), " https://api.deepseek.com/v1 ")
+        self.assertFalse(self.enabled(self.section.save_button))
+        self.assertFalse(self.enabled(self.section.model))
+        self.assertEqual(self.status(), "正在查询可用模型…")
+
+    def test_pressing_enter_in_a_field_saves(self):
+        self.show()
+        self.type_into(self.section.key, DEMO_KEY)
+        self.section.key.focus_force()
+        self.pump(0.05)
+        self.section.key.event_generate("<Return>")
+        self.assertEqual(self.service.saves, [("", DEMO_KEY)])
+
+    def test_refused_save_shows_the_reason_and_keeps_the_key(self):
+        self.show()
+        self.service.save_error = "接口地址须以 https:// 开头"
+        self.type_into(self.section.base_url, "http://192.168.1.5/v1")
+        self.type_into(self.section.key, DEMO_KEY)
+        self.section.save_button.invoke()
+        self.assertEqual(self.status(), "接口地址须以 https:// 开头")
+        self.assertEqual(str(self.section.status.cget("fg")).upper(), ALERT)
+        self.assertEqual(self.section.key.get(), DEMO_KEY)
+        self.assertTrue(self.enabled(self.section.save_button))
+        self.assertEqual(self.window._top.winfo_height(), self.window._frame.winfo_reqheight())
+        self.service.save_error = ""
+        self.section.save_button.invoke()
+        self.assertEqual(self.status(), "正在查询可用模型…")
+
+    def test_finished_save_shows_the_accepted_address_and_says_it_is_in_use(self):
+        self.show()
+        self.type_into(self.section.base_url, " https://api.deepseek.com/v1/ ")
+        self.type_into(self.section.key, DEMO_KEY)
+        self.section.save_button.invoke()
+        self.connect(base_url="https://api.deepseek.com/v1")
+        self.assertEqual(self.section.base_url.get(), "https://api.deepseek.com/v1")
+        self.assertEqual(self.status(), "已保存，小窗现在使用这里的设置。")
+        self.assertTrue(self.enabled(self.section.save_button))
+
+    def test_failed_request_shows_its_error_and_keeps_the_typed_address(self):
+        self.show()
+        self.type_into(self.section.base_url, "https://api.deepseek.com/v1")
+        self.type_into(self.section.key, DEMO_KEY)
+        self.section.save_button.invoke()
+        self.service.change(busy=False, error="请检查 api.deepseek.com 的 API Key 是否对应当前接口地址。")
+        self.section.refresh()
+        self.assertEqual(self.status(), "请检查 api.deepseek.com 的 API Key 是否对应当前接口地址。")
+        self.assertEqual(str(self.section.status.cget("fg")).upper(), ALERT)
+        self.assertEqual(self.section.base_url.get(), "https://api.deepseek.com/v1")
+
+    def test_typed_text_survives_refreshes_that_change_nothing_about_the_address(self):
+        self.show()
+        self.type_into(self.section.base_url, "https://api.deep")
+        self.type_into(self.section.key, "demo")
+        self.section.refresh()
+        self.connect()
+        self.assertEqual(self.section.base_url.get(), "https://api.deep")
+        self.assertEqual(self.section.key.get(), "demo")
+
+    def test_models_are_listed_and_choosing_one_stores_it(self):
+        self.show()
+        self.assertFalse(self.enabled(self.section.model))
+        self.connect(model="", ready=False)
+        box = self.section.model
+        self.assertEqual(tuple(box.cget("values")), OFFICIAL)
+        self.assertEqual(str(box.cget("state")), "readonly")
+        self.assertEqual(box.get(), "")
+        self.assertEqual(self.status(), "请选择翻译模型。")
+        box.set(OFFICIAL[1])
+        box.event_generate("<<ComboboxSelected>>")
+        self.pump()
+        self.assertEqual(self.service.chosen, [OFFICIAL[1]])
+        self.assertEqual(self.status(), "已保存，小窗现在使用这里的设置。")
+
+    def test_model_that_cannot_be_stored_goes_back_to_the_saved_one(self):
+        self.show()
+        self.connect()
+        self.service.accept_model = False
+        box = self.section.model
+        box.set(OFFICIAL[1])
+        box.event_generate("<<ComboboxSelected>>")
+        self.pump()
+        self.assertEqual(box.get(), OFFICIAL[0])
+
+    def test_mouse_wheel_over_the_model_box_does_not_change_the_model(self):
+        self.show()
+        self.connect()
+        box = self.section.model
+        box.event_generate("<MouseWheel>", delta=-120)
+        self.pump()
+        self.assertEqual(box.get(), OFFICIAL[0])
+        self.assertEqual(self.service.chosen, [])
+
+    def test_model_name_is_typed_when_the_service_lists_none(self):
+        self.show()
+        self.connect(models=(), model="", typed_model=True, ready=False)
+        box = self.section.model
+        self.assertEqual(str(box.cget("state")), "normal")
+        self.assertEqual(self.status(), "此接口不提供模型列表，请在「翻译模型」里填写模型名并按回车。")
+        box.focus_force()
+        self.pump(0.05)
+        box.insert(0, " typed-model ")
+        box.event_generate("<Return>")
+        self.pump()
+        self.assertEqual(self.service.typed, [" typed-model "])
+        self.assertEqual(box.get(), "typed-model")
+        self.assertEqual(self.status(), "已保存，小窗现在使用这里的设置。")
+        box.event_generate("<FocusOut>")
+        self.pump()
+        self.assertEqual(self.service.typed, [" typed-model "])
+
+    def test_trouble_reported_by_the_service_is_shown_as_an_alert(self):
+        self.show()
+        self.connect(error="请配置有效的 API Key。", ready=False, key_saved=False, models=(), model="")
+        self.assertEqual(self.status(), "请配置有效的 API Key。")
+        self.assertEqual(str(self.section.status.cget("fg")).upper(), ALERT)
+        self.connect(error="")
+        self.assertEqual(self.status(), "")
+        self.pump()
+        self.assertEqual(self.window._top.winfo_height(), self.window._frame.winfo_reqheight())
+
+    def test_section_follows_the_service_while_the_window_is_shown(self):
+        self.show()
+        self.service.change(key_saved=True, models=OFFICIAL, model=OFFICIAL[0], ready=True)
+        self.wait_until(lambda: self.section.model.get() == OFFICIAL[0])
+        self.window.hide()
+        self.service.change(model=OFFICIAL[1])
+        self.pump(0.5)
+        self.assertEqual(self.section.model.get(), OFFICIAL[0])
+
+    def test_hiding_the_window_forgets_what_was_typed(self):
+        self.show()
+        self.connect(base_url="https://example.com/v1")
+        self.type_into(self.section.base_url, "https://api.deep")
+        self.type_into(self.section.key, DEMO_KEY)
+        self.window.hide()
+        self.assertEqual(self.section.key.get(), "")
+        self.show()
+        self.assertEqual(self.section.base_url.get(), "https://example.com/v1")
+        self.assertEqual(self.section.key.get(), "")
+
+    def test_show_service_opens_the_window_with_the_keyboard_in_the_key_field(self):
+        self.window.show_service()
+        self.pump()
+        self.assertTrue(self.window.visible())
+        self.assertIs(self.window._top.focus_get(), self.section.key)
+
+    def test_show_service_goes_to_the_model_box_once_a_key_is_saved(self):
+        self.connect(model="", ready=False)
+        self.window.show_service()
+        self.pump()
+        self.assertIs(self.window._top.focus_get(), self.section.model)
+
+
+class TallWindowTests(DesktopServiceCase):
+    def limit_work_area(self, height):
+        real = desktop_window.work_area
+
+        def limited(handle):
+            area = real(handle)
+            return None if area is None else (area[0], area[1], area[2], area[1] + height)
+
+        self.enterContext(patch.object(desktop_window, "work_area", limited))
+
+    def test_window_never_grows_taller_than_the_work_area_and_scrolls_instead(self):
+        self.limit_work_area(400)
+        self.show()
+        top = self.window._top
+        self.assertEqual(top.winfo_height(), 400 - self.window._px(32))
+        self.assertTrue(self.window._scrollbar.winfo_ismapped())
+        first = self.window._viewport.yview()
+        self.assertEqual(first[0], 0)
+        self.assertLess(first[1], 1)
+        self.section.key.event_generate("<MouseWheel>", delta=-120)
+        self.pump()
+        self.assertGreater(self.window._viewport.yview()[0], 0)
+
+    def test_keyboard_focus_scrolls_a_hidden_field_into_view(self):
+        self.limit_work_area(300)
+        self.show()
+        viewport = self.window._viewport
+        self.window.show_service()
+        self.pump()
+        key = self.section.key
+        self.assertGreaterEqual(key.winfo_rooty(), viewport.winfo_rooty())
+        self.assertLessEqual(key.winfo_rooty() + key.winfo_height(), viewport.winfo_rooty() + viewport.winfo_height())
+
+    def test_window_that_fits_has_no_scrollbar(self):
+        self.show()
+        self.assertFalse(self.window._scrollbar.winfo_ismapped())
+        self.assertEqual(self.window._top.winfo_height(), self.window._frame.winfo_reqheight())
+        self.section.key.event_generate("<MouseWheel>", delta=-120)
+        self.pump()
+        self.assertEqual(self.window._viewport.yview()[0], 0)
+
+
+class AboveOverlayTests(DesktopServiceCase):
+    def topmost(self):
+        frame = user.GetParent(self.window._top.winfo_id())
+        return bool(user.GetWindowLongPtrW(frame, GWL_EXSTYLE) & WS_EX_TOPMOST)
+
+    def take_keyboard(self, widget):
+        widget.focus_force()
+        self.pump(0.05)
+
+    def test_window_with_the_keyboard_stays_above_the_overlay(self):
+        self.presence = Presence.SHOWN
+        self.show()
+        self.take_keyboard(self.section.key)
+        self.wait_until(self.topmost)
+        elsewhere = tk.Toplevel(self.root)
+        self.take_keyboard(elsewhere)
+        self.wait_until(lambda: not self.topmost())
+
+    def test_window_is_not_kept_above_other_windows_while_no_overlay_is_shown(self):
+        self.show()
+        self.take_keyboard(self.section.key)
+        self.pump(0.5)
+        self.assertFalse(self.topmost())
+
+    def test_overlay_with_a_note_about_an_old_block_counts_as_shown(self):
+        self.presence = Presence.LEGACY
+        self.show()
+        self.take_keyboard(self.section.key)
+        self.wait_until(self.topmost)
+
+    def test_open_model_list_keeps_the_window_above_the_overlay(self):
+        self.presence = Presence.SHOWN
+        self.show()
+        self.connect()
+        box = self.section.model
+        self.take_keyboard(box)
+        self.wait_until(self.topmost)
+        box.tk.call("ttk::combobox::Post", box)
+        self.addCleanup(lambda: box.tk.call("ttk::combobox::Unpost", box))
+        self.pump(0.5)
+        self.assertTrue(self.topmost())
+
+    def test_hidden_window_gives_up_its_place_above_the_overlay(self):
+        self.presence = Presence.SHOWN
+        self.show()
+        self.take_keyboard(self.section.key)
+        self.wait_until(self.topmost)
+        self.window.hide()
+        self.assertFalse(self.topmost())
+
+
+class ServiceTextTests(unittest.TestCase):
+    def tearDown(self):
+        interface_text.use(UILanguage.ZH_HANS)
+
+    def test_first_use_note_points_to_the_section_below(self):
+        self.assertIn("请在下面的「翻译服务」一栏填写 API Key", words.WAITING_NOTE)
+        for language in UILanguage:
+            interface_text.use(language)
+            self.assertIn(words.SERVICE_HEADING, words.WAITING_NOTE)
+
+
+if __name__ == "__main__":
+    unittest.main()

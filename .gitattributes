@@ -1,0 +1,7 @@
+packaging/ChineseSimplified.isl -text
+packaging/installer.iss -text
+packaging/ChineseTraditional.isl -text
+packaging/Japanese.isl -text
+packaging/Default.isl -text
+addon/** -text
+.githooks/* text eol=lf

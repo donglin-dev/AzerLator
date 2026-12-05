@@ -1,0 +1,69 @@
+AzerLingo third-party notices
+=============================
+
+AzerLingo itself is released under the MIT License (see LICENSE.txt in this
+folder). The installed program also contains the third-party components listed
+below. Each component stays under its own license. The license texts are in
+this folder, in the places named in the last column.
+
+Component                Used for                         License                     License text
+-----------------------  -------------------------------  --------------------------  ---------------------------------------
+Python                   runtime and standard library     PSF-2.0                     python/LICENSE.txt
+Microsoft C runtime      VCRUNTIME140*.dll, shipped       Microsoft Distributable     python/LICENSE.txt ("Additional
+                         with the Python Windows build    Code terms                  Conditions for this Windows binary build")
+OpenSSL                  TLS (libssl, libcrypto)          Apache-2.0                  python/LICENSE.txt
+Tcl/Tk                   user interface (tkinter)         Tcl/Tk license (BSD style)  python/LICENSE.txt
+libffi                   ctypes                           MIT                         python/LICENSE.txt
+LibTomMath               big integers inside Tcl          public domain               no notice required
+Zstandard                compression.zstd module          BSD-3-Clause                python/LICENSE.txt and
+                                                                                      python/incorporated-software.txt
+bzip2                    bz2 module                       bzip2 license (BSD style)   python/LICENSE.txt
+zlib                     zlib module                      Zlib                        python/incorporated-software.txt
+Expat                    pyexpat module                   MIT                         python/incorporated-software.txt
+libmpdec                 decimal module                   BSD-2-Clause                python/incorporated-software.txt
+XZ Utils (liblzma)       lzma module                      0BSD / public domain        no notice required
+Other code inside the    see the file                     see the file                python/incorporated-software.txt
+Python standard library
+PyInstaller              bootloader inside AzerLingo.exe  GPL-2.0-or-later with the   packages/pyinstaller/
+                         and run-time support modules     bootloader exception;
+                                                          run-time hooks Apache-2.0
+httpx                    HTTP client                      BSD-3-Clause                packages/httpx/
+httpcore                 HTTP client                      BSD-3-Clause                packages/httpcore/
+h11                      HTTP client                      MIT                         packages/h11/
+anyio                    HTTP client                      MIT                         packages/anyio/
+idna                     HTTP client                      BSD-3-Clause                packages/idna/
+certifi                  root certificates (cacert.pem)   MPL-2.0                     packages/certifi/
+typing_extensions        HTTP client                      PSF-2.0                     packages/typing_extensions/
+Noto Sans SC             font for translated text         SIL Open Font License 1.1   ../_internal/azerlingo/fonts/OFL.txt
+Inno Setup               installer and uninstaller        Inno Setup License          https://jrsoftware.org/files/is/license.txt
+
+Notes
+-----
+
+PyInstaller. The bootloader exception in packages/pyinstaller/COPYING.txt
+gives unlimited permission to distribute programs built with PyInstaller
+without any restriction coming from the bootloader. The run-time hooks and
+run-time modules embedded in AzerLingo.exe are licensed under the Apache
+License 2.0; the full text of that license is in python/LICENSE.txt.
+
+certifi. certifi/cacert.pem is the Mozilla root certificate list, distributed
+unmodified under the Mozilla Public License 2.0. Its source is available at
+https://github.com/certifi/python-certifi.
+
+Inno Setup. The installer and the uninstaller are built with Inno Setup,
+Copyright (C) 1997-2026 Jordan Russell, portions Copyright (C) 2000-2026
+Martijn Laan. All rights reserved. https://jrsoftware.org/
+The installer texts in Simplified Chinese, Traditional Chinese, Japanese and
+English are the official Inno Setup language files, unmodified.
+
+Noto Sans SC. Copyright 2014-2021 Adobe (http://www.adobe.com/), with Reserved
+Font Name 'Source'. The font file is distributed unmodified.
+
+Source code. The source code of AzerLingo, the exact versions of every
+component above and the build script are in the AzerLingo repository. The
+versions are pinned in packaging/requirements-build.txt,
+packaging/python-version.txt and packaging/inno-setup.json.
+
+World of Warcraft and Blizzard Entertainment are trademarks or registered
+trademarks of Blizzard Entertainment, Inc. AzerLingo is an unofficial project
+and is not affiliated with or endorsed by Blizzard Entertainment.

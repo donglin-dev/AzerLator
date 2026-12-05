@@ -1,0 +1,238 @@
+import json
+import os
+import sys
+import time
+import tkinter as tk
+from datetime import date, timedelta
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+import httpx
+from PIL import ImageGrab
+
+from azerlingo import __version__, desktop_window, interface_text
+from azerlingo.chat_source import ChatSnapshot, ChatSource, ChatTab
+from azerlingo.credentials import CredentialStore
+from azerlingo.desktop_history import HistoryAccess
+from azerlingo.desktop_state import BlockSection, BlockView, LanguageChoices
+from azerlingo.desktop_window import DesktopWindow
+from azerlingo.history import HistoryStore
+from azerlingo.languages import UILanguage
+from azerlingo.panel import Panel
+from azerlingo.panel_state import View
+from azerlingo.settings import Settings, SettingsStore
+from azerlingo.usage import DayUsage, UsageLedger, UsageStore
+
+ROOT = Path(__file__).resolve().parents[1]
+OUTPUT_FLAG = "--output="
+LANGUAGE_FLAG = "--language="
+WORK_HEIGHT_FLAG = "--work-height="
+ICON = ROOT / "assets" / "icon" / "azerlingo.ico"
+GAME = Path(r"C:\Program Files (x86)\World of Warcraft")
+EXECUTABLE = Path(r"C:\Users\Player\AppData\Local\Programs\AzerLingo\AzerLingo.exe")
+MODEL = "gpt-6-luna"
+DEMO_KEY = "demo-key-for-screenshots"
+SETTLE_SECONDS = 0.5
+BACKDROP_COLOR = "#2A2A2A"
+PANEL_PLACE = "500x390+80+120"
+STYLE_SAMPLES = {
+    UILanguage.ZH_HANS: "用口语，短句。游戏术语保留英文缩写。",
+    UILanguage.ZH_HANT: "用口語，短句。遊戲術語保留英文縮寫。",
+    UILanguage.JA: "話し言葉で短く。ゲーム用語は英語の略語のままにする。",
+    UILanguage.EN: "Casual and short. Keep game terms as their usual abbreviations.",
+}
+WEEK = (
+    DayUsage(182, 61200, 7950, 0), DayUsage(240, 80400, 10120, 2), DayUsage(96, 30550, 4020, 0),
+    DayUsage(0, 0, 0, 0), DayUsage(310, 104800, 13300, 0), DayUsage(57, 18900, 2410, 1),
+    DayUsage(129, 43100, 5600, 0),
+)
+
+
+class StillController:
+    def __init__(self) -> None:
+        self.section = BlockSection(BlockView.SAME, GAME)
+        self.auto_install = False
+
+    def is_fixed_drive(self, _letter: str) -> bool:
+        return True
+
+    def refresh(self) -> BlockSection:
+        return self.section
+
+    install = recheck = refresh
+
+    def choose(self, _chosen: Path) -> BlockSection:
+        return self.section
+
+
+def respond(request: httpx.Request) -> httpx.Response:
+    if request.url.path.endswith("/models"):
+        return httpx.Response(200, json={"data": [{"id": MODEL}]})
+    return httpx.Response(503, json={"error": {"message": "screenshots send no translations"}})
+
+
+class Shooter:
+    def __init__(self, output: Path, data: Path, http: httpx.Client, work_height: int | None) -> None:
+        self.output = output
+        os.environ["OPENAI_API_KEY"] = DEMO_KEY
+        store = SettingsStore(data)
+        store.save(Settings(model_id=MODEL))
+        today = date.today()
+        UsageStore(data).save({today - timedelta(days=back): usage for back, usage in enumerate(WEEK)})
+        root = self.root = tk.Tk()
+        self.physical_ratio = ImageGrab.grab().width / root.winfo_screenwidth()
+        backdrop = self.backdrop = tk.Toplevel(root, bg=BACKDROP_COLOR)
+        backdrop.overrideredirect(True)
+        backdrop.geometry(f"{root.winfo_screenwidth()}x{root.winfo_screenheight()}+0+0")
+        backdrop.attributes("-topmost", True)
+        backdrop.update()
+        snapshot = ChatSnapshot(ChatTab(11, 1, 1), 0, 0, ())
+        history = HistoryStore(data)
+        panel = self.panel = Panel(
+            root, http, CredentialStore(data), store, ChatSource(lambda: snapshot),
+            usage=UsageLedger(UsageStore(data)), history_store=history,
+        )
+        self.wait(panel.jobs.ready)
+        root.withdraw()
+        self.settle()
+        if work_height is not None:
+            self.limit_work_area(work_height)
+        self.window = DesktopWindow(
+            root, version=__version__, controller=StillController(), presence=panel.presence, run_key=None,
+            executable=EXECUTABLE, open_folder=lambda _path: False, quit=lambda: None, icon=ICON,
+            ask_directory=lambda **_options: "", run_in_background=lambda work: work(),
+            languages=LanguageChoices(
+                ui=panel.ui_language, target=panel.target_language,
+                choose_ui=panel.choose_ui_language, choose_target=panel.choose_target_language,
+            ),
+            history=HistoryAccess(history, lambda: panel.state.settings, panel.change_history),
+            service=panel.service, usage=panel.usage, style=panel.style,
+        )
+
+    def limit_work_area(self, height: int) -> None:
+        whole = desktop_window.work_area
+        primary = desktop_window.primary_work_area
+
+        def shortened(area: tuple[int, int, int, int] | None) -> tuple[int, int, int, int] | None:
+            return None if area is None else (area[0], area[1], area[2], area[1] + height)
+
+        desktop_window.work_area = lambda handle: shortened(whole(handle))
+        desktop_window.primary_work_area = lambda: shortened(primary())
+
+    def wait(self, condition) -> None:
+        deadline = time.monotonic() + 5
+        while not condition() and time.monotonic() < deadline:
+            self.root.update()
+            time.sleep(0.02)
+
+    def settle(self, seconds: float = SETTLE_SECONDS) -> None:
+        end = time.monotonic() + seconds
+        while time.monotonic() < end:
+            self.root.update()
+            time.sleep(0.02)
+
+    def grab(self, box: tuple[int, int, int, int], name: str) -> None:
+        physical = tuple(round(value * self.physical_ratio) for value in box)
+        ImageGrab.grab(bbox=physical, include_layered_windows=True).save(self.output / f"{name}.png")
+
+    def shoot_main(self, name: str) -> None:
+        self.settle()
+        top = self.window._top
+        left, upper = top.winfo_rootx(), top.winfo_rooty()
+        self.grab((left, upper, left + top.winfo_width(), upper + top.winfo_height()), name)
+
+    def shoot_panel(self, name: str) -> None:
+        self.settle()
+        root = self.root
+        left, upper = root.winfo_rootx(), root.winfo_rooty()
+        self.grab((left, upper, left + root.winfo_width(), upper + root.winfo_height()), name)
+
+    def main_window(self) -> dict[str, object]:
+        window = self.window
+        window.show()
+        top = window._top
+        top.attributes("-topmost", True)
+        top.lift()
+        viewport = window._viewport
+        self.shoot_main("main-1-top")
+        section = window.style_section
+        section.box.insert("1.0", STYLE_SAMPLES[interface_text.current()])
+        section.save_button.invoke()
+        usage = window.usage_section
+        usage.limit.insert(0, "200000")
+        usage.limit_save.invoke()
+        self.settle()
+        viewport.yview_moveto((section.frame.winfo_rooty() - window._pad.winfo_rooty()) / window._pad.winfo_reqheight())
+        self.shoot_main("main-2-style-and-usage")
+        viewport.yview_moveto(1)
+        self.shoot_main("main-3-bottom")
+        measured = {
+            "window_height": top.winfo_height(), "content_height": window._frame.winfo_reqheight(),
+            "scale": round(window._scale, 3), "scrollbar": bool(window._scrollbar.winfo_ismapped()),
+        }
+        usage.limit.delete(0, "end")
+        usage.limit.insert(0, "abc")
+        usage.limit_save.invoke()
+        self.settle()
+        viewport.yview_moveto((usage.frame.winfo_rooty() - window._pad.winfo_rooty()) / window._pad.winfo_reqheight())
+        self.shoot_main("main-4-limit-refused")
+        top.attributes("-topmost", False)
+        window.hide()
+        return measured
+
+    def panel_pages(self) -> None:
+        root = self.root
+        panel = self.panel
+        root.geometry(PANEL_PLACE)
+        root.deiconify()
+        root.lift()
+        panel.header.window.lift()
+        panel._show_view(View.SETTINGS)
+        viewport = panel._viewports[panel._pages[View.SETTINGS]]
+        self.shoot_panel("panel-settings-1-top")
+        viewport.yview_moveto(1)
+        self.shoot_panel("panel-settings-2-bottom")
+        panel.usage.save_limit("1000")
+        panel.state.live_enabled = True
+        panel.jobs.apply_policy()
+        panel._show_view(View.LIVE)
+        self.wait(lambda: bool(panel._resume_button.winfo_manager()))
+        self.shoot_panel("panel-limit-reached")
+
+    def close(self) -> None:
+        self.panel.shutdown()
+
+
+def output_folder(arguments: list[str]) -> Path:
+    chosen = [argument.removeprefix(OUTPUT_FLAG) for argument in arguments if argument.startswith(OUTPUT_FLAG)]
+    if len(chosen) != 1 or not chosen[0]:
+        raise SystemExit(f"用 {OUTPUT_FLAG}<目录> 指定截图存到哪里，请指到仓库之外的目录")
+    return Path(chosen[0]).resolve()
+
+
+def flag(arguments: list[str], name: str) -> str | None:
+    chosen = [argument.removeprefix(name) for argument in arguments if argument.startswith(name)]
+    return chosen[0] if chosen else None
+
+
+def main() -> None:
+    arguments = sys.argv[1:]
+    folder = output_folder(arguments)
+    language = UILanguage(flag(arguments, LANGUAGE_FLAG) or UILanguage.ZH_HANS.value)
+    height = flag(arguments, WORK_HEIGHT_FLAG)
+    interface_text.use(language)
+    output = folder / language.value
+    output.mkdir(parents=True, exist_ok=True)
+    with TemporaryDirectory() as directory, httpx.Client(transport=httpx.MockTransport(respond)) as http:
+        shooter = Shooter(output, Path(directory), http, int(height) if height else None)
+        try:
+            measured = shooter.main_window()
+            shooter.panel_pages()
+        finally:
+            shooter.close()
+    measured["language"] = language.value
+    (output / "measured.json").write_text(json.dumps(measured, indent=2), encoding="utf-8")
+
+
+if __name__ == "__main__":
+    main()

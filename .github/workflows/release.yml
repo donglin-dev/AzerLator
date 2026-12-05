@@ -1,0 +1,85 @@
+name: 构建安装程序
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version-file: packaging/python-version.txt
+      - name: 核对标签与版本号一致
+        if: github.ref_type == 'tag'
+        shell: pwsh
+        run: python tools/check_release_tag.py --tag "$env:GITHUB_REF_NAME"
+      - run: python -m pip install -e '.[dev]'
+      - run: python -m pip install --require-hashes -r packaging/requirements-build.txt
+      - run: python -m unittest discover -s tests -v
+      - run: python -m ruff check .
+
+  build:
+    needs: test
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version-file: packaging/python-version.txt
+      - name: 安装并核对 Inno Setup
+        shell: pwsh
+        run: |
+          $pin = Get-Content packaging/inno-setup.json -Raw | ConvertFrom-Json
+          $installer = Join-Path $env:RUNNER_TEMP $pin.file_name
+          Invoke-WebRequest -Uri $pin.url -OutFile $installer
+          if ((Get-Item $installer).Length -ne $pin.size) { throw "Inno Setup 安装程序的大小与 inno-setup.json 不一致" }
+          $hash = (Get-FileHash $installer -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($hash -ne $pin.sha256) { throw "Inno Setup 安装程序的 SHA256 与 inno-setup.json 不一致：$hash" }
+          $signature = Get-AuthenticodeSignature $installer
+          if ($signature.Status -ne 'Valid') { throw "Inno Setup 安装程序的签名无效：$($signature.Status)" }
+          if (-not $signature.SignerCertificate.Subject.Contains($pin.signer)) { throw "Inno Setup 安装程序的签名者不是 $($pin.signer)：$($signature.SignerCertificate.Subject)" }
+          $process = Start-Process $installer -ArgumentList '/CURRENTUSER', '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART' -Wait -PassThru
+          if ($process.ExitCode -ne 0) { throw "Inno Setup 安装失败，退出码 $($process.ExitCode)" }
+      - run: python tools/build_installer.py --output dist-installer
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: azerlingo-installer
+          if-no-files-found: error
+          path: |
+            dist-installer/*-setup.exe
+            dist-installer/SHA256SUMS.txt
+            dist-installer/installed-files.sha256
+
+  release:
+    needs: build
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: azerlingo-installer
+          path: dist-installer
+      - name: 发布到 Releases
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          $setup = @(Get-ChildItem dist-installer -Filter '*-setup.exe')
+          if ($setup.Count -ne 1) { throw "应当正好有一个安装程序，实际有 $($setup.Count) 个" }
+          gh release create "$env:GITHUB_REF_NAME" $setup[0].FullName dist-installer/SHA256SUMS.txt --title "AzerLingo $env:GITHUB_REF_NAME"
+          if ($LASTEXITCODE -ne 0) { throw "gh release create 失败，退出码 $LASTEXITCODE" }

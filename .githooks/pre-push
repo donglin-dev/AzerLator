@@ -1,0 +1,2 @@
+#!/bin/sh
+exec "${AZERLINGO_PYTHON:-python}" "$(git rev-parse --show-toplevel)/tools/pre_push_check.py" "$@"

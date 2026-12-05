@@ -1,0 +1,8 @@
+## Interface: 16001
+## Title: AzerLingo
+## IconTexture: Interface\AddOns\AzerLingo\AzerLingo
+## Version: 0.5.0
+## X-License: MIT
+## SavedVariables: AzerLingoSettings
+AzerLingo.lua
+Language.lua

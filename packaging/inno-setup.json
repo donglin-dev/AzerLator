@@ -1,0 +1,11 @@
+{
+  "version": "7.1.1",
+  "file_name": "innosetup-7.1.1-x64.exe",
+  "url": "https://github.com/jrsoftware/issrc/releases/download/is-7_1_1/innosetup-7.1.1-x64.exe",
+  "sha256": "8a5a6711c3766a6e5fb74f280ba0e3551e719ce94538d901fdbd1f8f9920b3f0",
+  "size": 14336568,
+  "signer": "Pyrsys B.V.",
+  "download_page": "https://jrsoftware.org/isdl.php",
+  "verification_page": "https://jrsoftware.org/isdl-verify.php",
+  "signature_file": "https://files.jrsoftware.org/is/7/innosetup-7.1.1-x64.exe.issig"
+}

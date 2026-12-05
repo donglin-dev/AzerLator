@@ -1,0 +1,4 @@
+include tests/wow_harness.lua
+include assets/icon/azerlingo.ico
+include assets/icon/azerlingo.svg
+include tools/export_icons.py

@@ -1,0 +1,38 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "azerlingo"
+dynamic = ["version"]
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.14"
+dependencies = ["httpx>=0.28,<1"]
+
+[project.optional-dependencies]
+dev = ["build>=1.2,<2", "lupa>=2.8,<3", "pillow>=13,<14", "resvg-py>=0.5,<0.6", "ruff>=0.12,<1"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.dynamic]
+version = {attr = "azerlingo.__version__"}
+
+[tool.setuptools.package-data]
+azerlingo = ["fonts/*"]
+
+[tool.setuptools.data-files]
+"share/azerlingo/addon/AzerLingo" = [
+    "addon/AzerLingo/AzerLingo.lua",
+    "addon/AzerLingo/AzerLingo.tga",
+    "addon/AzerLingo/AzerLingo.toc",
+    "addon/AzerLingo/Language.lua",
+]
+
+[tool.ruff]
+target-version = "py314"
+
+[tool.ruff.lint]
+extend-select = ["I", "SIM117", "TRY004", "T20", "BLE", "LOG", "G"]

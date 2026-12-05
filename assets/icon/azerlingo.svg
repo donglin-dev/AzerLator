@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#160E07"/>
+      <stop offset="0.62" stop-color="#5A3A1E"/>
+      <stop offset="1" stop-color="#5A3A1E"/>
+    </linearGradient>
+    <clipPath id="frame">
+      <rect x="13" y="13" width="230" height="230" rx="38"/>
+    </clipPath>
+  </defs>
+  <rect x="2" y="2" width="252" height="252" rx="48" fill="#6E4F1E"/>
+  <rect x="5" y="5" width="246" height="246" rx="45" fill="#D9AE55"/>
+  <rect x="13" y="13" width="230" height="230" rx="38" fill="url(#sky)"/>
+  <g clip-path="url(#frame)">
+    <g transform="translate(128 134) scale(1.14) translate(-128 -128)">
+      <path d="M30 152L54 122L64 118L88 82L98 78L122 36L148 74L160 78L182 112L196 116L228 152Z" fill="#D9AE55"/>
+      <path d="M122 36L148 74L160 78L182 112L196 116L228 152H130L130 106L123 92L127 72Z" fill="#000000" opacity="0.3"/>
+      <path d="M130 106L152 152H110Z" fill="#000000" opacity="0.45"/>
+      <path d="M122 36L98 78L107 71L113 86L123 77L131 92L140 80L148 88L156 77L148 74Z" fill="#F7EED6"/>
+      <path d="M122 36L127 72L123 77L131 92L140 80L148 88L156 77L148 74Z" fill="#000000" opacity="0.14"/>
+      <path d="M-100 152Q-20 150 10 146Q40 130 70 150Q100 146 128 150Q160 148 190 150Q216 134 240 148Q300 150 356 152V400H-100Z" fill="#3A2614"/>
+      <path d="M127 150H134L125 182Q125 187 130 187L400 186V206L105 207Q94 207 97 197Z" fill="#F7EED6" stroke="#F7EED6" stroke-width="2" stroke-linejoin="round"/>
+    </g>
+  </g>
+</svg>
