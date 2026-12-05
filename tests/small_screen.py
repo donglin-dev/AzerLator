@@ -2,7 +2,7 @@ import ctypes as ct
 from contextlib import contextmanager
 from ctypes import wintypes as wt
 
-from azerlingo.desktop_window import frame_handle
+from azerlator.desktop_window import frame_handle
 
 WM_GETMINMAXINFO = 0x0024
 WS_OVERLAPPEDWINDOW = 0x00CF0000

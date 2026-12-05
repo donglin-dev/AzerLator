@@ -4,7 +4,7 @@ from contextlib import ExitStack
 from roomy_window import COMPACT_SCALE, ROOMY_HEIGHT, give_room
 from tk_case import TkCase
 
-from azerlingo import desktop_window
+from azerlator import desktop_window
 
 BASE_DPI = 96
 

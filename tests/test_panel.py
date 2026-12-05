@@ -9,21 +9,21 @@ from panel_case import (
     PanelCase,
 )
 
-from azerlingo import diagnostics, interface_text
-from azerlingo.auth import APIKeyRequired
-from azerlingo.block_presence import Presence
-from azerlingo.chat_source import (
+from azerlator import diagnostics, interface_text
+from azerlator.auth import APIKeyRequired
+from azerlator.block_presence import Presence
+from azerlator.chat_source import (
     ChatRecord,
     ChatSnapshot,
     ChatSource,
 )
-from azerlingo.credentials import CredentialStore
-from azerlingo.languages import TargetLanguage, UILanguage
-from azerlingo.openai_client import QuotaExceeded, StreamInterrupted
-from azerlingo.panel import Panel
-from azerlingo.panel_state import View
-from azerlingo.settings import SettingsStore
-from azerlingo.theme import ALERT, PARCHMENT
+from azerlator.credentials import CredentialStore
+from azerlator.languages import TargetLanguage, UILanguage
+from azerlator.openai_client import QuotaExceeded, StreamInterrupted
+from azerlator.panel import Panel
+from azerlator.panel_state import View
+from azerlator.settings import SettingsStore
+from azerlator.theme import ALERT, PARCHMENT
 
 
 class PanelTests(PanelCase):
@@ -34,7 +34,7 @@ class PanelTests(PanelCase):
         self.assertEqual(str(self.root.attributes("-transparentcolor")), transcript.cget("background"))
 
     def test_capture_command_is_removed(self):
-        import azerlingo.panel as panel_module
+        import azerlator.panel as panel_module
         self.assertFalse(hasattr(panel_module, "CAPTURE_COMMAND"))
         self.assertFalse(hasattr(panel_module, "COPY_CAPTURE_COMMAND"))
         self.assertNotIn("<<CopyCaptureCommand>>", self.root.event_info())
@@ -70,7 +70,7 @@ class PanelTests(PanelCase):
     def test_missing_model_is_explained_on_the_live_page(self):
         self.panel.jobs.models = {}
         self.panel._update_controls()
-        self.assertEqual(self.panel._status.get(), "请在 AzerLingo 主窗口的「翻译服务」一栏选择模型。")
+        self.assertEqual(self.panel._status.get(), "请在 AzerLator 主窗口的「翻译服务」一栏选择模型。")
         self.assertTrue(self.panel._status_label.winfo_manager())
         self.assertEqual(self.panel._resume_button.cget("text"), "在主窗口设置")
         self.assertTrue(self.panel._resume_button.winfo_manager())
@@ -335,7 +335,7 @@ class PanelTests(PanelCase):
         self.wait_until(lambda: self.panel.state.pause_reason)
         diagnostics.finish_logging()
 
-        text = "".join(path.read_text("utf-8") for path in logs.glob("azerlingo.log*"))
+        text = "".join(path.read_text("utf-8") for path in logs.glob("azerlator.log*"))
         for name, marker in markers.items():
             with self.subTest(marker=name):
                 self.assertNotIn(marker, text)

@@ -1,0 +1,153 @@
+import tkinter as tk
+from tkinter import font, ttk
+
+from azerlator.panel_state import PanelState, View
+from azerlator.panel_text import channel_label, text
+from azerlator.panel_widgets import text_box
+from azerlator.theme import (
+    CHANNEL_COLORS,
+    CLEAR,
+    LIVE_BACKDROP,
+    LIVE_DETAIL,
+    LIVE_WAITING,
+)
+from azerlator.window_activation import (
+    let_clicks_through,
+    show_without_activation,
+    window_below,
+)
+
+SCROLL_REVEAL_DISTANCE = 24
+
+
+class LivePage:
+    def __init__(self, root: tk.Tk, state: PanelState, live_font: font.Font) -> None:
+        self._root = root
+        self._state = state
+        self._live_font = live_font
+        self._row_starts: list[tuple[int, str]] = []
+        self._scrollbar_dragging = False
+        backdrop = self.backdrop = tk.Toplevel(root, bg=LIVE_BACKDROP)
+        backdrop.withdraw()
+        backdrop.title(text.BACKDROP_TITLE)
+        backdrop.overrideredirect(True)
+        backdrop.attributes("-topmost", True)
+        backdrop.attributes("-alpha", state.settings.backdrop_alpha)
+        backdrop.bind("<Map>", lambda event: let_clicks_through(backdrop, str(backdrop))
+                      if event.widget is backdrop else None)
+
+    def build(self, page: tk.Frame) -> None:
+        page.configure(bg=CLEAR)
+        scrollbar = self._scrollbar = ttk.Scrollbar(page, style="Vertical.TScrollbar")
+        page.rowconfigure(0, weight=1)
+        page.columnconfigure(0, weight=1)
+        page.columnconfigure(1, minsize=scrollbar.winfo_reqwidth())
+        self.transcript = text_box(page, height=3)
+        self.transcript.grid(row=0, column=0, sticky="nsew")
+        self.transcript.configure(bg=CLEAR, highlightthickness=0, state="disabled", yscrollcommand=scrollbar.set)
+        self.transcript.bind("<Configure>", self._follow_transcript_on_resize)
+        self.transcript.bind("<Configure>", lambda _event: self.sync_backdrop(), add="+")
+        scrollbar.configure(command=self.transcript.yview)
+        scrollbar.bind("<ButtonPress-1>", lambda _event: self._set_scrollbar_dragging(True))
+        scrollbar.bind("<ButtonRelease-1>", lambda _event: self._set_scrollbar_dragging(False))
+        self.transcript.configure(font=self._live_font)
+        for channel, color in CHANNEL_COLORS.items():
+            self.transcript.tag_configure(f"channel:{channel}", foreground=color, wrap="char")
+        self.transcript.tag_configure("waiting", foreground=LIVE_WAITING, wrap="char")
+        self.transcript.tag_configure("detail", foreground=LIVE_DETAIL)
+        self.transcript.tag_configure("message", spacing1=4)
+
+    def sync_backdrop(self) -> None:
+        backdrop, transcript = self.backdrop, self.transcript
+        shown = (self._root.winfo_ismapped() and self._state.view == View.LIVE
+                 and self._state.settings.backdrop_alpha > 0 and transcript.compare("end-1c", ">", "1.0"))
+        if not shown:
+            if backdrop.state() != "withdrawn":
+                backdrop.withdraw()
+            return
+        root, top = self._root, transcript.winfo_rooty()
+        geometry = (f"{root.winfo_width()}x{root.winfo_rooty() + root.winfo_height() - top}"
+                    f"+{root.winfo_rootx()}+{top}")
+        if backdrop.geometry() != geometry:
+            backdrop.geometry(geometry)
+        if backdrop.state() == "withdrawn":
+            show_without_activation(backdrop, str(backdrop))
+        if not self._backdrop_below_text():
+            backdrop.lower(self._root)
+
+    def _backdrop_below_text(self) -> bool:
+        backdrop = int(self._root.tk.call("wm", "frame", str(self.backdrop)), 0)
+        return window_below(int(self._root.tk.call("wm", "frame", str(self._root)), 0)) == backdrop
+
+    def set_backdrop_alpha(self, level: float) -> None:
+        self.backdrop.attributes("-alpha", level)
+        self.sync_backdrop()
+
+    def _follow_transcript_on_resize(self, _event: tk.Event) -> None:
+        if self._scrollbar.get()[1] == 1:
+            self.transcript.yview("end")
+
+    def _set_scrollbar_dragging(self, dragging: bool) -> None:
+        self._scrollbar_dragging = dragging
+
+    def stop_scrollbar_drag(self) -> None:
+        self._scrollbar_dragging = False
+
+    def update_scrollbar(self) -> None:
+        scrollbar = self._scrollbar
+        transcript = self.transcript
+        first, last = scrollbar.get()
+        overflow = (first > 0 or last < 1) and transcript.compare("end-1c", ">", "1.0")
+        if transcript.winfo_ismapped() and overflow:
+            page = transcript.master
+            right = page.winfo_rootx() + page.winfo_width()
+            top = page.winfo_rooty()
+            x, y = self._root.winfo_pointerxy()
+            if self._scrollbar_dragging or (abs(x - right) <= SCROLL_REVEAL_DISTANCE and top <= y < top + page.winfo_height()):
+                scrollbar.grid(row=0, column=1, sticky="ns")
+                return
+        scrollbar.grid_remove()
+
+    def _reading_anchor(self) -> tuple[int, int] | None:
+        output = self.transcript
+        top = output.index("@0,0")
+        row = next(((order, start) for order, start in reversed(self._row_starts)
+                    if output.compare(start, "<=", top)), None)
+        if row is None:
+            return None
+        order, start = row
+        offset = output.count(start, top, "chars") if output.compare(start, "<", top) else None
+        return order, offset[0] if offset else 0
+
+    def _restore_anchor(self, anchor: tuple[int, int]) -> None:
+        order, offset = anchor
+        row = next(((kept, start) for kept, start in self._row_starts if kept >= order), None)
+        if row is None:
+            self.transcript.see("end")
+        else:
+            self.transcript.yview(f"{row[1]} + {offset if row[0] == order else 0} chars")
+
+    def render(self, *, follow_latest: bool = False) -> None:
+        output = self.transcript
+        anchor = None if follow_latest or output.yview()[1] == 1 else self._reading_anchor()
+        output.configure(state="normal")
+        output.delete("1.0", "end")
+        self._row_starts = []
+        for index, row in enumerate(self._state.visible_translations()):
+            if index:
+                output.insert("end", "\n", ())
+            self._row_starts.append((row.order, output.index("end-1c")))
+            colored = (f"channel:{row.channel}", "message")
+            output.insert("end", text.MESSAGE_PREFIX.format(row.channel_name or channel_label(row.channel), row.sender),
+                          colored)
+            output.insert("end", row.text or text.WAITING_TRANSLATION, ("waiting", "message") if row.text is None else colored)
+            for detail in (row.original, row.explanation):
+                if detail:
+                    output.insert("end", "\n", ())
+                    output.insert("end", detail, "detail")
+        if anchor is None:
+            output.see("end")
+        else:
+            self._restore_anchor(anchor)
+        output.configure(state="disabled")
+        self.sync_backdrop()

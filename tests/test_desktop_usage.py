@@ -4,13 +4,13 @@ from unittest.mock import patch
 
 from test_desktop_service import DesktopServiceCase, FakeService, descendants
 
-from azerlingo import desktop_window, interface_text
-from azerlingo.block_presence import Presence
-from azerlingo.desktop_text import text as words
-from azerlingo.languages import UILanguage
-from azerlingo.panel_usage import LimitOutcome
-from azerlingo.theme import ALERT, INK
-from azerlingo.usage import DayUsage
+from azerlator import desktop_window, interface_text
+from azerlator.block_presence import Presence
+from azerlator.desktop_text import text as words
+from azerlator.languages import UILanguage
+from azerlator.panel_usage import LimitOutcome
+from azerlator.theme import ALERT, INK
+from azerlator.usage import DayUsage
 
 TODAY = date(2026, 12, 1)
 

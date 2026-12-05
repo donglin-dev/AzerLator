@@ -1,5 +1,5 @@
 name: 问题报告 / Bug report
-description: AzerLingo 没有按预期工作 / AzerLingo does not work as expected
+description: AzerLator 没有按预期工作 / AzerLator does not work as expected
 labels:
   - bug
 body:
@@ -13,18 +13,18 @@ body:
         - **不要贴 API Key。** 密钥如果已经泄露，请先到厂商的后台删除它。
         - **不要贴含有其他玩家聊天、角色名、公会名或服务器名的日志和截图。** 导出的翻译历史文件里有其他玩家的聊天，也不要上传。
         - **游戏截图里的色块编码着最近的聊天内容。** 截图前请关掉色块，或者裁掉画面下方的两个角。
-        - 日志 `azerlingo.log` 不记录聊天和 API Key，可以附上。附上之前请自己看一遍。
+        - 日志 `azerlator.log` 不记录聊天和 API Key，可以附上。附上之前请自己看一遍。
         - 安全问题不要在这里报告，请按 [SECURITY.md](../blob/HEAD/SECURITY.md) 私下报告。
 
         - **Do not paste your API key.** If a key has leaked, delete it in the provider's console first.
         - **Do not paste logs or screenshots that show chat from other players, character names, guild names or realm names.** Exported translation history contains chat from other players; do not upload it either.
         - **The color block in game screenshots encodes recent chat.** Turn the color block off or crop the two bottom corners before taking a screenshot.
-        - The log `azerlingo.log` does not record chat or the API key and may be attached. Please read it first.
+        - The log `azerlator.log` does not record chat or the API key and may be attached. Please read it first.
         - Do not report security problems here. Report them privately as described in [SECURITY.md](../blob/HEAD/SECURITY.md).
   - type: input
     id: version
     attributes:
-      label: AzerLingo 版本 / AzerLingo version
+      label: AzerLator 版本 / AzerLator version
       description: 主窗口或小窗设置页的「版本」一栏。 / Shown in the main window and on the overlay settings page.
     validations:
       required: true
@@ -58,7 +58,7 @@ body:
     id: log
     attributes:
       label: 日志 / Log
-      description: 在托盘图标的右键菜单点「打开日志文件夹」，贴出 azerlingo.log 里相关的几行。 / Open the log folder from the tray menu and paste the relevant lines of azerlingo.log.
+      description: 在托盘图标的右键菜单点「打开日志文件夹」，贴出 azerlator.log 里相关的几行。 / Open the log folder from the tray menu and paste the relevant lines of azerlator.log.
       render: text
   - type: checkboxes
     id: privacy

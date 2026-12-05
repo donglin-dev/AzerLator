@@ -163,19 +163,19 @@ class IconWiringTests(unittest.TestCase):
         cls.export_icons = load_export_icons()
 
     def test_toc_points_at_the_bundled_texture(self):
-        toc_lines = (ROOT / "addon/AzerLingo/AzerLingo.toc").read_text(encoding="utf-8").splitlines()
+        toc_lines = (ROOT / "addon/AzerLator/AzerLator.toc").read_text(encoding="utf-8").splitlines()
         texture = self.export_icons.ADDON_TEXTURE_PATH
 
-        self.assertIn(r"## IconTexture: Interface\AddOns\AzerLingo\AzerLingo", toc_lines)
-        self.assertEqual(texture.stem, "AzerLingo")
-        self.assertEqual(texture.parent, ROOT / "addon/AzerLingo")
+        self.assertIn(r"## IconTexture: Interface\AddOns\AzerLator\AzerLator", toc_lines)
+        self.assertEqual(texture.stem, "AzerLator")
+        self.assertEqual(texture.parent, ROOT / "addon/AzerLator")
 
     def test_every_addon_file_is_packaged(self):
         project = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
-        packaged = project["tool"]["setuptools"]["data-files"]["share/azerlingo/addon/AzerLingo"]
+        packaged = project["tool"]["setuptools"]["data-files"]["share/azerlator/addon/AzerLator"]
         addon_files = {
             path.relative_to(ROOT).as_posix()
-            for path in (ROOT / "addon/AzerLingo").rglob("*")
+            for path in (ROOT / "addon/AzerLator").rglob("*")
             if path.is_file()
         }
 
@@ -184,7 +184,7 @@ class IconWiringTests(unittest.TestCase):
     def test_readme_shows_the_icon(self):
         readme = (ROOT / "README.md").read_text(encoding="utf-8")
 
-        self.assertIn("assets/icon/azerlingo.svg", readme)
+        self.assertIn("assets/icon/azerlator.svg", readme)
         self.assertTrue(self.export_icons.SOURCE.is_file())
 
     def test_source_distribution_carries_what_the_icon_tests_read(self):
@@ -200,10 +200,10 @@ class IconWiringTests(unittest.TestCase):
 
     def test_readme_install_step_names_every_addon_file(self):
         readme = (ROOT / "docs/development.md").read_text(encoding="utf-8").splitlines()
-        install_steps = [line for line in readme if r"Interface\AddOns\AzerLingo" in line and "copy" in line]
+        install_steps = [line for line in readme if r"Interface\AddOns\AzerLator" in line and "copy" in line]
 
         self.assertEqual(len(install_steps), 1)
-        for path in (ROOT / "addon/AzerLingo").iterdir():
+        for path in (ROOT / "addon/AzerLator").iterdir():
             with self.subTest(file=path.name):
                 self.assertIn(f"`{path.name}`", install_steps[0])
 

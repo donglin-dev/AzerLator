@@ -1,6 +1,6 @@
 import sys
 
-from azerlingo.__main__ import main
+from azerlator.__main__ import main
 
 if __name__ == "__main__":
     sys.exit(main())

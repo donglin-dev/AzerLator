@@ -8,7 +8,7 @@ import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 
-import azerlingo
+import azerlator
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -37,11 +37,11 @@ class TagProblemTests(unittest.TestCase):
 
 class SourceVersionTests(unittest.TestCase):
     def test_reads_the_version_of_this_repository(self):
-        self.assertEqual(check_release_tag.source_version(ROOT), azerlingo.__version__)
+        self.assertEqual(check_release_tag.source_version(ROOT), azerlator.__version__)
 
     def test_missing_version_is_an_error(self):
         with tempfile.TemporaryDirectory() as root:
-            package = Path(root) / "src" / "azerlingo"
+            package = Path(root) / "src" / "azerlator"
             package.mkdir(parents=True)
             (package / "__init__.py").write_text("name = 'x'\n", encoding="utf-8")
             with self.assertRaises(check_release_tag.TagError):
@@ -56,9 +56,9 @@ class MainTests(unittest.TestCase):
         return code, output.getvalue()
 
     def test_matching_tag_exits_with_zero(self):
-        code, output = self.run_main(["--tag", f"v{azerlingo.__version__}"])
+        code, output = self.run_main(["--tag", f"v{azerlator.__version__}"])
         self.assertEqual(code, 0)
-        self.assertIn(azerlingo.__version__, output)
+        self.assertIn(azerlator.__version__, output)
 
     def test_mismatched_tag_exits_with_one(self):
         code, output = self.run_main(["--tag", "v99.0.0"])
@@ -80,7 +80,7 @@ class CommandLineTests(unittest.TestCase):
         )
 
     def test_reports_in_utf8_whatever_the_console_encoding_is(self):
-        matching = self.run_script(f"v{azerlingo.__version__}")
+        matching = self.run_script(f"v{azerlator.__version__}")
         self.assertEqual(matching.returncode, 0, matching.stderr)
         self.assertIn("一致", matching.stdout.decode("utf-8"))
         mismatched = self.run_script("v99.0.0")

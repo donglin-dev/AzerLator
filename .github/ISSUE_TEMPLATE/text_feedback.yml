@@ -13,13 +13,13 @@ body:
         - **不要贴 API Key。** 密钥如果已经泄露，请先到厂商的后台删除它。
         - **不要贴含有其他玩家聊天、角色名、公会名或服务器名的日志和截图。** 导出的翻译历史文件里有其他玩家的聊天，也不要上传。
         - **游戏截图里的色块编码着最近的聊天内容。** 截图前请关掉色块，或者裁掉画面下方的两个角。
-        - 日志 `azerlingo.log` 不记录聊天和 API Key，可以附上。附上之前请自己看一遍。
+        - 日志 `azerlator.log` 不记录聊天和 API Key，可以附上。附上之前请自己看一遍。
         - 安全问题不要在这里报告，请按 [SECURITY.md](../blob/HEAD/SECURITY.md) 私下报告。
 
         - **Do not paste your API key.** If a key has leaked, delete it in the provider's console first.
         - **Do not paste logs or screenshots that show chat from other players, character names, guild names or realm names.** Exported translation history contains chat from other players; do not upload it either.
         - **The color block in game screenshots encodes recent chat.** Turn the color block off or crop the two bottom corners before taking a screenshot.
-        - The log `azerlingo.log` does not record chat or the API key and may be attached. Please read it first.
+        - The log `azerlator.log` does not record chat or the API key and may be attached. Please read it first.
         - Do not report security problems here. Report them privately as described in [SECURITY.md](../blob/HEAD/SECURITY.md).
 
         韩文、西班牙文和葡萄牙文的译文没有懂这些语言的人核对过，欢迎指出问题。举例时请自己改写原文，不要照贴其他玩家的发言。

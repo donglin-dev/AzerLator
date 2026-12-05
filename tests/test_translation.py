@@ -4,9 +4,9 @@ import unittest
 import httpx
 from test_openai_client import completed, sse
 
-from azerlingo.languages import TargetLanguage
-from azerlingo.openai_client import OpenAIClient
-from azerlingo.translation import (
+from azerlator.languages import TargetLanguage
+from azerlator.openai_client import OpenAIClient
+from azerlator.translation import (
     MAX_EXPLANATION_LENGTH,
     MAX_TEXT_LENGTH,
     Direction,

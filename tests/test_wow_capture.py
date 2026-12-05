@@ -7,7 +7,7 @@ from pathlib import Path, PureWindowsPath
 
 from test_chat_source import packet, record
 
-from azerlingo.chat_source import (
+from azerlator.chat_source import (
     decode_snapshot,
     decode_tiles,
     encode_tiles,
@@ -15,8 +15,8 @@ from azerlingo.chat_source import (
     tier_rows,
     tile_digit,
 )
-from azerlingo.window_placement import WindowBounds
-from azerlingo.wow_capture import (
+from azerlator.window_placement import WindowBounds
+from azerlator.wow_capture import (
     BlockReading,
     Corner,
     WindowsCapture,
@@ -534,7 +534,7 @@ class RunningGameTests(unittest.TestCase):
         def broken():
             raise OSError("user32 unavailable")
 
-        with self.assertLogs("azerlingo.wow_capture") as logs:
+        with self.assertLogs("azerlator.wow_capture") as logs:
             self.assertIsNone(running_game_executable(broken))
         self.assertNotIn("World of Warcraft", "\n".join(logs.output))
 
@@ -542,7 +542,7 @@ class RunningGameTests(unittest.TestCase):
         def broken():
             raise OSError(GAME)
 
-        with self.assertLogs("azerlingo.wow_capture") as logs:
+        with self.assertLogs("azerlator.wow_capture") as logs:
             running_game_executable(broken)
         [record] = logs.records
         self.assertEqual(record.levelname, "WARNING")
@@ -557,7 +557,7 @@ class RunningGameTests(unittest.TestCase):
             def broken(error=error):
                 raise error
 
-            with self.assertLogs("azerlingo.wow_capture", "WARNING"):
+            with self.assertLogs("azerlator.wow_capture", "WARNING"):
                 self.assertIsNone(running_game_executable(broken))
 
     def test_is_forever_reads_the_window_process_image(self):

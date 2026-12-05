@@ -3,7 +3,7 @@ requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "azerlingo"
+name = "azerlator"
 dynamic = ["version"]
 readme = "README.md"
 license = "MIT"
@@ -18,17 +18,17 @@ dev = ["build>=1.2,<2", "lupa>=2.8,<3", "pillow>=13,<14", "resvg-py>=0.5,<0.6", 
 where = ["src"]
 
 [tool.setuptools.dynamic]
-version = {attr = "azerlingo.__version__"}
+version = {attr = "azerlator.__version__"}
 
 [tool.setuptools.package-data]
-azerlingo = ["fonts/*"]
+azerlator = ["fonts/*"]
 
 [tool.setuptools.data-files]
-"share/azerlingo/addon/AzerLingo" = [
-    "addon/AzerLingo/AzerLingo.lua",
-    "addon/AzerLingo/AzerLingo.tga",
-    "addon/AzerLingo/AzerLingo.toc",
-    "addon/AzerLingo/Language.lua",
+"share/azerlator/addon/AzerLator" = [
+    "addon/AzerLator/AzerLator.lua",
+    "addon/AzerLator/AzerLator.tga",
+    "addon/AzerLator/AzerLator.toc",
+    "addon/AzerLator/Language.lua",
 ]
 
 [tool.ruff]

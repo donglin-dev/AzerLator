@@ -10,11 +10,11 @@ from dataclasses import dataclass
 from pathlib import Path
 
 ALLOWED_PACKAGES = frozenset({"httpx", "httpcore", "h11", "certifi", "idna", "anyio", "typing_extensions"})
-ADDON_FILES = ("AzerLingo.lua", "AzerLingo.toc", "AzerLingo.tga", "Language.lua")
+ADDON_FILES = ("AzerLator.lua", "AzerLator.toc", "AzerLator.tga", "Language.lua")
 FONT_FILES = ("NotoSansSC-VF.ttf", "OFL.txt")
-EXECUTABLE = "AzerLingo.exe"
+EXECUTABLE = "AzerLator.exe"
 CONTENTS_DIRECTORY = "_internal"
-OWN_PACKAGE = "azerlingo"
+OWN_PACKAGE = "azerlator"
 LICENSE_DIRECTORY = "licenses"
 LICENSE_FILES = ("LICENSE.txt", "THIRD-PARTY-NOTICES.txt", "python/LICENSE.txt", "python/incorporated-software.txt")
 BUILD_TOOL_PACKAGE = "pyinstaller"
@@ -279,19 +279,19 @@ def version_findings(archives: list[PyzArchive], version: str) -> list[Finding]:
             found = stored_version(code) if code is not None else None
             location = f"{archive.label}:{OWN_PACKAGE}"
             if found is None:
-                return [Finding(location, "azerlingo 包里读不到 __version__")]
+                return [Finding(location, "azerlator 包里读不到 __version__")]
             if found != version:
                 return [Finding(location, f"产物中的版本 {found} 与 {version} 不一致")]
             return []
-    return [Finding(".", "PYZ 归档里没有 azerlingo 包")]
+    return [Finding(".", "PYZ 归档里没有 azerlator 包")]
 
 
 def required_files() -> list[str]:
     return [
         EXECUTABLE,
-        *(f"addon/AzerLingo/{name}" for name in ADDON_FILES),
+        *(f"addon/AzerLator/{name}" for name in ADDON_FILES),
         *(f"{CONTENTS_DIRECTORY}/{OWN_PACKAGE}/fonts/{name}" for name in FONT_FILES),
-        f"{CONTENTS_DIRECTORY}/azerlingo.ico",
+        f"{CONTENTS_DIRECTORY}/azerlator.ico",
         *(f"{LICENSE_DIRECTORY}/{name}" for name in LICENSE_FILES),
     ]
 
@@ -335,7 +335,7 @@ def license_findings(dist: Path, archives: list[PyzArchive]) -> list[Finding]:
 
 def direct_url_findings(dist: Path) -> list[Finding]:
     return [
-        Finding(relative(dist, path), "azerlingo 的 dist-info 里有 direct_url.json")
+        Finding(relative(dist, path), "azerlator 的 dist-info 里有 direct_url.json")
         for path in sorted(dist.rglob("direct_url.json"))
         if normalized_name(path.parent.name).startswith(f"{OWN_PACKAGE}_")
         and path.parent.name.endswith(".dist-info")

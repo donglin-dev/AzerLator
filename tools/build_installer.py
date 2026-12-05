@@ -15,7 +15,7 @@ from pathlib import Path, PurePosixPath, PureWindowsPath
 
 REPOSITORY = Path(__file__).resolve().parents[1]
 WORK_SUBDIRECTORIES = ("source", "venv", "wheel", "pyinstaller", "pyinstaller-cache", "dist")
-WORK_MARKER = ".azerlingo-build-work"
+WORK_MARKER = ".azerlator-build-work"
 ENVIRONMENT_NAMES = (
     "SystemRoot", "SystemDrive", "windir", "COMSPEC", "PATHEXT", "PATH", "TEMP", "TMP",
     "USERPROFILE", "HOMEDRIVE", "HOMEPATH", "LOCALAPPDATA", "APPDATA", "ProgramData",
@@ -23,13 +23,13 @@ ENVIRONMENT_NAMES = (
     "CommonProgramFiles", "CommonProgramFiles(x86)", "CommonProgramW6432",
     "NUMBER_OF_PROCESSORS", "PROCESSOR_ARCHITECTURE", "USERNAME", "USERDOMAIN", "COMPUTERNAME", "OS",
 )
-ADDON_FILES = ("AzerLingo.lua", "AzerLingo.toc", "AzerLingo.tga", "Language.lua")
+ADDON_FILES = ("AzerLator.lua", "AzerLator.toc", "AzerLator.tga", "Language.lua")
 LICENSED_PACKAGES = (
     "anyio", "certifi", "h11", "httpcore", "httpx", "idna", "typing_extensions", "pyinstaller",
 )
 LICENSE_DIRECTORY = "licenses"
 DIST_INFO_SUFFIX = ".dist-info"
-APP_NAME = "AzerLingo"
+APP_NAME = "AzerLator"
 INNO_SETUP_FOLDER = "Inno Setup 7"
 EXIT_CODE_PROBE = "--exit-code-probe"
 EXPECTED_PROBE_EXIT_CODE = 2
@@ -75,7 +75,7 @@ def source_version(init_text: str) -> str:
             and isinstance(node.value.value, str)
         ):
             return node.value.value
-    raise BuildError("src/azerlingo/__init__.py 里没有 __version__")
+    raise BuildError("src/azerlator/__init__.py 里没有 __version__")
 
 
 def installer_base_name(version: str, *, dev: bool) -> str:
@@ -147,10 +147,10 @@ def export_source(repository: Path, files: Sequence[str], target: Path) -> None:
 
 
 def copy_addon_files(source: Path, dist: Path) -> None:
-    destination = dist / "addon" / "AzerLingo"
+    destination = dist / "addon" / "AzerLator"
     destination.mkdir(parents=True, exist_ok=True)
     for name in ADDON_FILES:
-        shutil.copy2(source / "addon" / "AzerLingo" / name, destination / name)
+        shutil.copy2(source / "addon" / "AzerLator" / name, destination / name)
 
 
 def normalized_distribution_name(name: str) -> str:
@@ -333,7 +333,7 @@ def iscc_version_problem(output: str, expected: str) -> str | None:
 
 
 def parse_arguments(argv: Sequence[str] | None) -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description="构建 AzerLingo 安装程序")
+    parser = argparse.ArgumentParser(description="构建 AzerLator 安装程序")
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--work", type=Path, default=REPOSITORY / "build")
     parser.add_argument("--skip-installer", action="store_true")
@@ -469,7 +469,7 @@ def build(
         clean_work(work)
     with local_step("导出源码"):
         export_source(repository, tracked_files(tools.git(repository, ["ls-files", "-z"])), source)
-    version = source_version((source / "src" / "azerlingo" / "__init__.py").read_text(encoding="utf-8"))
+    version = source_version((source / "src" / "azerlator" / "__init__.py").read_text(encoding="utf-8"))
     logger.info("版本 %s", version)
 
     announce(4, "新建构建环境并安装锁定的依赖")
@@ -484,7 +484,7 @@ def build(
 
     announce(5, "构建并安装 wheel")
     tools.run("构建 wheel", wheel_build_command(python, wheel_directory), cwd=source, env=env)
-    wheels = sorted(wheel_directory.glob("azerlingo-*.whl"))
+    wheels = sorted(wheel_directory.glob("azerlator-*.whl"))
     if len(wheels) != 1:
         raise BuildError(f"构建 wheel 后应当恰好有一个 wheel，实际有 {len(wheels)} 个")
     tools.run("安装 wheel", wheel_install_command(python, wheels[0]), cwd=work, env=env)
@@ -492,7 +492,7 @@ def build(
     announce(6, "运行 PyInstaller")
     tools.run(
         "运行 PyInstaller",
-        pyinstaller_command(python, source / "packaging" / "azerlingo.spec", work / "pyinstaller", dist_root),
+        pyinstaller_command(python, source / "packaging" / "azerlator.spec", work / "pyinstaller", dist_root),
         cwd=source,
         env=env,
     )

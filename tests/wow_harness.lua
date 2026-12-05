@@ -80,7 +80,7 @@ generalChannelIndex = 5
 
 C_AddOns = {
     GetAddOnMetadata = function(name, field)
-        if name == "AzerLingo" and field == "Version" then return addonVersion end
+        if name == "AzerLator" and field == "Version" then return addonVersion end
     end,
 }
 
@@ -180,7 +180,7 @@ end
 
 function load()
     eventHandler(nil, "ADDON_LOADED", "SomethingElse")
-    eventHandler(nil, "ADDON_LOADED", "AzerLingo")
+    eventHandler(nil, "ADDON_LOADED", "AzerLator")
 end
 
 function login()

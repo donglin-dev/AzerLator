@@ -13,14 +13,14 @@ from panel_case import (
     PanelCase,
 )
 
-from azerlingo.chat_source import (
+from azerlator.chat_source import (
     ChatMessage,
     ChatRecord,
     ChatSnapshot,
 )
-from azerlingo.live_translation import LiveTranslationResult, PendingTranslation
-from azerlingo.panel_state import View
-from azerlingo.translation import TranslationResult
+from azerlator.live_translation import LiveTranslationResult, PendingTranslation
+from azerlator.panel_state import View
+from azerlator.translation import TranslationResult
 
 
 class PanelLivePageTests(PanelCase):

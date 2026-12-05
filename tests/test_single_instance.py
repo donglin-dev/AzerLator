@@ -6,8 +6,8 @@ import unittest
 import uuid
 from unittest.mock import patch
 
-from azerlingo import single_instance
-from azerlingo.single_instance import (
+from azerlator import single_instance
+from azerlator.single_instance import (
     EVENT_NAME,
     MUTEX_NAME,
     QUIT_EVENT_NAME,
@@ -20,9 +20,9 @@ from azerlingo.single_instance import (
 class NamedLockTestCase(unittest.TestCase):
     def setUp(self):
         suffix = uuid.uuid4().hex
-        self.names = {"mutex_name": f"Local\\AzerLingoTest.Instance.{suffix}",
-                      "event_name": f"Local\\AzerLingoTest.Show.{suffix}",
-                      "quit_event_name": f"Local\\AzerLingoTest.Quit.{suffix}"}
+        self.names = {"mutex_name": f"Local\\AzerLatorTest.Instance.{suffix}",
+                      "event_name": f"Local\\AzerLatorTest.Show.{suffix}",
+                      "quit_event_name": f"Local\\AzerLatorTest.Quit.{suffix}"}
 
     def acquire(self):
         lock = acquire(**self.names)
@@ -35,7 +35,7 @@ class SingleInstanceTests(NamedLockTestCase):
     def test_product_names(self):
         self.assertEqual(
             (MUTEX_NAME, EVENT_NAME, QUIT_EVENT_NAME),
-            ("Local\\AzerLingo.Instance", "Local\\AzerLingo.Show", "Local\\AzerLingo.Quit"),
+            ("Local\\AzerLator.Instance", "Local\\AzerLator.Show", "Local\\AzerLator.Quit"),
         )
 
     def test_second_acquire_returns_none_and_signals(self):
@@ -94,7 +94,7 @@ class SingleInstanceTests(NamedLockTestCase):
         self.assertIsNotNone(self.acquire())
 
     def test_abandoned_mutex_does_not_block(self):
-        script = ("import os, sys; from azerlingo.single_instance import acquire; "
+        script = ("import os, sys; from azerlator.single_instance import acquire; "
                   "lock = acquire(mutex_name=sys.argv[1], event_name=sys.argv[2], quit_event_name=sys.argv[3]); "
                   "print(lock is not None, flush=True); os._exit(0)")
         result = subprocess.run([sys.executable, "-c", script, *self.names.values()],
@@ -104,7 +104,7 @@ class SingleInstanceTests(NamedLockTestCase):
 
     def test_other_process_signals_running_instance(self):
         first = self.acquire()
-        script = ("import sys; from azerlingo.single_instance import acquire; "
+        script = ("import sys; from azerlator.single_instance import acquire; "
                   "print(acquire(mutex_name=sys.argv[1], event_name=sys.argv[2], quit_event_name=sys.argv[3]) is None)")
         result = subprocess.run([sys.executable, "-c", script, *self.names.values()],
                                 capture_output=True, text=True, timeout=30, check=True)

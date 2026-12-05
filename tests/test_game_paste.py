@@ -1,15 +1,15 @@
 import unittest
 from time import monotonic
 
-from azerlingo.chat_source import ChatSnapshot, ChatTab, InputState
-from azerlingo.game_paste import (
+from azerlator.chat_source import ChatSnapshot, ChatTab, InputState
+from azerlator.game_paste import (
     MAX_CHAT_LENGTH,
     PasteOutcome,
     WindowsGameWindow,
     paste_into_game,
     prepare_reply_text,
 )
-from azerlingo.wow_capture import BlockReading, Corner
+from azerlator.wow_capture import BlockReading, Corner
 
 NONE, EMPTY, TEXT, OTHER = InputState.NONE, InputState.CHAT_EMPTY, InputState.CHAT_TEXT, InputState.OTHER
 

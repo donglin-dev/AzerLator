@@ -1,6 +1,6 @@
 import unittest
 
-from azerlingo.cli import Arguments, parse
+from azerlator.cli import Arguments, parse
 
 
 class ParseTests(unittest.TestCase):

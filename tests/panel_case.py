@@ -13,20 +13,20 @@ from unittest.mock import patch
 import httpx
 from tk_case import TkCase
 
-from azerlingo.chat_source import (
+from azerlator.chat_source import (
     ChatRecord,
     ChatSnapshot,
     ChatSource,
     ChatTab,
 )
-from azerlingo.credentials import CredentialStore
-from azerlingo.history import HistoryStore
-from azerlingo.panel import Panel
-from azerlingo.panel_state import TranslationRow
-from azerlingo.settings import Settings, SettingsStore
-from azerlingo.typefaces import kai_family
-from azerlingo.window_placement import WindowBounds, screens, to_physical
-from azerlingo.wow_capture import BlockReading, Corner
+from azerlator.credentials import CredentialStore
+from azerlator.history import HistoryStore
+from azerlator.panel import Panel
+from azerlator.panel_state import TranslationRow
+from azerlator.settings import Settings, SettingsStore
+from azerlator.typefaces import kai_family
+from azerlator.window_placement import WindowBounds, screens, to_physical
+from azerlator.wow_capture import BlockReading, Corner
 
 WS_EX_NOACTIVATE = 0x08000000
 WS_EX_LAYERED = 0x00080000
@@ -56,7 +56,7 @@ class PanelCase(TkCase):
         self.read_failures = 0
         self.mouse_down = [False]
         for module in ("panel_channel_menu", "panel_widgets"):
-            self.enterContext(patch(f"azerlingo.{module}.mouse_pressed", side_effect=lambda: self.mouse_down[0]))
+            self.enterContext(patch(f"azerlator.{module}.mouse_pressed", side_effect=lambda: self.mouse_down[0]))
         self.client = client = self.enterContext(httpx.Client(transport=httpx.MockTransport(self.respond)))
         self.history = HistoryStore(profile)
         self.service_requests = 0

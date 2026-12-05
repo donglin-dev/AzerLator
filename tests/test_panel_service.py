@@ -4,11 +4,11 @@ from unittest.mock import patch
 import httpx
 from panel_case import PanelCase
 
-from azerlingo.auth import APIKeyRejected, APIKeyRequired
-from azerlingo.credentials import CredentialStore
-from azerlingo.openai_client import ModelUnavailable, QuotaExceeded
-from azerlingo.panel_state import View
-from azerlingo.settings import SettingsStore
+from azerlator.auth import APIKeyRejected, APIKeyRequired
+from azerlator.credentials import CredentialStore
+from azerlator.openai_client import ModelUnavailable, QuotaExceeded
+from azerlator.panel_state import View
+from azerlator.settings import SettingsStore
 
 
 class PanelServiceTests(PanelCase):

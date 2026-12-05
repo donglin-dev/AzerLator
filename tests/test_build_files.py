@@ -79,15 +79,15 @@ class RequirementsLockTests(unittest.TestCase):
 
 class SpecTests(unittest.TestCase):
     def setUp(self):
-        self.text = (PACKAGING / "azerlingo.spec").read_text(encoding="utf-8")
+        self.text = (PACKAGING / "azerlator.spec").read_text(encoding="utf-8")
 
     def test_spec_builds_a_windowed_folder_without_upx(self):
         self.assertIn("upx=False", self.text)
         self.assertIn("console=False", self.text)
         self.assertNotIn("onefile", self.text.lower())
-        self.assertIn('name="AzerLingo"', self.text)
+        self.assertIn('name="AzerLator"', self.text)
         self.assertIn("launch.py", self.text)
-        self.assertIn("azerlingo.ico", self.text)
+        self.assertIn("azerlator.ico", self.text)
 
     def left_out_prefixes(self) -> tuple[str, ...]:
         for node in ast.parse(self.text).body:
@@ -105,7 +105,7 @@ class SpecTests(unittest.TestCase):
 
     def test_spec_collects_only_the_binaries_that_ship(self):
         collect = self.text[self.text.index("COLLECT(") :]
-        self.assertIn("ships_with_azerlingo", collect)
+        self.assertIn("ships_with_azerlator", collect)
         self.assertNotRegex(collect, r"(?m)^\s*analysis\.binaries,")
 
     def test_spec_has_no_comments_and_no_source_path(self):
@@ -124,7 +124,7 @@ class SpecTests(unittest.TestCase):
 
     def test_launch_script_only_calls_main(self):
         text = (PACKAGING / "launch.py").read_text(encoding="utf-8")
-        self.assertIn("from azerlingo.__main__ import main", text)
+        self.assertIn("from azerlator.__main__ import main", text)
         self.assertNotIn("#", text)
 
 

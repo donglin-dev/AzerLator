@@ -1,8 +1,8 @@
 import unittest
 
-from azerlingo.abbreviations import ENTRIES, lookup
-from azerlingo.languages import TargetLanguage
-from azerlingo.translation import TranslationResult
+from azerlator.abbreviations import ENTRIES, lookup
+from azerlator.languages import TargetLanguage
+from azerlator.translation import TranslationResult
 
 
 class AbbreviationTests(unittest.TestCase):

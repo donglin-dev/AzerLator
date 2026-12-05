@@ -4,11 +4,11 @@ from time import monotonic, sleep
 import httpx
 from panel_case import PanelCase
 
-from azerlingo.chat_source import (
+from azerlator.chat_source import (
     ChatSnapshot,
     ChatTab,
 )
-from azerlingo.panel_state import View
+from azerlator.panel_state import View
 
 
 class PanelJobsTests(PanelCase):

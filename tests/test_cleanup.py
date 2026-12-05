@@ -5,15 +5,15 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from azerlingo import cleanup
-from azerlingo.addon_install import (
+from azerlator import cleanup
+from azerlator.addon_install import (
     LANGUAGE_FILE,
     InstallRecord,
     InstallRecordStore,
     addon_directory,
 )
-from azerlingo.diagnostics import BACKUP_COUNT, LOG_FILE
-from azerlingo.runtime import ADDON_FILES
+from azerlator.diagnostics import BACKUP_COUNT, LOG_FILE
+from azerlator.runtime import ADDON_FILES
 
 LINK_WORD = "链接"
 
@@ -24,7 +24,7 @@ def any_drive_is_fixed(letter):
 
 class FakeRunKey:
     def __init__(self, failure=None):
-        self.value = "\"AzerLingo.exe\" --background"
+        self.value = "\"AzerLator.exe\" --background"
         self.failure = failure
 
     def read(self):
@@ -82,8 +82,8 @@ class CleanupTests(unittest.TestCase):
             (self.data / name).write_bytes(b"data")
         logs = self.data / "logs"
         logs.mkdir()
-        (logs / "azerlingo.log").write_bytes(b"log")
-        (logs / "azerlingo.log.1").write_bytes(b"log")
+        (logs / "azerlator.log").write_bytes(b"log")
+        (logs / "azerlator.log.1").write_bytes(b"log")
         return logs
 
     def test_known_data_files(self):
@@ -125,7 +125,7 @@ class CleanupTests(unittest.TestCase):
         self.assertTrue(self.run_cleanup())
         for name in cleanup.KNOWN_DATA_FILES:
             self.assertTrue((self.data / name).exists())
-        self.assertTrue((self.data / "logs" / "azerlingo.log").exists())
+        self.assertTrue((self.data / "logs" / "azerlator.log").exists())
 
     def test_delete_data_removes_known_files_and_logs(self):
         self.fill_data()
@@ -146,7 +146,7 @@ class CleanupTests(unittest.TestCase):
         logs = self.fill_data()
         (logs / "other.txt").write_bytes(b"mine")
         self.assertTrue(self.run_cleanup(delete_data=True))
-        self.assertFalse((logs / "azerlingo.log").exists())
+        self.assertFalse((logs / "azerlator.log").exists())
         self.assertTrue((logs / "other.txt").exists())
 
     def test_delete_data_with_nothing_to_delete(self):
@@ -220,23 +220,23 @@ class CleanupTests(unittest.TestCase):
     def test_linked_logs_directory_is_skipped(self):
         outside = self.root / "outside"
         outside.mkdir()
-        (outside / "azerlingo.log").write_bytes(b"log")
+        (outside / "azerlator.log").write_bytes(b"log")
         if not make_junction(self.data / "logs", outside):
             self.skipTest("cannot create junction")
         self.assertFalse(self.run_cleanup(delete_data=True))
-        self.assertTrue((outside / "azerlingo.log").exists())
+        self.assertTrue((outside / "azerlator.log").exists())
 
     def test_linked_log_entry_is_not_followed(self):
         logs = self.fill_data()
         outside = self.root / "outside"
         outside.mkdir()
         (outside / "keep.txt").write_bytes(b"keep")
-        if not make_junction(logs / "azerlingo.log.2", outside):
+        if not make_junction(logs / "azerlator.log.2", outside):
             self.skipTest("cannot create junction")
         self.assertFalse(self.run_cleanup(delete_data=True))
         self.assertTrue((outside / "keep.txt").exists())
-        self.assertTrue((logs / "azerlingo.log.2").exists())
-        self.assertFalse((logs / "azerlingo.log").exists())
+        self.assertTrue((logs / "azerlator.log.2").exists())
+        self.assertFalse((logs / "azerlator.log").exists())
 
     def test_second_status_error_on_data_directory_returns_false(self):
         self.fill_data()
@@ -331,13 +331,13 @@ class CleanupTests(unittest.TestCase):
 
     def test_only_the_rotated_log_names_are_removed(self):
         logs = self.fill_data()
-        last_backup = f"azerlingo.log.{BACKUP_COUNT}"
+        last_backup = f"azerlator.log.{BACKUP_COUNT}"
         (logs / last_backup).write_bytes(b"log")
-        kept = ["azerlingo.log.old", "azerlingo.logx", f"azerlingo.log.{BACKUP_COUNT + 1}", "azerlingo.log.0"]
+        kept = ["azerlator.log.old", "azerlator.logx", f"azerlator.log.{BACKUP_COUNT + 1}", "azerlator.log.0"]
         for name in kept:
             (logs / name).write_bytes(b"mine")
         self.assertTrue(self.run_cleanup(delete_data=True))
-        for name in ("azerlingo.log", "azerlingo.log.1", last_backup):
+        for name in ("azerlator.log", "azerlator.log.1", last_backup):
             self.assertFalse((logs / name).exists(), name)
         self.assertEqual(sorted(path.name for path in logs.iterdir()), sorted(kept))
 
@@ -398,6 +398,6 @@ class CleanupTests(unittest.TestCase):
 
     def test_history_cleanup_logs_no_file_names(self):
         self.fill_history()
-        with self.assertLogs("azerlingo.cleanup", "INFO") as logs:
+        with self.assertLogs("azerlator.cleanup", "INFO") as logs:
             self.run_cleanup(delete_data=True)
         self.assertNotIn("2026-11", "\n".join(logs.output))

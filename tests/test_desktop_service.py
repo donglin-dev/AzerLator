@@ -10,18 +10,18 @@ from unittest.mock import patch
 from roomy_window import give_room
 from tk_case import TkCase
 
-from azerlingo import desktop_window, interface_text
-from azerlingo.block_presence import Presence
-from azerlingo.desktop_state import BlockSection, BlockView
-from azerlingo.desktop_text import text as words
-from azerlingo.desktop_window import DesktopWindow
-from azerlingo.languages import UILanguage
-from azerlingo.panel_service import ServiceView
-from azerlingo.theme import ALERT
+from azerlator import desktop_window, interface_text
+from azerlator.block_presence import Presence
+from azerlator.desktop_state import BlockSection, BlockView
+from azerlator.desktop_text import text as words
+from azerlator.desktop_window import DesktopWindow
+from azerlator.languages import UILanguage
+from azerlator.panel_service import ServiceView
+from azerlator.theme import ALERT
 
 ROOT = Path(__file__).resolve().parents[1]
-ICON = ROOT / "assets" / "icon" / "azerlingo.ico"
-EXECUTABLE = Path(r"C:\Program Files\AzerLingo\AzerLingo.exe")
+ICON = ROOT / "assets" / "icon" / "azerlator.ico"
+EXECUTABLE = Path(r"C:\Program Files\AzerLator\AzerLator.exe")
 OFFICIAL = ("GPT-6 Luna  (gpt-6-luna)", "gpt-5-mini")
 DEMO_KEY = "demo-key-for-tests"
 MINIMUM_FIELD_WIDTH = 100

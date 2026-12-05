@@ -1,6 +1,6 @@
 import unittest
 
-from azerlingo.window_placement import (
+from azerlator.window_placement import (
     Screen,
     WindowBounds,
     avoid_zones,

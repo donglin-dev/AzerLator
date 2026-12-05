@@ -75,7 +75,7 @@ class LicenseTests(unittest.TestCase):
     def test_license_is_mit_held_by_the_contributors(self):
         text = read("LICENSE")
         self.assertTrue(text.startswith("MIT License\n"))
-        self.assertRegex(text, r"Copyright \(c\) \d{4} AzerLingo contributors\n")
+        self.assertRegex(text, r"Copyright \(c\) \d{4} AzerLator contributors\n")
         self.assertIn("Permission is hereby granted, free of charge, to any person obtaining a copy", text)
         self.assertIn('THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND', text)
 
@@ -85,7 +85,7 @@ class LicenseTests(unittest.TestCase):
         self.assertEqual(project["license-files"], ["LICENSE"])
 
     def test_addon_toc_declares_the_license(self):
-        self.assertEqual(re.findall(r"^## X-License: (.*)$", read("addon/AzerLingo/AzerLingo.toc"), re.MULTILINE), ["MIT"])
+        self.assertEqual(re.findall(r"^## X-License: (.*)$", read("addon/AzerLator/AzerLator.toc"), re.MULTILINE), ["MIT"])
 
     def test_third_party_inventory_names_every_bundled_component(self):
         inventory = read("docs/third-party-licenses.md")
@@ -164,7 +164,7 @@ class ReadmeTests(unittest.TestCase):
             text = read(name)
             with self.subTest(readme=name):
                 self.assertIn("](../../releases", text)
-                self.assertNotRegex(text, r"github\.com/[^/\s)]+/AzerLingo")
+                self.assertNotRegex(text, r"github\.com/[^/\s)]+/AzerLator")
 
     def test_readmes_have_the_same_sections(self):
         counts = {name: len(re.findall(r"^## ", read(name), re.MULTILINE)) for name in READMES.values()}
@@ -320,9 +320,9 @@ class RepositorySettingsTests(unittest.TestCase):
         self.assertIn("addon/** -text", read(".gitattributes").splitlines())
 
     def test_addon_text_files_use_line_feeds_only(self):
-        for name in ("AzerLingo.lua", "AzerLingo.toc"):
+        for name in ("AzerLator.lua", "AzerLator.toc"):
             with self.subTest(file=name):
-                self.assertNotIn(b"\r", (ROOT / "addon/AzerLingo" / name).read_bytes())
+                self.assertNotIn(b"\r", (ROOT / "addon/AzerLator" / name).read_bytes())
 
     def test_dependabot_watches_python_packages_and_actions(self):
         text = read(".github/dependabot.yml")

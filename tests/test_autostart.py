@@ -2,9 +2,9 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from azerlingo import autostart
+from azerlator import autostart
 
-EXECUTABLE = Path(r"C:\A B\AzerLingo.exe")
+EXECUTABLE = Path(r"C:\A B\AzerLator.exe")
 
 
 class MemoryRunKey:
@@ -25,7 +25,7 @@ class CommandLineTests(unittest.TestCase):
     def test_path_is_quoted_and_followed_by_background_flag(self):
         self.assertEqual(
             autostart.command_line(EXECUTABLE),
-            r'"C:\A B\AzerLingo.exe" --background',
+            r'"C:\A B\AzerLator.exe" --background',
         )
 
 
@@ -34,15 +34,15 @@ class IsEnabledTests(unittest.TestCase):
         self.assertFalse(autostart.is_enabled(MemoryRunKey(), EXECUTABLE))
 
     def test_other_path_is_disabled(self):
-        key = MemoryRunKey(r'"D:\Old\AzerLingo.exe" --background')
+        key = MemoryRunKey(r'"D:\Old\AzerLator.exe" --background')
         self.assertFalse(autostart.is_enabled(key, EXECUTABLE))
 
     def test_missing_background_flag_is_disabled(self):
-        key = MemoryRunKey(r'"C:\A B\AzerLingo.exe"')
+        key = MemoryRunKey(r'"C:\A B\AzerLator.exe"')
         self.assertFalse(autostart.is_enabled(key, EXECUTABLE))
 
     def test_matching_value_ignoring_case_is_enabled(self):
-        key = MemoryRunKey(r'"c:\a b\azerlingo.EXE" --BACKGROUND')
+        key = MemoryRunKey(r'"c:\a b\azerlator.EXE" --BACKGROUND')
         self.assertTrue(autostart.is_enabled(key, EXECUTABLE))
 
 
@@ -53,7 +53,7 @@ class SetEnabledTests(unittest.TestCase):
         self.assertTrue(autostart.is_enabled(key, EXECUTABLE))
 
     def test_enable_overwrites_old_value(self):
-        key = MemoryRunKey(r'"D:\Old\AzerLingo.exe" --background')
+        key = MemoryRunKey(r'"D:\Old\AzerLator.exe" --background')
         autostart.set_enabled(key, EXECUTABLE, True)
         self.assertEqual(key.value, autostart.command_line(EXECUTABLE))
 
@@ -86,7 +86,7 @@ class WindowsRunKeyTests(unittest.TestCase):
     def test_read_returns_stored_string(self):
         self.winreg.QueryValueEx.return_value = ("stored", 1)
         self.assertEqual(autostart.WindowsRunKey().read(), "stored")
-        self.winreg.QueryValueEx.assert_called_once_with(self.handle, "AzerLingo")
+        self.winreg.QueryValueEx.assert_called_once_with(self.handle, "AzerLator")
         self.assertEqual(self.winreg.OpenKey.call_args.args[:2], ("HKCU", autostart.RUN_KEY))
 
     def test_read_returns_none_when_value_missing(self):
@@ -105,7 +105,7 @@ class WindowsRunKeyTests(unittest.TestCase):
     def test_write_stores_reg_sz_under_current_user(self):
         autostart.WindowsRunKey().write("cmd")
         self.assertEqual(self.winreg.CreateKeyEx.call_args.args[:2], ("HKCU", autostart.RUN_KEY))
-        self.winreg.SetValueEx.assert_called_once_with(self.handle, "AzerLingo", 0, 1, "cmd")
+        self.winreg.SetValueEx.assert_called_once_with(self.handle, "AzerLator", 0, 1, "cmd")
 
     def test_write_raises_os_errors(self):
         self.winreg.SetValueEx.side_effect = PermissionError
@@ -114,7 +114,7 @@ class WindowsRunKeyTests(unittest.TestCase):
 
     def test_delete_removes_named_value(self):
         autostart.WindowsRunKey().delete()
-        self.winreg.DeleteValue.assert_called_once_with(self.handle, "AzerLingo")
+        self.winreg.DeleteValue.assert_called_once_with(self.handle, "AzerLator")
 
     def test_delete_ignores_missing_value(self):
         self.winreg.DeleteValue.side_effect = FileNotFoundError

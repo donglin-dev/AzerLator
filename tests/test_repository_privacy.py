@@ -12,7 +12,7 @@ THIRD_PARTY_TEXT = (
     "packaging/Japanese.isl",
     "packaging/Default.isl",
     "packaging/licenses/",
-    "src/azerlingo/fonts/OFL.txt",
+    "src/azerlator/fonts/OFL.txt",
 )
 PLACEHOLDER_USERS = frozenset({"%USERNAME%", "someone", "Player", "Public", "Default", "名字", "user", "name"})
 ALLOWED_EMAILS = frozenset({"user@api.deepseek.com", "secret@api.deepseek.com"})
@@ -25,7 +25,7 @@ ALLOWED_KEY_LOOKALIKES = frozenset({
 })
 GENERIC_ACCOUNT_NAMES = frozenset({
     "user", "admin", "administrator", "test", "tester", "runner", "runneradmin", "root", "owner", "public",
-    "default", "guest", "azerlingo",
+    "default", "guest", "azerlator",
 })
 MINIMUM_IDENTITY_LENGTH = 4
 USERS_PATH = re.compile(r"[A-Za-z]:[\\/]+Users[\\/]+([^\\/\s\"'<>`|)（）、，。]+)|(?<![\w.])/(?:Users|home)/([^/\s\"'<>`|)]+)")
@@ -154,7 +154,7 @@ class TrackedTextTests(unittest.TestCase):
 
     def test_most_tracked_files_were_read(self):
         self.assertGreater(len(self.texts), 150)
-        for name in ("README.md", "src/azerlingo/__init__.py", "docs/user-guide.md"):
+        for name in ("README.md", "src/azerlator/__init__.py", "docs/user-guide.md"):
             self.assertIn(name, self.texts)
 
     def test_no_real_user_folder_in_paths(self):

@@ -26,10 +26,10 @@ The version number is written by hand in two places, and the test `tests/test_ve
 
 | Place | Who reads it |
 | --- | --- |
-| `__version__` in `src/azerlingo/__init__.py` | The settings page and the log of the desktop program; `pyproject.toml`, through setuptools' dynamic version; the packaging script and the installer |
-| `## Version` in `addon/AzerLingo/AzerLingo.toc` | The game's AddOns list; the addon, which reads it at run time and writes it into the color block |
+| `__version__` in `src/azerlator/__init__.py` | The settings page and the log of the desktop program; `pyproject.toml`, through setuptools' dynamic version; the packaging script and the installer |
+| `## Version` in `addon/AzerLator/AzerLator.toc` | The game's AddOns list; the addon, which reads it at run time and writes it into the color block |
 
-Both places are changed together when the version goes up. The packaging script reads the version number by running `python -c "import azerlingo; print(azerlingo.__version__)"`.
+Both places are changed together when the version goes up. The packaging script reads the version number by running `python -c "import azerlator; print(azerlator.__version__)"`.
 
 It is not read through `importlib.metadata`. After an editable install, if the version number is changed without reinstalling, that still returns the old version number; and a packaged program that does not carry the install metadata cannot read it at all.
 
@@ -39,7 +39,7 @@ Protocol `AZL4` adds 2 bytes after the color block size in the tab section: from
 
 Only 2 bytes are used because the frame with no messages has to stay within one row. One row of 96 cells holds 36 bytes, and the idle frame of `AZL3` already took 34 bytes.
 
-The addon reads the version in its own `.toc` with `C_AddOns.GetAddOnMetadata("AzerLingo", "Version")`, and on clients without that interface it uses the global `GetAddOnMetadata` instead. When the version cannot be read, has the wrong format or has a number out of range, `0.0.0` is written, and the overlay's settings page shows “unknown version”.
+The addon reads the version in its own `.toc` with `C_AddOns.GetAddOnMetadata("AzerLator", "Version")`, and on clients without that interface it uses the global `GetAddOnMetadata` instead. When the version cannot be read, has the wrong format or has a number out of range, `0.0.0` is written, and the overlay's settings page shows “unknown version”.
 
 Revision of 2026-11-30: the tab section of protocol `AZL5` is the same as in `AZL4`, and the version number is still in the same place. The change is in the frame header; see “`AZL5`: the width is written in the frame header” below.
 
@@ -49,8 +49,8 @@ Every future protocol version puts `AZL` plus one numbering character in the fir
 
 When the desktop program cannot decode a complete frame of the current protocol, it reads these 4 bytes:
 
-- The first three bytes are `AZL` and the 4th byte is smaller than its own number: the addon is old, and the overlay shows “The color block in the game is an old version. Update it in the AzerLingo window”.
-- The first three bytes are `AZL` and the 4th byte is larger than its own number: the addon is new, and the overlay shows “The color block in the game is newer than this program. Run the latest AzerLingo installer”.
+- The first three bytes are `AZL` and the 4th byte is smaller than its own number: the addon is old, and the overlay shows “The color block in the game is an old version. Update it in the AzerLator window”.
+- The first three bytes are `AZL` and the 4th byte is larger than its own number: the addon is new, and the overlay shows “The color block in the game is newer than this program. Run the latest AzerLator installer”.
 - Anything else: treated as no color block.
 
 The hint is shown only after the same result is read twice in a row, to avoid a false report when a single cell is occasionally misread. When the two corners give different results at the same time, the one read first wins; when either corner yields a complete frame of the current protocol, that one wins.
@@ -82,7 +82,7 @@ When the protocol is the same, an addon and a desktop program with different ver
 
 ### Interface wording
 
-This document uses “addon” and “desktop program” to explain what each of the two parts does. The interface text follows the revision of [ADR 0005](0005-one-azerlingo-one-switch.md): the two lines on the settings page are “AzerLingo 0.3.0” and “Color block in the game 0.3.0”, and the hints call the addon the “color block” and the desktop program “this program”. The startup record in the log reads “AzerLingo 0.3.0 started”.
+This document uses “addon” and “desktop program” to explain what each of the two parts does. The interface text follows the revision of [ADR 0005](0005-one-azerlator-one-switch.md): the two lines on the settings page are “AzerLator 0.3.0” and “Color block in the game 0.3.0”, and the hints call the addon the “color block” and the desktop program “this program”. The startup record in the log reads “AzerLator 0.3.0 started”.
 
 ## Consequences
 

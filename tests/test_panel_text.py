@@ -1,13 +1,13 @@
 import unittest
 
-from azerlingo import interface_text
-from azerlingo.chat_source import CHANNELS
-from azerlingo.game_paste import PasteOutcome
-from azerlingo.languages import UILanguage
-from azerlingo.panel_header import view_name
-from azerlingo.panel_reply_page import paste_message
-from azerlingo.panel_state import View
-from azerlingo.panel_text import channel_label
+from azerlator import interface_text
+from azerlator.chat_source import CHANNELS
+from azerlator.game_paste import PasteOutcome
+from azerlator.languages import UILanguage
+from azerlator.panel_header import view_name
+from azerlator.panel_reply_page import paste_message
+from azerlator.panel_state import View
+from azerlator.panel_text import channel_label
 
 
 class PanelTextTests(unittest.TestCase):

@@ -6,8 +6,8 @@ from unittest.mock import patch
 
 import httpx
 
-from azerlingo.auth import APIError, APIKeyRejected, APIKeyRequired
-from azerlingo.openai_client import (
+from azerlator.auth import APIError, APIKeyRejected, APIKeyRequired
+from azerlator.openai_client import (
     InvalidBaseURL,
     ModelListUnavailable,
     ModelOption,
@@ -19,13 +19,13 @@ from azerlingo.openai_client import (
     normalize_base_url,
     provider_label,
 )
-from azerlingo.translation import (
+from azerlator.translation import (
     Direction,
     InvalidTranslation,
     TranslationRequest,
     TranslationService,
 )
-from azerlingo.usage import Usage
+from azerlator.usage import Usage
 
 
 def sse(*events):

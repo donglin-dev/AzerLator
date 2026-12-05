@@ -18,28 +18,28 @@ from unittest.mock import patch
 import httpx
 from tk_case import TkCase
 
-from azerlingo import autostart, desktop_window, runtime, theme
-from azerlingo.addon_install import InstallRecordStore
-from azerlingo.block_presence import Presence
-from azerlingo.chat_source import ChatSnapshot, ChatSource, ChatTab
-from azerlingo.credentials import CredentialStore
-from azerlingo.desktop_state import (
+from azerlator import autostart, desktop_window, runtime, theme
+from azerlator.addon_install import InstallRecordStore
+from azerlator.block_presence import Presence
+from azerlator.chat_source import ChatSnapshot, ChatSource, ChatTab
+from azerlator.credentials import CredentialStore
+from azerlator.desktop_state import (
     BlockController,
     BlockSection,
     BlockView,
     LanguageChoices,
 )
-from azerlingo.desktop_text import RESTART_NOTE
-from azerlingo.desktop_text import text as words
-from azerlingo.desktop_window import DesktopWindow, truncate_end
-from azerlingo.languages import TargetLanguage, UILanguage
-from azerlingo.panel import Panel
-from azerlingo.settings import Settings, SettingsStore
-from azerlingo.theme import ALERT, NOTE, RUN_GREEN
+from azerlator.desktop_text import RESTART_NOTE
+from azerlator.desktop_text import text as words
+from azerlator.desktop_window import DesktopWindow, truncate_end
+from azerlator.languages import TargetLanguage, UILanguage
+from azerlator.panel import Panel
+from azerlator.settings import Settings, SettingsStore
+from azerlator.theme import ALERT, NOTE, RUN_GREEN
 
 ROOT = Path(__file__).resolve().parents[1]
-ICON = ROOT / "assets" / "icon" / "azerlingo.ico"
-EXECUTABLE = Path(r"C:\Program Files\AzerLingo\AzerLingo.exe")
+ICON = ROOT / "assets" / "icon" / "azerlator.ico"
+EXECUTABLE = Path(r"C:\Program Files\AzerLator\AzerLator.exe")
 GWL_STYLE = -16
 GWL_EXSTYLE = -20
 WS_CAPTION = 0x00C00000
@@ -499,7 +499,7 @@ class DesktopWindowTest(TkCase):
                                      is_fixed_drive=lambda letter: True)
         self.chosen = str(empty)
         window = self.make_window(controller=controller)
-        with self.assertLogs("azerlingo.desktop_window", "WARNING"):
+        with self.assertLogs("azerlator.desktop_window", "WARNING"):
             window.show()
             self.pump()
         self.assertEqual(window._game_text, words.NOT_FOUND_TEXT)
@@ -555,7 +555,7 @@ class DesktopWindowTest(TkCase):
             raise ValueError(str(self.game))
 
         self.controller.install = broken
-        with self.assertLogs("azerlingo.desktop_window", "WARNING") as logs:
+        with self.assertLogs("azerlator.desktop_window", "WARNING") as logs:
             self.button(window, words.REINSTALL).invoke()
             self.pump()
         self.assertTrue(any("ValueError" in record.getMessage() for record in logs.records))
@@ -575,7 +575,7 @@ class DesktopWindowTest(TkCase):
 
                 self.controller.refresh = broken
                 window = self.make_window()
-                with self.assertLogs("azerlingo.desktop_window", "WARNING"):
+                with self.assertLogs("azerlator.desktop_window", "WARNING"):
                     window.show()
                     self.pump()
                 self.assertEqual(window._game_text, words.NOT_FOUND_TEXT)
@@ -928,7 +928,7 @@ class DesktopWindowTest(TkCase):
         window = self.make_window()
         window.show()
         self.root.update()
-        with self.assertLogs("azerlingo.desktop_window", "WARNING"):
+        with self.assertLogs("azerlator.desktop_window", "WARNING"):
             window._autostart.invoke()
         self.assertFalse(window._autostart_on.get())
         self.assertEqual(window._autostart_note.cget("text"), words.AUTOSTART_FAILED_NOTE)
@@ -973,7 +973,7 @@ class DesktopWindowTest(TkCase):
         self.root.update()
         with (
             patch.object(Path, "mkdir", side_effect=PermissionError("denied")),
-            self.assertLogs("azerlingo.runtime", "WARNING"),
+            self.assertLogs("azerlator.runtime", "WARNING"),
         ):
             self.button(window, words.OPEN_LOGS).invoke()
         self.assertEqual(self.opened, [])

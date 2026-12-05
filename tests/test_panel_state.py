@@ -5,25 +5,25 @@ from datetime import UTC, datetime
 from itertools import count
 from unittest.mock import Mock
 
-from azerlingo.abbreviations import lookup
-from azerlingo.auth import APIKeyRejected
-from azerlingo.chat_source import ChatMessage, ChatTab
-from azerlingo.languages import TargetLanguage
-from azerlingo.live_translation import (
+from azerlator.abbreviations import lookup
+from azerlator.auth import APIKeyRejected
+from azerlator.chat_source import ChatMessage, ChatTab
+from azerlator.languages import TargetLanguage
+from azerlator.live_translation import (
     LiveTranslationResult,
     PendingTranslation,
     RateLimitHold,
 )
-from azerlingo.openai_client import (
+from azerlator.openai_client import (
     ModelOption,
     ModelUnavailable,
     QuotaExceeded,
     StreamInterrupted,
 )
-from azerlingo.panel_jobs import TranslationJobs
-from azerlingo.panel_state import TRANSCRIPT_LIMIT, PanelState, View
-from azerlingo.settings import Settings
-from azerlingo.translation import TranslationResult
+from azerlator.panel_jobs import TranslationJobs
+from azerlator.panel_state import TRANSCRIPT_LIMIT, PanelState, View
+from azerlator.settings import Settings
+from azerlator.translation import TranslationResult
 
 TAB = ChatTab(11, 1, 1)
 OTHER_TAB = ChatTab(11, 2, 2)

@@ -5,9 +5,9 @@ from unittest.mock import patch
 
 from panel_case import PanelCase
 
-from azerlingo.game_paste import PasteOutcome
-from azerlingo.panel_reply_page import paste_message
-from azerlingo.panel_state import View
+from azerlator.game_paste import PasteOutcome
+from azerlator.panel_reply_page import paste_message
+from azerlator.panel_state import View
 
 
 class PanelReplyPageTests(PanelCase):
@@ -37,7 +37,7 @@ class PanelReplyPageTests(PanelCase):
             self.pastes.append((game, auto_paste))
             return self.paste_outcome
 
-        self.enterContext(patch("azerlingo.panel_reply_page.paste_into_game", side_effect=paste))
+        self.enterContext(patch("azerlator.panel_reply_page.paste_into_game", side_effect=paste))
         self.panel.reply_page.game_window_factory = make_game
         self.panel.reply_page.paste_switch.invoke()
 
@@ -120,7 +120,7 @@ class PanelReplyPageTests(PanelCase):
     def test_outcome_message_shown(self):
         self.use_game()
         self.preview_reply()
-        with self.assertLogs("azerlingo.panel", level="INFO") as logs:
+        with self.assertLogs("azerlator.panel", level="INFO") as logs:
             for outcome in PasteOutcome:
                 if outcome is PasteOutcome.TOO_LONG:
                     continue

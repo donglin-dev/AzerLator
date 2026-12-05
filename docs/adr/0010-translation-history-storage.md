@@ -4,11 +4,11 @@
 
 ## Context
 
-Version 3 has to save translations on the local computer. The history contains other players' chat and possibly whispers. The requirements say that history files are not stored in plain text and are not written to the log. Chat can arrive at any moment, so writes are frequent, and AzerLingo may be terminated in the middle of a write. The security review found that saving data through temporary files with random names leaves behind files that the uninstaller cannot delete when a write is interrupted halfway.
+Version 3 has to save translations on the local computer. The history contains other players' chat and possibly whispers. The requirements say that history files are not stored in plain text and are not written to the log. Chat can arrive at any moment, so writes are frequent, and AzerLator may be terminated in the middle of a write. The security review found that saving data through temporary files with random names leaves behind files that the uninstaller cannot delete when a write is interrupted halfway.
 
 ## Decision
 
-- The history is stored in `%LOCALAPPDATA%\AzerLingo\history\`, one file per local date, named `YYYY-MM-DD.dpapi`.
+- The history is stored in `%LOCALAPPDATA%\AzerLator\history\`, one file per local date, named `YYYY-MM-DD.dpapi`.
 - Each record is written as JSON, encrypted with Windows DPAPI as the current user, Base64-encoded into one line, and appended to the end of that day's file. The DPAPI call is the same function that is used for the API key.
 - Writing uses no temporary files and never rewrites existing content. Reading skips lines that cannot be decrypted. Before appending, if the file does not end with a newline, one is added first, so that the incomplete line is invalidated on its own.
 - Expiry deletes by file: a file whose date is older than the retention period is deleted as a whole.
@@ -32,4 +32,4 @@ The complete behavior is written in the design note for the translation history.
 - Other programs running under the same Windows account can call DPAPI to decrypt the history. This is the same risk the API key faces.
 - The file names contain dates, so they reveal on which days the game was played with saving turned on.
 - The uninstall cleanup only deletes files in the `history` directory that match the naming rule.
-- An exported CSV is plain text and is placed where the player chooses; AzerLingo does not manage it afterwards, and neither clearing the history nor uninstalling deletes it.
+- An exported CSV is plain text and is placed where the player chooses; AzerLator does not manage it afterwards, and neither clearing the history nor uninstalling deletes it.

@@ -7,13 +7,13 @@ from functools import partial
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
-from azerlingo import __main__ as entry
-from azerlingo import __version__, interface_text
-from azerlingo.block_presence import BlockReader
-from azerlingo.game_paste import WindowsGameWindow
-from azerlingo.languages import TargetLanguage, UILanguage
-from azerlingo.single_instance import acquire as real_acquire
-from azerlingo.tray import tooltip
+from azerlator import __main__ as entry
+from azerlator import __version__, interface_text
+from azerlator.block_presence import BlockReader
+from azerlator.game_paste import WindowsGameWindow
+from azerlator.languages import TargetLanguage, UILanguage
+from azerlator.single_instance import acquire as real_acquire
+from azerlator.tray import tooltip
 
 
 class EntryTestCase(unittest.TestCase):
@@ -43,7 +43,7 @@ class EntryTestCase(unittest.TestCase):
         self.addCleanup(interface_text.use, UILanguage.ZH_HANS)
 
     def stub(self, name, **options):
-        return self.enterContext(patch(f"azerlingo.__main__.{name}", **options))
+        return self.enterContext(patch(f"azerlator.__main__.{name}", **options))
 
     def during_mainloop(self, action):
         self.root.mainloop.side_effect = action
@@ -53,7 +53,7 @@ class EntryTestCase(unittest.TestCase):
 
     def quit_entries(self):
         return {
-            "tray": self.tray_items()["退出 AzerLingo"].action,
+            "tray": self.tray_items()["退出 AzerLator"].action,
             "desktop": self.desktop.call_args.kwargs["quit"],
             "panel": self.panel.call_args.kwargs["on_quit_request"],
         }
@@ -66,7 +66,7 @@ class ArgumentTests(EntryTestCase):
         self.acquire.assert_not_called()
 
     def test_reads_sys_argv_when_argv_is_none(self):
-        self.enterContext(patch.object(sys, "argv", ["azerlingo", "--quit"]))
+        self.enterContext(patch.object(sys, "argv", ["azerlator", "--quit"]))
         self.assertEqual(entry.main(), 0)
         self.request_quit.assert_called_once_with()
 
@@ -85,7 +85,7 @@ class QuitTests(EntryTestCase):
 
     def test_unexpected_error_while_requesting_quit_returns_1(self):
         self.request_quit.side_effect = RuntimeError("unexpected")
-        with self.assertLogs("azerlingo.main", "ERROR"):
+        with self.assertLogs("azerlator.main", "ERROR"):
             self.assertEqual(entry.main(["--quit"]), 1)
         self.configure_logging.assert_not_called()
 
@@ -114,15 +114,15 @@ class UninstallCleanupTests(EntryTestCase):
 
     def test_unexpected_error_during_cleanup_returns_1(self):
         self.cleanup.run.side_effect = RuntimeError("unexpected")
-        with self.assertLogs("azerlingo.main", "ERROR"):
+        with self.assertLogs("azerlator.main", "ERROR"):
             self.assertEqual(entry.main(["--uninstall-cleanup", "--delete-data"]), 1)
         self.configure_logging.assert_not_called()
 
     def test_cleanup_runs_while_another_instance_holds_the_lock(self):
         suffix = uuid.uuid4().hex
-        names = {"mutex_name": f"Local\\AzerLingoTest.Instance.{suffix}",
-                 "event_name": f"Local\\AzerLingoTest.Show.{suffix}",
-                 "quit_event_name": f"Local\\AzerLingoTest.Quit.{suffix}"}
+        names = {"mutex_name": f"Local\\AzerLatorTest.Instance.{suffix}",
+                 "event_name": f"Local\\AzerLatorTest.Show.{suffix}",
+                 "quit_event_name": f"Local\\AzerLatorTest.Quit.{suffix}"}
         holder = real_acquire(**names)
         self.assertIsNotNone(holder)
         self.addCleanup(holder.close)
@@ -167,7 +167,7 @@ class StartupTests(EntryTestCase):
 
     def test_lock_is_not_closed_when_the_main_loop_fails(self):
         self.root.mainloop.side_effect = RuntimeError("main loop failed")
-        with self.assertLogs("azerlingo.main", "ERROR"), self.assertRaises(RuntimeError):
+        with self.assertLogs("azerlator.main", "ERROR"), self.assertRaises(RuntimeError):
             entry.main([])
         self.lock.close.assert_not_called()
 
@@ -220,7 +220,7 @@ class StartupTests(EntryTestCase):
 
     def test_choosing_the_interface_language_also_writes_it_for_the_color_block(self):
         background = []
-        with patch("azerlingo.__main__.start_thread", background.append):
+        with patch("azerlator.__main__.start_thread", background.append):
             entry.main([])
         choices = self.desktop.call_args.kwargs["languages"]
         panel = self.panel.return_value
@@ -234,7 +234,7 @@ class StartupTests(EntryTestCase):
 
     def test_startup_writes_the_interface_language_for_the_color_block(self):
         background = []
-        with patch("azerlingo.__main__.start_thread", background.append):
+        with patch("azerlator.__main__.start_thread", background.append):
             entry.main([])
         self.assertEqual(self.controller.call_args.kwargs["language"], self.panel.return_value.ui_language)
         background[0]()
@@ -262,7 +262,7 @@ class StartupTests(EntryTestCase):
         icon, text, items = self.tray.call_args.args
         self.assertIs(icon, self.runtime.icon_path.return_value)
         self.assertEqual(text, tooltip(__version__))
-        self.assertIn(f"AzerLingo {__version__}", [item.label for item in items])
+        self.assertIn(f"AzerLator {__version__}", [item.label for item in items])
         options = self.tray.call_args.kwargs
         show = self.desktop.return_value.show
         options["on_activate"]()
@@ -315,7 +315,7 @@ class StartupTests(EntryTestCase):
 
     def test_tray_start_failure_keeps_running_and_shows_window(self):
         self.tray.return_value.start.side_effect = RuntimeError("Could not start the tray icon")
-        with self.assertLogs("azerlingo.main", "WARNING"):
+        with self.assertLogs("azerlator.main", "WARNING"):
             self.assertEqual(entry.main(["--background"]), 0)
         self.root.mainloop.assert_called_once_with()
         self.desktop.return_value.show.assert_called_once_with()
@@ -374,7 +374,7 @@ class PostTests(EntryTestCase):
             post = self.tray.call_args.kwargs["post"]
             post(MagicMock(side_effect=RuntimeError("callback failed")))
             post(later)
-            with self.assertLogs("azerlingo.main", "ERROR"):
+            with self.assertLogs("azerlator.main", "ERROR"):
                 self.posted_runner()()
             later.assert_called_once_with()
 
@@ -483,7 +483,7 @@ class QuitEntryTests(EntryTestCase):
             self.quit_entries()["tray"]()
 
         self.during_mainloop(quit_from_tray)
-        with self.assertLogs("azerlingo.main", "ERROR"):
+        with self.assertLogs("azerlator.main", "ERROR"):
             self.assertEqual(entry.main([]), 0)
         self.root.destroy.assert_called_once_with()
 
@@ -495,7 +495,7 @@ class QuitEntryTests(EntryTestCase):
             self.quit_entries()["tray"]()
 
         self.during_mainloop(quit_from_tray)
-        with self.assertLogs("azerlingo.main", "ERROR"):
+        with self.assertLogs("azerlator.main", "ERROR"):
             self.assertEqual(entry.main([]), 0)
 
     def test_entries_share_one_quit(self):

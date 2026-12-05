@@ -4,7 +4,7 @@
 
 ## Context
 
-Version 3 has to let players who do not have Python installed use AzerLingo. The first users are the user's friends. AzerLingo stays running in the background, captures the screen and simulates key presses, so before handing the installer to friends, the user asked to find out whether it could bring unknown risks to a friend's computer. The risk assessment done before the friends' trial set the conditions for installing, uninstalling and building.
+Version 3 has to let players who do not have Python installed use AzerLator. The first users are the user's friends. AzerLator stays running in the background, captures the screen and simulates key presses, so before handing the installer to friends, the user asked to find out whether it could bring unknown risks to a friend's computer. The risk assessment done before the friends' trial set the conditions for installing, uninstalling and building.
 
 ## Decision
 
@@ -43,16 +43,16 @@ The same self-check program was used for trial packaging on the development mach
 
 - Finding the game folder, copying and comparing the addon files, starting with Windows, and the cleanup on uninstall are all written in the desktop program (Python). This logic can be developed test-first, and when the program is updated after installation, the game is reinstalled or the addon version does not match, the addon can be installed again from the main window.
 - The final page of the installer starts the desktop program with `--install-addon`, and the desktop program copies the addon once.
-- The uninstaller only asks whether to also delete the settings, the API key, logs, translation history and usage statistics, then calls `AzerLingo.exe --uninstall-cleanup` (with `--delete-data` added when the player chooses to delete the data), and finally deletes the program directory. The uninstall script deletes the startup entry once more itself, and uninstalling continues as usual if the cleanup command fails.
+- The uninstaller only asks whether to also delete the settings, the API key, logs, translation history and usage statistics, then calls `AzerLator.exe --uninstall-cleanup` (with `--delete-data` added when the player chooses to delete the data), and finally deletes the program directory. The uninstall script deletes the startup entry once more itself, and uninstalling continues as usual if the cleanup command fails.
 - This logic was not written into the Inno Setup script: the script is hard to test automatically, deleting directories directly in an uninstall script easily deletes the wrong thing, and copying again after installation would only be possible by rerunning the installer.
 
 ### Fixed install location, no elevation
 
 - The installer does not request administrator rights and does not allow switching to an elevated installation on the command line or in a dialog.
-- It always installs to `%LOCALAPPDATA%\Programs\AzerLingo`. Only the user, the system and administrators can write to this directory. The setup wizard does not show the page for choosing an install location, and the command line does not accept a parameter that changes the location.
+- It always installs to `%LOCALAPPDATA%\Programs\AzerLator`. Only the user, the system and administrators can write to this directory. The setup wizard does not show the page for choosing an install location, and the command line does not accept a parameter that changes the location.
 - Rationale: the program loads libraries from the install directory, and the startup entry points to a file in it. Installing to a location other users can write to would give someone else the chance to plant a library with the same name or replace the file that gets started.
-- When the game folder is not writable, AzerLingo does not elevate and shows the steps for copying by hand instead.
-- The install directory and the data directory `%LOCALAPPDATA%\AzerLingo` are two separate locations, so neither an upgrade nor the uninstall step that deletes the program directory touches the data directory. The data is deleted only when the player chooses to delete it, by `--uninstall-cleanup --delete-data`. Installing and uninstalling never delete the install directory recursively and only clean up the subdirectories `_internal` and `addon`, which belong entirely to the program.
+- When the game folder is not writable, AzerLator does not elevate and shows the steps for copying by hand instead.
+- The install directory and the data directory `%LOCALAPPDATA%\AzerLator` are two separate locations, so neither an upgrade nor the uninstall step that deletes the program directory touches the data directory. The data is deleted only when the player chooses to delete it, by `--uninstall-cleanup --delete-data`. Installing and uninstalling never delete the install directory recursively and only clean up the subdirectories `_internal` and `addon`, which belong entirely to the program.
 
 ## Consequences
 
@@ -60,4 +60,4 @@ The same self-check program was used for trial packaging on the development mach
 - There is no automatic update. When there is a new version or a security fix, the user tells the friends to run the new installer.
 - Build dependencies are pinned to exact versions and hashes, and the Python version used for the build is fixed by `packaging/python-version.txt`. The build environment is a freshly created virtual environment, and the build script checks that the output contains only third-party libraries on the allow list and does not contain the build computer's user name or secrets.
 - Publicly released installers are built by GitHub Actions. The workflow was committed with version 3 but had never run before the repository had a remote.
-- When signing is added later, a signing step goes at the end of the build script, and both the installer and `AzerLingo.exe` must be signed. Adding package identity will require re-evaluating the installation method.
+- When signing is added later, a signing step goes at the end of the build script, and both the installer and `AzerLator.exe` must be signed. Adding package identity will require re-evaluating the installation method.

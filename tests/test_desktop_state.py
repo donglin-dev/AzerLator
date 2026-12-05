@@ -4,16 +4,16 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from azerlingo import desktop_state
-from azerlingo.addon_install import (
+from azerlator import desktop_state
+from azerlator.addon_install import (
     LANGUAGE_FILE,
     AddonState,
     CopyResult,
     InstallRecord,
     InstallRecordStore,
 )
-from azerlingo.block_presence import Presence
-from azerlingo.desktop_state import (
+from azerlator.block_presence import Presence
+from azerlator.desktop_state import (
     BlockController,
     BlockSection,
     BlockView,
@@ -22,10 +22,10 @@ from azerlingo.desktop_state import (
     run_status,
     writing_block_language,
 )
-from azerlingo.desktop_text import RESTART_NOTE
-from azerlingo.desktop_text import text as words
-from azerlingo.languages import UILanguage
-from azerlingo.runtime import ADDON_FILES
+from azerlator.desktop_text import RESTART_NOTE
+from azerlator.desktop_text import text as words
+from azerlator.languages import UILanguage
+from azerlator.runtime import ADDON_FILES
 
 NETWORK_PATH = "\\\\host\\share\\WoW"
 
@@ -43,7 +43,7 @@ def make_game(parent, name="游戏"):
 
 
 def install_files(game, source):
-    target = game / "_forever_" / "Interface" / "AddOns" / "AzerLingo"
+    target = game / "_forever_" / "Interface" / "AddOns" / "AzerLator"
     target.mkdir(parents=True, exist_ok=True)
     for name in ADDON_FILES:
         (target / name).write_bytes((source / name).read_bytes())
@@ -72,7 +72,7 @@ class RunStatusTests(unittest.TestCase):
         self.assertEqual(status.title, "已读到游戏里的色块，小窗正在游戏画面上显示")
         self.assertEqual(
             status.note,
-            "想暂时关掉整个 AzerLingo，请在游戏的插件列表里取消勾选 AzerLingo，然后在聊天框输入 /reload。",
+            "想暂时关掉整个 AzerLator，请在游戏的插件列表里取消勾选 AzerLator，然后在聊天框输入 /reload。",
         )
 
     def test_legacy_note_follows_the_block_section(self):
@@ -116,7 +116,7 @@ class RunStatusTests(unittest.TestCase):
                 self.assertTrue(status.filled)
                 self.assertTrue(status.square)
                 self.assertEqual(status.title, "游戏里的色块比这个程序新，现在不能翻译")
-                self.assertEqual(status.note, "请运行新版的 AzerLingo 安装程序。")
+                self.assertEqual(status.note, "请运行新版的 AzerLator 安装程序。")
 
 
 class BlockTextsTests(unittest.TestCase):
@@ -205,7 +205,7 @@ class BlockTextsTests(unittest.TestCase):
             texts.steps,
             (
                 "1. 点下面的两个按钮，打开两个文件夹。",
-                "2. 把第一个文件夹里的 AzerLingo 文件夹拖进 AddOns 文件夹。",
+                "2. 把第一个文件夹里的 AzerLator 文件夹拖进 AddOns 文件夹。",
                 "3. Windows 询问权限时，点「继续」。",
                 "4. 回到这里，点「重新检查」。",
             ),
@@ -216,7 +216,7 @@ class BlockTextsTests(unittest.TestCase):
         texts = self.texts(BlockView.LINKED)
         self.assertEqual(
             texts.result,
-            "游戏目录里的 AzerLingo 文件夹是一个链接，不能自动写入。请按下面的步骤手动复制：",
+            "游戏目录里的 AzerLator 文件夹是一个链接，不能自动写入。请按下面的步骤手动复制：",
         )
         self.assertTrue(texts.result_alert)
         self.assertEqual(texts.buttons, self.texts(BlockView.NOT_WRITABLE).buttons)
@@ -276,15 +276,15 @@ class BlockTextsTests(unittest.TestCase):
 
 class FixedTextTests(unittest.TestCase):
     def test_fixed_texts(self):
-        self.assertEqual(words.TITLE, "AzerLingo")
+        self.assertEqual(words.TITLE, "AzerLator")
         self.assertEqual(words.SUBTITLE, "魔兽世界聊天实时翻译")
         self.assertEqual(words.BLOCK_HEADING, "游戏里的色块")
         self.assertEqual(
             words.BLOCK_INTRO,
             "色块是游戏画面角落的一小条彩色方格，小窗靠它读取聊天。装好后进入游戏，色块会自动出现。"
-            "没有出现时，请在角色选择界面点「插件」，勾选 AzerLingo。",
+            "没有出现时，请在角色选择界面点「插件」，勾选 AzerLator。",
         )
-        self.assertEqual(words.AUTOSTART_LABEL, "开机时自动启动 AzerLingo")
+        self.assertEqual(words.AUTOSTART_LABEL, "开机时自动启动 AzerLator")
         self.assertEqual(
             words.AUTOSTART_NOTE,
             "开启后，开机时只显示托盘图标，不打开这个窗口。",
@@ -295,10 +295,10 @@ class FixedTextTests(unittest.TestCase):
         )
         self.assertEqual(words.AUTOSTART_FAILED_NOTE, "没能修改开机启动项。")
         self.assertEqual(words.OPEN_LOGS, "打开日志文件夹")
-        self.assertEqual(words.QUIT, "退出 AzerLingo")
+        self.assertEqual(words.QUIT, "退出 AzerLator")
         self.assertEqual(
             words.QUIT_NOTE,
-            "退出后小窗不再出现，游戏里的色块仍会显示。要关掉色块，请在游戏的插件列表里取消勾选 AzerLingo，"
+            "退出后小窗不再出现，游戏里的色块仍会显示。要关掉色块，请在游戏的插件列表里取消勾选 AzerLator，"
             "然后在聊天框输入 /reload。",
         )
         self.assertEqual(words.CHOOSE_DIALOG_TITLE, "选择魔兽世界的安装文件夹")
@@ -378,7 +378,7 @@ class RefreshTests(ControllerTestCase):
 
     def test_different(self):
         target = install_files(self.game, self.source)
-        (target / "AzerLingo.lua").write_bytes(b"old")
+        (target / "AzerLator.lua").write_bytes(b"old")
         self.assertEqual(self.make().refresh().view, BlockView.DIFFERENT)
 
     def test_same(self):
@@ -461,7 +461,7 @@ class InstallTests(ControllerTestCase):
         controller.refresh()
         section = controller.install()
         self.assertEqual(section, BlockSection(BlockView.INSTALLED_NOW, self.game, ""))
-        target = self.game / "_forever_" / "Interface" / "AddOns" / "AzerLingo"
+        target = self.game / "_forever_" / "Interface" / "AddOns" / "AzerLator"
         for name in ADDON_FILES:
             self.assertEqual((target / name).read_bytes(), name.encode())
 
@@ -525,7 +525,7 @@ class RestartNoteTests(unittest.TestCase):
 
 class BlockLanguageTests(ControllerTestCase):
     def language_file(self, game=None):
-        return (game or self.game) / "_forever_" / "Interface" / "AddOns" / "AzerLingo" / LANGUAGE_FILE
+        return (game or self.game) / "_forever_" / "Interface" / "AddOns" / "AzerLator" / LANGUAGE_FILE
 
     def test_install_writes_the_chosen_language(self):
         controller = self.make()
@@ -589,7 +589,7 @@ class ChooseTests(ControllerTestCase):
 
     def test_valid_choice_shows_different(self):
         target = install_files(self.other, self.source)
-        (target / "AzerLingo.toc").write_bytes(b"old")
+        (target / "AzerLator.toc").write_bytes(b"old")
         controller = self.make()
         controller.refresh()
         self.assertEqual(controller.choose(self.other).view, BlockView.DIFFERENT)
@@ -710,7 +710,7 @@ class RecheckTests(ControllerTestCase):
         controller = self.make()
         self.failed_install(controller, CopyResult.LINKED)
         target = install_files(self.game, self.source)
-        (target / "AzerLingo.tga").unlink()
+        (target / "AzerLator.tga").unlink()
         self.assertEqual(controller.recheck().view, BlockView.LINKED)
 
     def test_recheck_revalidates_game(self):
@@ -725,7 +725,7 @@ class LoggingTests(ControllerTestCase):
         game = make_game(self.root, "某某")
         self.found = game
         controller = self.make()
-        with self.assertLogs("azerlingo", level="DEBUG") as captured:
+        with self.assertLogs("azerlator", level="DEBUG") as captured:
             desktop_state.logger.info("检查")
             controller.refresh()
             with patch.object(desktop_state.addon_install, "copy", return_value=CopyResult.NOT_WRITABLE):

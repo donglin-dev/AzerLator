@@ -5,13 +5,13 @@ from unittest.mock import patch
 from panel_case import PanelCase
 from test_desktop_service import StillController
 
-from azerlingo.desktop_window import DesktopWindow
-from azerlingo.settings import SettingsStore
-from azerlingo.usage import Usage
+from azerlator.desktop_window import DesktopWindow
+from azerlator.settings import SettingsStore
+from azerlator.usage import Usage
 
 ROOT = Path(__file__).resolve().parents[1]
-ICON = ROOT / "assets" / "icon" / "azerlingo.ico"
-EXECUTABLE = Path(r"C:\Program Files\AzerLingo\AzerLingo.exe")
+ICON = ROOT / "assets" / "icon" / "azerlator.ico"
+EXECUTABLE = Path(r"C:\Program Files\AzerLator\AzerLator.exe")
 LIMIT_STATUS = "今天的用量已达到每日上限，实时翻译已暂停，明天自动恢复。可在主窗口的「token 用量」一栏调高上限。"
 
 

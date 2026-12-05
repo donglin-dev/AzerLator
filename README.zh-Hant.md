@@ -1,12 +1,12 @@
-# AzerLingo
+# AzerLator
 
-<img src="assets/icon/azerlingo.svg" width="96" alt="AzerLingo 圖示：一座雪山和一條山路">
+<img src="assets/icon/azerlator.svg" width="96" alt="AzerLator 圖示：一座雪山和一條山路">
 
 [English](README.md) | [简体中文](README.zh-Hans.md) | **繁體中文** | [日本語](README.ja.md)
 
-**在美服打魔獸，隊友打的字看不懂？AzerLingo 把遊戲裡的聊天譯成你的語言，直接顯示在遊戲畫面上的一個小視窗裡。** 想回話，就用自己的語言寫一句，它譯成英文，你貼進遊戲。免費，開源，Windows 上的美服無限服可用。
+**在美服打魔獸，隊友打的字看不懂？AzerLator 把遊戲裡的聊天譯成你的語言，直接顯示在遊戲畫面上的一個小視窗裡。** 想回話，就用自己的語言寫一句，它譯成英文，你貼進遊戲。免費，開源，Windows 上的美服無限服可用。
 
-![遊戲畫面左上方是 AzerLingo 的小視窗，裡面是五則聊天的中文譯文和英文原文；左下方是遊戲自己的聊天框，顯示同樣五則英文聊天](docs/images/hero.zh-Hant.png)
+![遊戲畫面左上方是 AzerLator 的小視窗，裡面是五則聊天的中文譯文和英文原文；左下方是遊戲自己的聊天框，顯示同樣五則英文聊天](docs/images/hero.zh-Hant.png)
 
 ## 它能做什麼
 
@@ -20,13 +20,13 @@
 
 <img src="docs/images/reply.zh-Hant.png" width="520" alt="小視窗的「寫英文回覆」頁：上面的草稿框裡是一句中文，下面的英文預覽框裡是譯出的英文，右下角是「複製英文」按鈕">
 
-切到「寫英文回覆」頁，寫一句草稿，點「預覽英文」，看著沒問題就點「複製英文」，回遊戲貼上。Enter 由你自己按，AzerLingo 不替你送訊息。
+切到「寫英文回覆」頁，寫一句草稿，點「預覽英文」，看著沒問題就點「複製英文」，回遊戲貼上。Enter 由你自己按，AzerLator 不替你送訊息。
 
 ### 它靠一小條色塊讀聊天
 
-![示意圖：遊戲裡的聊天畫進色塊，AzerLingo 讀取螢幕上的色塊，把聊天傳給你選的翻譯介面，譯文顯示在小視窗裡](docs/images/how-it-works.zh-Hant.svg)
+![示意圖：遊戲裡的聊天畫進色塊，AzerLator 讀取螢幕上的色塊，把聊天傳給你選的翻譯介面，譯文顯示在小視窗裡](docs/images/how-it-works.zh-Hant.svg)
 
-AzerLingo 有兩部分：遊戲裡的「色塊」，和 Windows 上的小視窗、主視窗。遊戲把聊天畫成畫面角落裡的一小條彩色方格，小視窗擷取螢幕上這一小塊，解出文字，交給你選的翻譯介面，再把譯文顯示出來。它不讀遊戲記憶體，不改遊戲檔案。
+AzerLator 有兩部分：遊戲裡的「色塊」，和 Windows 上的小視窗、主視窗。遊戲把聊天畫成畫面角落裡的一小條彩色方格，小視窗擷取螢幕上這一小塊，解出文字，交給你選的翻譯介面，再把譯文顯示出來。它不讀遊戲記憶體，不改遊戲檔案。
 
 ![遊戲畫面的左下角：聊天框下面有一條很小的彩色方格，下方是把它放大後的樣子](docs/images/color-block.png)
 
@@ -34,7 +34,7 @@ AzerLingo 有兩部分：遊戲裡的「色塊」，和 Windows 上的小視窗�
 
 介面位址、翻譯風格、每天的用量上限、翻譯歷史，這些不常動的設定在主視窗裡：
 
-<img src="docs/images/main-window.zh-Hant.png" width="360" alt="AzerLingo 的主視窗：從上到下是執行狀態、遊戲裡的色塊、翻譯服務、翻譯風格和 token 用量">
+<img src="docs/images/main-window.zh-Hant.png" width="360" alt="AzerLator 的主視窗：從上到下是執行狀態、遊戲裡的色塊、翻譯服務、翻譯風格和 token 用量">
 
 ## 要自備 API Key
 
@@ -42,8 +42,8 @@ AzerLingo 有兩部分：遊戲裡的「色塊」，和 Windows 上的小視窗�
 
 ## 下載和安裝
 
-1. 到 [Releases 頁面](../../releases)下載最新的 `AzerLingo-<版本>-setup.exe`。安裝檔只在這裡發布，別處的不是我們放的。
-2. 按兩下安裝，選語言，不需要系統管理員權限。最後一頁的「啟動 AzerLingo 並安裝遊戲裡的色塊」留著別取消，AzerLingo 會自己找到遊戲，把色塊裝進去。
+1. 到 [Releases 頁面](../../releases)下載最新的 `AzerLator-<版本>-setup.exe`。安裝檔只在這裡發布，別處的不是我們放的。
+2. 按兩下安裝，選語言，不需要系統管理員權限。最後一頁的「啟動 AzerLator 並安裝遊戲裡的色塊」留著別取消，AzerLator 會自己找到遊戲，把色塊裝進去。
 3. 在主視窗的「翻譯服務」一欄填入 API Key，點「儲存並重新整理模型」，選一個翻譯模型。
 4. 進遊戲。遊戲本來就開著的話，在聊天框輸入 `/reload`。畫面下方的角上出現色塊，小視窗跟著跳出來，就裝好了。
 
@@ -60,11 +60,11 @@ Get-FileHash <檔案> -Algorithm SHA256
 
 </details>
 
-AzerLingo 找不到遊戲目錄，或者遊戲目錄寫不進去？[使用說明](docs/user-guide.zh-Hant.md)裡有辦法。
+AzerLator 找不到遊戲目錄，或者遊戲目錄寫不進去？[使用說明](docs/user-guide.zh-Hant.md)裡有辦法。
 
 ## 使用
 
-1. 從開始功能表啟動 AzerLingo，進遊戲。小視窗讀到色塊就自己出現。
+1. 從開始功能表啟動 AzerLator，進遊戲。小視窗讀到色塊就自己出現。
 2. 點小視窗標題列的「已暫停」，開始即時翻譯。
 3. 要回覆時切到「寫英文回覆」頁，寫草稿、預覽、複製，回遊戲貼上。
 
@@ -87,7 +87,7 @@ AzerLingo 找不到遊戲目錄，或者遊戲目錄寫不進去？[使用說明
 ## 更新和解除安裝
 
 - **更新**：沒有自動更新。新版本發在 [Releases 頁面](../../releases)，下載後直接執行，設定和 API Key 都留著。
-- **結束**：點主視窗的「×」只是把它收進系統匣。真要結束，在系統匣圖示的右鍵選單或主視窗底部點「結束 AzerLingo」。
+- **結束**：點主視窗的「×」只是把它收進系統匣。真要結束，在系統匣圖示的右鍵選單或主視窗底部點「結束 AzerLator」。
 - **解除安裝**：從「設定 → 應用程式」解除安裝。解除安裝程式會問要不要連設定和 API Key 一起刪，並把裝進遊戲的色塊刪掉。
 
 ## 問題回報
@@ -96,7 +96,7 @@ AzerLingo 找不到遊戲目錄，或者遊戲目錄寫不進去？[使用說明
 
 ## 授權條款和文件
 
-AzerLingo 用 [MIT 授權條款](LICENSE)發布，圖示和介面是這個專案自己畫的。安裝檔裡帶的 Python、Tcl/Tk、OpenSSL、httpx、思源黑體等第三方元件各有自己的授權條款，見[第三方授權清單](docs/third-party-licenses.md)（簡體中文）和 [THIRD-PARTY-NOTICES](packaging/THIRD-PARTY-NOTICES.txt)。
+AzerLator 用 [MIT 授權條款](LICENSE)發布，圖示和介面是這個專案自己畫的。安裝檔裡帶的 Python、Tcl/Tk、OpenSSL、httpx、思源黑體等第三方元件各有自己的授權條款，見[第三方授權清單](docs/third-party-licenses.md)（簡體中文）和 [THIRD-PARTY-NOTICES](packaging/THIRD-PARTY-NOTICES.txt)。
 
 - [使用說明](docs/user-guide.zh-Hant.md)：各項功能的細節。
 - [開發說明](docs/development.md)：從原始碼執行、測試和建置安裝程式（英文）。

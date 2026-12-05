@@ -5,11 +5,11 @@ from unittest.mock import patch
 
 from panel_case import WS_EX_NOACTIVATE, PanelCase
 
-from azerlingo import interface_text
-from azerlingo.languages import UILanguage
-from azerlingo.panel_header import HEIGHT_STEP
-from azerlingo.panel_state import View
-from azerlingo.theme import HEADING, WOOD
+from azerlator import interface_text
+from azerlator.languages import UILanguage
+from azerlator.panel_header import HEIGHT_STEP
+from azerlator.panel_state import View
+from azerlator.theme import HEADING, WOOD
 
 
 class PanelHeaderTests(PanelCase):

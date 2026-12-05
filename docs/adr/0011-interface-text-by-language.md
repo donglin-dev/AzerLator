@@ -31,10 +31,10 @@ The text is divided into three files, each ending with the line `text = catalog(
 
 ### Usage
 
-A module that uses text imports `text` and reads an entry by name at the moment it has to be displayed; what it gets is the string in the current interface language. If the module already has a variable named `text`, the import uses another name, for example `from azerlingo.error_text import text as errors`:
+A module that uses text imports `text` and reads an entry by name at the moment it has to be displayed; what it gets is the string in the current interface language. If the module already has a variable named `text`, the import uses another name, for example `from azerlator.error_text import text as errors`:
 
 ```python
-from azerlingo.panel_text import text
+from azerlator.panel_text import text
 
 button.configure(text=text.RETRY)
 status = text.PAUSED_STATUS.format(reason)
@@ -42,7 +42,7 @@ status = text.PAUSED_STATUS.format(reason)
 
 `text.X` must not be read and stored at module top level or in a class definition, because the interface language has not been determined at that point.
 
-The current interface language is set once by `__main__` when the program starts and does not change afterwards. Changing the interface language requires restarting AzerLingo. In tests, where it is not set, it is Simplified Chinese.
+The current interface language is set once by `__main__` when the program starts and does not change afterwards. Changing the interface language requires restarting AzerLator. In tests, where it is not set, it is Simplified Chinese.
 
 ### How to add an interface text
 
@@ -52,11 +52,11 @@ The current interface language is set once by `__main__` when the program starts
 
 ### Checks
 
-`tests/test_interface_text.py` guarantees that every upper-case name in the three text files is a `Text`; that none of the four languages is empty; that the placeholders of a text are the same in all four languages; that multi-line text has the same number of lines; and that no Chinese, Japanese or Korean characters appear in the other files of `src/azerlingo`. The exceptions to the last rule are `abbreviations.py` (the translation dictionary), `languages.py` (language names), `typefaces.py` (font names), the glossary in `translation.py`, and the three text files themselves.
+`tests/test_interface_text.py` guarantees that every upper-case name in the three text files is a `Text`; that none of the four languages is empty; that the placeholders of a text are the same in all four languages; that multi-line text has the same number of lines; and that no Chinese, Japanese or Korean characters appear in the other files of `src/azerlator`. The exceptions to the last rule are `abbreviations.py` (the translation dictionary), `languages.py` (language names), `typefaces.py` (font names), the glossary in `translation.py`, and the three text files themselves.
 
 ### The color block settings page in the game
 
-Added on 2026-11-30. The text of the color block settings page is not in the Python text files. It is written in the `labels` table in `addon/AzerLingo/AzerLingo.lua`, keyed by the `UILanguage` identifiers `zh-Hans`, `zh-Hant`, `ja` and `en`, with one group per language and the same keys in every group. Which group is displayed is decided by the `Language.lua` that the program writes into the color block folder, and matches the interface language chosen in the main window; if this file is missing or its content is invalid, the group is chosen by the language of the game client. `tests/test_wow_addon.py` statically checks that the four groups have the same keys and no empty text, and that every key the settings page uses exists.
+Added on 2026-11-30. The text of the color block settings page is not in the Python text files. It is written in the `labels` table in `addon/AzerLator/AzerLator.lua`, keyed by the `UILanguage` identifiers `zh-Hans`, `zh-Hant`, `ja` and `en`, with one group per language and the same keys in every group. Which group is displayed is decided by the `Language.lua` that the program writes into the color block folder, and matches the interface language chosen in the main window; if this file is missing or its content is invalid, the group is chosen by the language of the game client. `tests/test_wow_addon.py` statically checks that the four groups have the same keys and no empty text, and that every key the settings page uses exists.
 
 To add a text to the color block settings page, add one line to each of the four groups in `labels`, then run `tests/test_wow_addon.py`.
 
@@ -74,6 +74,6 @@ Log text is not part of the interface. It is always in English and stays in the 
 
 ## Consequences
 
-- Code that uses text changed from `from azerlingo.panel_text import RETRY` to `text.RETRY`.
+- Code that uses text changed from `from azerlator.panel_text import RETRY` to `text.RETRY`.
 - The tab names are no longer the enum values of `View`; the values of `View` became English identifiers.
 - Korean, Spanish and Portuguese players use the English interface, and no text has to be written for those languages.

@@ -12,13 +12,13 @@ REPOSITORY = Path(__file__).resolve().parents[1]
 ZERO_SHA = re.compile(r"^0+$")
 ALLOWED_REMOTE_REFS = re.compile(r"^refs/heads/main$|^refs/tags/v\d+\.\d+\.\d+$")
 PUBLIC_EMAIL = re.compile(r"^[^@\s]+@users\.noreply\.github\.com$|^noreply@github\.com$")
-TERMS_FILE_VARIABLE = "AZERLINGO_PRIVATE_TERMS"
-TERMS_FILE_NAME = ".azerlingo-private-terms.txt"
+TERMS_FILE_VARIABLE = "AZERLATOR_PRIVATE_TERMS"
+TERMS_FILE_NAME = ".azerlator-private-terms.txt"
 MINIMUM_TERM_LENGTH = 4
 MINIMUM_NON_ASCII_TERM_LENGTH = 2
 GENERIC_ACCOUNT_NAMES = frozenset({
     "user", "admin", "administrator", "test", "tester", "runner", "runneradmin", "root", "owner", "public",
-    "default", "guest", "azerlingo",
+    "default", "guest", "azerlator",
 })
 MESSAGE_PATTERNS = {
     "形如 API Key 的文字": re.compile(r"sk-[A-Za-z0-9_-]*[A-Za-z0-9]{20,}"),

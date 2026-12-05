@@ -4,9 +4,9 @@ from unittest.mock import patch
 import httpx
 from panel_case import PanelCase
 
-from azerlingo.chat_source import ChatRecord, ChatSnapshot
-from azerlingo.history import CHAT, REPLY, HistoryRecord, HistoryRecorder
-from azerlingo.panel_state import View
+from azerlator.chat_source import ChatRecord, ChatSnapshot
+from azerlator.history import CHAT, REPLY, HistoryRecord, HistoryRecorder
+from azerlator.panel_state import View
 
 WHISPER_CODE = 6
 

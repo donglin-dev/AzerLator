@@ -99,12 +99,12 @@ class TermTests(unittest.TestCase):
 
     def test_default_file_is_in_the_home_folder_outside_the_repository(self):
         path = hook.terms_file({}, self.home)
-        self.assertEqual(path, self.home / ".azerlingo-private-terms.txt")
+        self.assertEqual(path, self.home / ".azerlator-private-terms.txt")
         self.assertFalse(path.is_relative_to(ROOT))
 
     def test_environment_variable_names_another_file(self):
         other = self.home / "elsewhere.txt"
-        self.assertEqual(hook.terms_file({"AZERLINGO_PRIVATE_TERMS": str(other)}, self.home), other)
+        self.assertEqual(hook.terms_file({"AZERLATOR_PRIVATE_TERMS": str(other)}, self.home), other)
 
     def test_missing_file_refuses_the_push_and_says_how_to_create_it(self):
         with self.assertRaises(hook.HookError) as raised:
@@ -355,7 +355,7 @@ class CheckTests(unittest.TestCase):
             self.repository,
             "origin",
             f"refs/heads/main {head} {remote_ref} {ZERO}\n",
-            environ={**git_environment(), "USERNAME": "runneradmin", "AZERLINGO_PRIVATE_TERMS": str(self.terms_path)},
+            environ={**git_environment(), "USERNAME": "runneradmin", "AZERLATOR_PRIVATE_TERMS": str(self.terms_path)},
             home=self.root,
             working_tree=working_tree,
         )
@@ -398,7 +398,7 @@ class CheckTests(unittest.TestCase):
             self.repository,
             "origin",
             f"(delete) {ZERO} refs/heads/claude/old {'c' * 40}\n",
-            environ={**git_environment(), "USERNAME": "runneradmin", "AZERLINGO_PRIVATE_TERMS": str(self.terms_path)},
+            environ={**git_environment(), "USERNAME": "runneradmin", "AZERLATOR_PRIVATE_TERMS": str(self.terms_path)},
             home=self.root,
             working_tree=lambda repository: [],
         )

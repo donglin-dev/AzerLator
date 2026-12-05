@@ -17,8 +17,8 @@ ROOT = Path(__file__).resolve().parents[1]
 USER_NAME = "Tester"
 VERSION = "0.3.0"
 CLEAN_MODULES = {
-    "azerlingo": ("__init__.py", f'__version__ = "{VERSION}"\n'),
-    "azerlingo.panel": ("panel.py", "def show():\n    return 'shown'\n"),
+    "azerlator": ("__init__.py", f'__version__ = "{VERSION}"\n'),
+    "azerlator.panel": ("panel.py", "def show():\n    return 'shown'\n"),
     "httpx": ("__init__.py", "__version__ = '0.29.0'\n"),
     "ntpath": ("ntpath.py", "'''Paths like Users\\\\Public and a task-force note.'''\nsep = '\\\\'\n"),
     "pyimod02_importers": ("pyimod02_importers.py", "x = 1\n"),
@@ -46,18 +46,18 @@ def write_pyz(path: Path, modules: dict[str, tuple[str, str]]) -> None:
 
 
 def build_dist(root: Path, modules: dict[str, tuple[str, str]] | None = None) -> Path:
-    dist = root / "AzerLingo"
+    dist = root / "AzerLator"
     internal = dist / "_internal"
-    (dist / "addon" / "AzerLingo").mkdir(parents=True)
-    (internal / "azerlingo" / "fonts").mkdir(parents=True)
+    (dist / "addon" / "AzerLator").mkdir(parents=True)
+    (internal / "azerlator" / "fonts").mkdir(parents=True)
     (internal / "httpx-0.29.0.dist-info").mkdir()
     (internal / "certifi").mkdir()
-    (dist / "AzerLingo.exe").write_bytes(b"MZ not an archive")
-    for name in ("AzerLingo.lua", "AzerLingo.toc", "AzerLingo.tga", "Language.lua"):
-        (dist / "addon" / "AzerLingo" / name).write_bytes(b"addon")
-    (internal / "azerlingo" / "fonts" / "NotoSansSC-VF.ttf").write_bytes(b"font")
-    (internal / "azerlingo" / "fonts" / "OFL.txt").write_text("SIL Open Font License")
-    (internal / "azerlingo.ico").write_bytes(b"icon")
+    (dist / "AzerLator.exe").write_bytes(b"MZ not an archive")
+    for name in ("AzerLator.lua", "AzerLator.toc", "AzerLator.tga", "Language.lua"):
+        (dist / "addon" / "AzerLator" / name).write_bytes(b"addon")
+    (internal / "azerlator" / "fonts" / "NotoSansSC-VF.ttf").write_bytes(b"font")
+    (internal / "azerlator" / "fonts" / "OFL.txt").write_text("SIL Open Font License")
+    (internal / "azerlator.ico").write_bytes(b"icon")
     (internal / "httpx-0.29.0.dist-info" / "METADATA").write_text("Name: httpx\n")
     (internal / "certifi" / "cacert.pem").write_text("certificates")
     (internal / "_ssl.pyd").write_bytes(b"MZ ssl")
@@ -182,16 +182,16 @@ class ArtifactCheckTests(unittest.TestCase):
 
     def test_users_path_in_co_filename_is_reported(self):
         modules = dict(CLEAN_MODULES)
-        modules["azerlingo.leak"] = ("C:\\Users\\someone\\x.py", "def f():\n    return 1\n")
+        modules["azerlator.leak"] = ("C:\\Users\\someone\\x.py", "def f():\n    return 1\n")
         with patch.object(writers, "replace_filename_in_code_object", lambda code, filename: code):
             write_pyz(self.dist / "_internal" / "PYZ.pyz", modules)
-        self.assert_one_finding("azerlingo.leak")
+        self.assert_one_finding("azerlator.leak")
 
     def test_users_path_with_forward_slash_in_constant_is_reported(self):
         modules = dict(CLEAN_MODULES)
-        modules["azerlingo.paths"] = ("paths.py", "HOME = 'd:/Users/someone/data'\n")
+        modules["azerlator.paths"] = ("paths.py", "HOME = 'd:/Users/someone/data'\n")
         write_pyz(self.dist / "_internal" / "PYZ.pyz", modules)
-        self.assert_one_finding("azerlingo.paths")
+        self.assert_one_finding("azerlator.paths")
 
     def test_users_path_in_utf16_is_reported(self):
         (self.dist / "_internal" / "tcl90.dll").write_bytes("C:\\Users\\someone".encode("utf-16-le"))
@@ -224,7 +224,7 @@ class ArtifactCheckTests(unittest.TestCase):
         self.assert_one_finding("_internal/bundle.bin:inner/notes.txt")
 
     def test_user_data_file_names_are_reported(self):
-        names = ["settings.json", "api-key.dpapi", "api-key.lock", "addon-installs.json", "azerlingo.log",
+        names = ["settings.json", "api-key.dpapi", "api-key.lock", "addon-installs.json", "azerlator.log",
                  "Other.LOG"]
         places = ["", "_internal/", "_internal/certifi/"]
         expected = []
@@ -259,9 +259,9 @@ class ArtifactCheckTests(unittest.TestCase):
         self.assertEqual(self.findings(), [])
 
     def test_direct_url_json_is_reported(self):
-        dist_info = self.dist / "_internal" / "azerlingo-0.3.0.dist-info"
+        dist_info = self.dist / "_internal" / "azerlator-0.3.0.dist-info"
         dist_info.mkdir()
-        (dist_info / "METADATA").write_text("Name: azerlingo\n")
+        (dist_info / "METADATA").write_text("Name: azerlator\n")
         (dist_info / "direct_url.json").write_text('{"url": "file:///build"}')
         self.assert_one_finding("direct_url.json")
 
@@ -271,8 +271,8 @@ class ArtifactCheckTests(unittest.TestCase):
         self.assertIn("0.3.0", findings[0].reason)
         self.assertIn("9.9.9", findings[0].reason)
 
-    def test_missing_azerlingo_package_is_reported(self):
-        modules = {name: value for name, value in CLEAN_MODULES.items() if not name.startswith("azerlingo")}
+    def test_missing_azerlator_package_is_reported(self):
+        modules = {name: value for name, value in CLEAN_MODULES.items() if not name.startswith("azerlator")}
         write_pyz(self.dist / "_internal" / "PYZ.pyz", modules)
         self.assertEqual(len(self.findings()), 1)
 
@@ -283,14 +283,14 @@ class ArtifactCheckTests(unittest.TestCase):
 
     def test_missing_required_files_are_reported(self):
         required = [
-            "AzerLingo.exe",
-            "addon/AzerLingo/AzerLingo.lua",
-            "addon/AzerLingo/AzerLingo.toc",
-            "addon/AzerLingo/AzerLingo.tga",
-            "addon/AzerLingo/Language.lua",
-            "_internal/azerlingo/fonts/NotoSansSC-VF.ttf",
-            "_internal/azerlingo/fonts/OFL.txt",
-            "_internal/azerlingo.ico",
+            "AzerLator.exe",
+            "addon/AzerLator/AzerLator.lua",
+            "addon/AzerLator/AzerLator.toc",
+            "addon/AzerLator/AzerLator.tga",
+            "addon/AzerLator/Language.lua",
+            "_internal/azerlator/fonts/NotoSansSC-VF.ttf",
+            "_internal/azerlator/fonts/OFL.txt",
+            "_internal/azerlator.ico",
         ]
         for relative in required:
             (self.dist / relative).unlink()

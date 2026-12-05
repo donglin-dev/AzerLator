@@ -3,10 +3,10 @@ import time
 import unittest
 from pathlib import Path
 
-from azerlingo import tray
-from azerlingo.tray import MenuItem, TrayIcon, menu_items, tooltip
+from azerlator import tray
+from azerlator.tray import MenuItem, TrayIcon, menu_items, tooltip
 
-ICON = Path(__file__).resolve().parent.parent / "assets" / "icon" / "azerlingo.ico"
+ICON = Path(__file__).resolve().parent.parent / "assets" / "icon" / "azerlator.ico"
 
 
 def noop() -> None:
@@ -22,7 +22,7 @@ class MenuItemsTest(unittest.TestCase):
         labels = [item.label for item in make_items()]
         self.assertEqual(
             labels,
-            ["打开主窗口", "打开日志文件夹", "AzerLingo 0.3.0", "退出 AzerLingo"],
+            ["打开主窗口", "打开日志文件夹", "AzerLator 0.3.0", "退出 AzerLator"],
         )
 
     def test_only_first_item_is_default(self):
@@ -60,7 +60,7 @@ class MenuItemsTest(unittest.TestCase):
         self.assertIs(items[3].action, quit_all)
 
     def test_version_is_taken_from_argument(self):
-        self.assertEqual(make_items("1.2.3")[2].label, "AzerLingo 1.2.3")
+        self.assertEqual(make_items("1.2.3")[2].label, "AzerLator 1.2.3")
 
     def test_player_text_avoids_banned_words(self):
         texts = [item.label for item in make_items()] + [tooltip("0.3.0")]
@@ -71,7 +71,7 @@ class MenuItemsTest(unittest.TestCase):
 
 class TooltipTest(unittest.TestCase):
     def test_tooltip_has_name_and_version(self):
-        self.assertEqual(tooltip("0.3.0"), "AzerLingo 0.3.0")
+        self.assertEqual(tooltip("0.3.0"), "AzerLator 0.3.0")
 
 
 class NotificationActionTest(unittest.TestCase):
@@ -146,7 +146,7 @@ class MenuEntriesTest(unittest.TestCase):
     def test_labels_follow_items(self):
         self.assertEqual(
             [entry.label for entry in self.entries],
-            ["打开主窗口", "打开日志文件夹", "AzerLingo 0.3.0", "退出 AzerLingo"],
+            ["打开主窗口", "打开日志文件夹", "AzerLator 0.3.0", "退出 AzerLator"],
         )
 
     def test_flags_gray_out_only_the_version(self):
@@ -264,12 +264,12 @@ class TrayIconStartupTest(unittest.TestCase):
     def test_missing_icon_file_raises_and_leaves_no_thread(self):
         icon = self.make(ICON.with_name("missing.ico"))
         with (
-            self.assertLogs("azerlingo.tray", level="ERROR"),
+            self.assertLogs("azerlator.tray", level="ERROR"),
             self.assertRaises(RuntimeError),
         ):
             icon.start()
         names = [thread.name for thread in threading.enumerate()]
-        self.assertNotIn("azerlingo-tray", names)
+        self.assertNotIn("azerlator-tray", names)
         self.assertFalse(icon.visible)
         icon.stop()
 
@@ -285,7 +285,7 @@ class TrayIconStartupTest(unittest.TestCase):
             return True
 
         icon._shell_notify = fake_notify
-        with self.assertLogs("azerlingo.tray", level="WARNING"):
+        with self.assertLogs("azerlator.tray", level="WARNING"):
             icon.start()
         self.assertFalse(icon.visible)
         self.assertTrue(

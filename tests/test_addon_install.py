@@ -10,15 +10,15 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from azerlingo import addon_install
-from azerlingo.addon_install import (
+from azerlator import addon_install
+from azerlator.addon_install import (
     AddonState,
     CopyResult,
     InstallRecord,
     InstallRecordStore,
 )
-from azerlingo.languages import UILanguage
-from azerlingo.runtime import ADDON_FILES
+from azerlator.languages import UILanguage
+from azerlator.runtime import ADDON_FILES
 
 
 def any_drive_is_fixed(letter):
@@ -89,7 +89,7 @@ class AddonTestCase(unittest.TestCase):
 
 class AddonDirectoryTests(AddonTestCase):
     def test_path_is_below_forever_interface_addons(self):
-        self.assertEqual(self.target, self.addons / "AzerLingo")
+        self.assertEqual(self.target, self.addons / "AzerLator")
 
 
 class CompareTests(AddonTestCase):
@@ -105,12 +105,12 @@ class CompareTests(AddonTestCase):
 
     def test_changed_file_is_different(self):
         self.fill_target()
-        (self.target / "AzerLingo.lua").write_bytes(b"old")
+        (self.target / "AzerLator.lua").write_bytes(b"old")
         self.assertEqual(self.compare(), AddonState.DIFFERENT)
 
     def test_partly_installed_is_different(self):
         self.fill_target()
-        (self.target / "AzerLingo.tga").unlink()
+        (self.target / "AzerLator.tga").unlink()
         self.assertEqual(self.compare(), AddonState.DIFFERENT)
 
     def test_unrelated_files_are_ignored(self):
@@ -120,7 +120,7 @@ class CompareTests(AddonTestCase):
 
     def test_oversized_file_is_different_without_being_read(self):
         self.fill_target()
-        big = self.target / "AzerLingo.lua"
+        big = self.target / "AzerLator.lua"
         with big.open("wb") as file:
             file.seek(addon_install.MAX_ADDON_FILE_BYTES)
             file.write(b"x")
@@ -128,11 +128,11 @@ class CompareTests(AddonTestCase):
             result = self.compare()
         self.assertEqual(result, AddonState.DIFFERENT)
         self.assertNotIn(big, opened)
-        self.assertIn(self.source / "AzerLingo.toc", opened)
+        self.assertIn(self.source / "AzerLator.toc", opened)
 
     def test_linked_file_is_different_without_being_read(self):
         self.fill_target()
-        linked = self.target / "AzerLingo.lua"
+        linked = self.target / "AzerLator.lua"
         real_lstat = os.lstat
         reparse = types.SimpleNamespace(
             st_mode=stat.S_IFREG | 0o644,
@@ -152,12 +152,12 @@ class CompareTests(AddonTestCase):
             result = self.compare()
         self.assertEqual(result, AddonState.DIFFERENT)
         self.assertNotIn(linked, opened)
-        self.assertIn(self.source / "AzerLingo.toc", opened)
+        self.assertIn(self.source / "AzerLator.toc", opened)
 
     def test_directory_in_place_of_a_file_is_different(self):
         self.fill_target()
-        (self.target / "AzerLingo.lua").unlink()
-        (self.target / "AzerLingo.lua").mkdir()
+        (self.target / "AzerLator.lua").unlink()
+        (self.target / "AzerLator.lua").mkdir()
         self.assertEqual(self.compare(), AddonState.DIFFERENT)
 
 
@@ -170,7 +170,7 @@ class LinkLevelTests(AddonTestCase):
             addon_install.copy(self.game, self.source, is_fixed_drive=any_drive_is_fixed),
             CopyResult.COPIED,
         )
-        self.assertEqual(self.installed_files(shutil_target / "AzerLingo"), sorted(ADDON_FILES))
+        self.assertEqual(self.installed_files(shutil_target / "AzerLator"), sorted(ADDON_FILES))
         self.assertEqual(
             addon_install.compare(self.game, self.source, is_fixed_drive=any_drive_is_fixed),
             AddonState.SAME,
@@ -368,9 +368,9 @@ class MultiHopTests(AddonTestCase):
 
     def test_second_hop_rejected_is_linked_for_all_three(self):
         self.build_chain()
-        (self.final / "AzerLingo").mkdir()
+        (self.final / "AzerLator").mkdir()
         for name in ADDON_FILES:
-            (self.final / "AzerLingo" / name).write_bytes(b"old")
+            (self.final / "AzerLator" / name).write_bytes(b"old")
 
         def reject_second():
             return FirstUseCounter([True, True, False])
@@ -384,9 +384,9 @@ class MultiHopTests(AddonTestCase):
             CopyResult.LINKED,
         )
         self.assertFalse(addon_install.remove(self.game, is_fixed_drive=reject_second()))
-        self.assertEqual(self.installed_files(self.final / "AzerLingo"), sorted(ADDON_FILES))
+        self.assertEqual(self.installed_files(self.final / "AzerLator"), sorted(ADDON_FILES))
         for name in ADDON_FILES:
-            self.assertEqual((self.final / "AzerLingo" / name).read_bytes(), b"old")
+            self.assertEqual((self.final / "AzerLator" / name).read_bytes(), b"old")
 
     def test_second_hop_rejected_writes_nothing_into_the_final_directory(self):
         self.build_chain()
@@ -400,7 +400,7 @@ class MultiHopTests(AddonTestCase):
         self.build_chain()
         result = addon_install.copy(self.game, self.source, is_fixed_drive=any_drive_is_fixed)
         self.assertEqual(result, CopyResult.COPIED)
-        self.assertEqual(self.installed_files(self.final / "AzerLingo"), sorted(ADDON_FILES))
+        self.assertEqual(self.installed_files(self.final / "AzerLator"), sorted(ADDON_FILES))
 
     def test_link_in_the_ancestors_of_the_target_is_checked(self):
         self.addons.rmdir()
@@ -414,7 +414,7 @@ class MultiHopTests(AddonTestCase):
         self.assertEqual(self.installed_files(final / "Sub"), [])
         accepted = addon_install.copy(self.game, self.source, is_fixed_drive=any_drive_is_fixed)
         self.assertEqual(accepted, CopyResult.COPIED)
-        self.assertEqual(self.installed_files(final / "Sub" / "AzerLingo"), sorted(ADDON_FILES))
+        self.assertEqual(self.installed_files(final / "Sub" / "AzerLator"), sorted(ADDON_FILES))
 
     def test_cyclic_junctions_are_linked(self):
         self.addons.rmdir()
@@ -558,7 +558,7 @@ class CopyTests(AddonTestCase):
     def test_hashes_match_and_unrelated_files_stay(self):
         self.target.mkdir()
         (self.target / "Other.txt").write_bytes(b"keep")
-        (self.target / "AzerLingo.lua").write_bytes(b"old")
+        (self.target / "AzerLator.lua").write_bytes(b"old")
         self.assertEqual(self.copy(), CopyResult.COPIED)
         for name in ADDON_FILES:
             self.assertEqual(digest_of(self.target / name), digest_of(self.source / name))
@@ -588,7 +588,7 @@ class CopyTests(AddonTestCase):
         with patch.object(addon_install.os, "replace", failing):
             result = self.copy()
         self.assertEqual(result, CopyResult.NOT_WRITABLE)
-        leftovers = [name for name in self.installed_files(self.target) if name.endswith(".azerlingo-tmp")]
+        leftovers = [name for name in self.installed_files(self.target) if name.endswith(".azerlator-tmp")]
         self.assertEqual(leftovers, [])
 
     def test_target_directory_that_is_a_file_is_not_writable(self):
@@ -597,7 +597,7 @@ class CopyTests(AddonTestCase):
 
     def test_stale_temporary_file_does_not_block_copy(self):
         self.target.mkdir()
-        (self.target / "AzerLingo.lua.azerlingo-tmp").write_bytes(b"stale")
+        (self.target / "AzerLator.lua.azerlator-tmp").write_bytes(b"stale")
         self.assertEqual(self.copy(), CopyResult.COPIED)
         self.assertEqual(self.installed_files(self.target), sorted(ADDON_FILES))
 
@@ -613,7 +613,7 @@ class LoggingTests(AddonTestCase):
             self.assertNotIn(self.temp.name, message)
 
     def test_success_logs_result_only(self):
-        with self.assertLogs("azerlingo.addon_install", level="INFO") as logs:
+        with self.assertLogs("azerlator.addon_install", level="INFO") as logs:
             addon_install.copy(self.game, self.source, is_fixed_drive=any_drive_is_fixed)
         self.assertEqual(self.messages(logs), ["Copy color block: copied"])
         self.assert_no_path_in(logs)
@@ -624,7 +624,7 @@ class LoggingTests(AddonTestCase):
         target = addon_install.addon_directory(game)
         target.parent.mkdir(parents=True)
         target.write_bytes(b"file")
-        with self.assertLogs("azerlingo.addon_install", level="INFO") as logs:
+        with self.assertLogs("azerlator.addon_install", level="INFO") as logs:
             result = addon_install.copy(game, self.source, is_fixed_drive=any_drive_is_fixed)
         self.assertEqual(result, CopyResult.NOT_WRITABLE)
         self.assertEqual(self.messages(logs), ["Copy color block: the folder is not writable"])
@@ -633,7 +633,7 @@ class LoggingTests(AddonTestCase):
     def test_link_logs_without_path(self):
         self.addons.rmdir()
         self.make_junction(self.addons, self.root / "某某")
-        with self.assertLogs("azerlingo.addon_install", level="INFO") as logs:
+        with self.assertLogs("azerlator.addon_install", level="INFO") as logs:
             result = addon_install.copy(self.game, self.source, is_fixed_drive=no_drive_is_fixed)
         self.assertEqual(result, CopyResult.LINKED)
         self.assertEqual(self.messages(logs)[-1], "Copy color block: the target is a link, nothing written")
@@ -652,7 +652,7 @@ class RemoveTests(AddonTestCase):
 
     def test_removes_the_directory_when_only_own_files_were_there(self):
         self.fill_target()
-        (self.target / "AzerLingo.lua.azerlingo-tmp").write_bytes(b"stale")
+        (self.target / "AzerLator.lua.azerlator-tmp").write_bytes(b"stale")
         self.assertTrue(self.remove())
         self.assertFalse(self.target.exists())
         self.assertTrue(self.addons.is_dir())
@@ -665,13 +665,13 @@ class RemoveTests(AddonTestCase):
         real_unlink = Path.unlink
 
         def unlink(path, missing_ok=False):
-            if path.name == "AzerLingo.toc":
+            if path.name == "AzerLator.toc":
                 raise PermissionError("in use")
             return real_unlink(path, missing_ok=missing_ok)
 
         with patch.object(Path, "unlink", unlink):
             self.assertFalse(self.remove())
-        self.assertTrue((self.target / "AzerLingo.toc").exists())
+        self.assertTrue((self.target / "AzerLator.toc").exists())
 
 
 class LanguageFileTests(AddonTestCase):
@@ -737,13 +737,13 @@ class LanguageFileTests(AddonTestCase):
     def test_remove_deletes_the_language_file_and_the_folder(self):
         self.fill_target()
         self.write()
-        (self.target / (addon_install.LANGUAGE_FILE + ".azerlingo-tmp")).write_bytes(b"stale")
+        (self.target / (addon_install.LANGUAGE_FILE + ".azerlator-tmp")).write_bytes(b"stale")
         self.assertTrue(addon_install.remove(self.game, is_fixed_drive=any_drive_is_fixed))
         self.assertFalse(self.target.exists())
 
     def test_logs_without_path(self):
         self.fill_target()
-        with self.assertLogs("azerlingo.addon_install", level="INFO") as logs:
+        with self.assertLogs("azerlator.addon_install", level="INFO") as logs:
             self.write()
             self.write(game=self.root / "不存在")
         messages = [record.getMessage() for record in logs.records]

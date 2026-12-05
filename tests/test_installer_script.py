@@ -4,8 +4,8 @@ import re
 import unittest
 from pathlib import Path
 
-from azerlingo import autostart, cli, runtime, single_instance
-from azerlingo.languages import UILanguage
+from azerlator import autostart, cli, runtime, single_instance
+from azerlator.languages import UILanguage
 
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT_PATH = ROOT / "packaging/installer.iss"
@@ -30,30 +30,30 @@ PROGRAM_LANGUAGES = {"chinesesimplified": "zh-Hans", "chinesetraditional": "zh-H
 BUILT_IN_MESSAGES = {"CreateDesktopIcon", "AdditionalIcons"}
 UTF8_BOM = b"\xef\xbb\xbf"
 RELOAD_HINT = "游戏正在运行时，请在聊天框输入 /reload，色块才会消失。"
-FINISHED_OPENING = "AzerLingo 已卸载。"
+FINISHED_OPENING = "AzerLator 已卸载。"
 FINISHED_LOCATIONS = (
-    r"游戏里的色块文件在游戏目录的 _forever_\Interface\AddOns\AzerLingo 文件夹；"
-    r"色块的大小和位置设置在游戏目录的 _forever_\WTF 文件夹下名为 AzerLingo.lua 的文件里，需要时请手动删除。"
+    r"游戏里的色块文件在游戏目录的 _forever_\Interface\AddOns\AzerLator 文件夹；"
+    r"色块的大小和位置设置在游戏目录的 _forever_\WTF 文件夹下名为 AzerLator.lua 的文件里，需要时请手动删除。"
 )
 ADDON_REMOVED = "已删除能找到的色块文件。"
 OLD_ADDON_REMOVED = "色块文件已由卸载程序删除。"
 CLEANUP_INCOMPLETE = (
-    r"这次没能自动清理完：请手动删除游戏目录里的 _forever_\Interface\AddOns\AzerLingo 文件夹；"
-    "如果开启过开机自动启动，请在任务管理器的「启动应用」里确认 AzerLingo 已不在列表中。"
+    r"这次没能自动清理完：请手动删除游戏目录里的 _forever_\Interface\AddOns\AzerLator 文件夹；"
+    "如果开启过开机自动启动，请在任务管理器的「启动应用」里确认 AzerLator 已不在列表中。"
 )
-DATA_KEPT = r"设置、API Key、日志、翻译历史和用量统计保留在 %LOCALAPPDATA%\AzerLingo。"
+DATA_KEPT = r"设置、API Key、日志、翻译历史和用量统计保留在 %LOCALAPPDATA%\AzerLator。"
 DATA_DELETED = "设置、API Key、日志、翻译历史和用量统计已删除。"
-DATA_MAYBE_LEFT = r"设置、API Key、日志、翻译历史和用量统计可能没有删除干净，请检查并手动删除 %LOCALAPPDATA%\AzerLingo 文件夹。"
+DATA_MAYBE_LEFT = r"设置、API Key、日志、翻译历史和用量统计可能没有删除干净，请检查并手动删除 %LOCALAPPDATA%\AzerLator 文件夹。"
 API_KEY_HINT = "不再使用时，请到提供 API Key 的服务商后台删除这个 API Key。"
 GITATTRIBUTES_PATH = ROOT / ".gitattributes"
 SAME_VERSION_QUESTION = "FmtMessage(CustomMessage('SameVersionQuestion'), [Installed])"
 NEWER_VERSION_NOTICE = "FmtMessage(CustomMessage('NewerVersionNotice'), [Installed, '{#AppVersion}'])"
 SIMPLIFIED_TEXT = {
-    "LaunchProgram": "启动 AzerLingo 并安装游戏里的色块",
-    "SameVersionQuestion": "AzerLingo %1 已经安装。要重新安装吗？",
-    "NewerVersionNotice": "这台电脑上已经安装了更新的 AzerLingo %1。这个安装程序是 %2，不会安装。",
-    "FixedLocation": "AzerLingo 只能安装到固定的位置，不支持更改安装位置。",
-    "UninstallTitle": "卸载 AzerLingo",
+    "LaunchProgram": "启动 AzerLator 并安装游戏里的色块",
+    "SameVersionQuestion": "AzerLator %1 已经安装。要重新安装吗？",
+    "NewerVersionNotice": "这台电脑上已经安装了更新的 AzerLator %1。这个安装程序是 %2，不会安装。",
+    "FixedLocation": "AzerLator 只能安装到固定的位置，不支持更改安装位置。",
+    "UninstallTitle": "卸载 AzerLator",
     "DataQuestion": "是否同时删除设置、API Key、日志、翻译历史和用量统计？",
     "KeepData": "保留",
     "DeleteData": "删除",
@@ -135,7 +135,7 @@ class InstallerSetupTests(unittest.TestCase):
     def test_installs_without_elevation_into_the_fixed_user_directory(self):
         self.assertEqual(self.setup["PrivilegesRequired"], "lowest")
         self.assertNotIn("PrivilegesRequiredOverridesAllowed", self.text)
-        self.assertIn('#define InstallDir "{localappdata}\\Programs\\AzerLingo"', self.text.splitlines())
+        self.assertIn('#define InstallDir "{localappdata}\\Programs\\AzerLator"', self.text.splitlines())
         self.assertEqual(self.setup["DefaultDirName"], "{#InstallDir}")
         self.assertEqual(self.setup["DisableDirPage"], "yes")
         self.assertEqual(self.setup["UsePreviousAppDir"], "no")
@@ -143,10 +143,10 @@ class InstallerSetupTests(unittest.TestCase):
 
     def test_app_identity_and_appearance(self):
         self.assertRegex(self.setup["AppId"], r"^\{\{[0-9A-F]{8}(-[0-9A-F]{4}){3}-[0-9A-F]{12}\}$")
-        self.assertEqual(self.setup["AppName"], "AzerLingo")
-        self.assertEqual(self.setup["AppMutex"], "AzerLingo.Instance")
-        self.assertEqual(self.setup["SetupIconFile"], r"..\assets\icon\azerlingo.ico")
-        self.assertEqual(self.setup["UninstallDisplayIcon"], r"{app}\AzerLingo.exe")
+        self.assertEqual(self.setup["AppName"], "AzerLator")
+        self.assertEqual(self.setup["AppMutex"], "AzerLator.Instance")
+        self.assertEqual(self.setup["SetupIconFile"], r"..\assets\icon\azerlator.ico")
+        self.assertEqual(self.setup["UninstallDisplayIcon"], r"{app}\AzerLator.exe")
         self.assertEqual(self.setup["Compression"], "lzma2")
         self.assertEqual(self.setup["WizardStyle"], "modern")
         self.assertTrue((SCRIPT_PATH.parent / self.setup["SetupIconFile"]).is_file())
@@ -208,15 +208,15 @@ class InstallerSetupTests(unittest.TestCase):
     def test_start_menu_shortcut_and_optional_unchecked_desktop_shortcut(self):
         all_sections = sections(self.text)
         icons = all_sections["Icons"]
-        self.assertIn('Name: "{autoprograms}\\AzerLingo"; Filename: "{app}\\AzerLingo.exe"', icons)
-        self.assertIn('Name: "{autodesktop}\\AzerLingo"; Filename: "{app}\\AzerLingo.exe"; Tasks: desktopicon', icons)
+        self.assertIn('Name: "{autoprograms}\\AzerLator"; Filename: "{app}\\AzerLator.exe"', icons)
+        self.assertIn('Name: "{autodesktop}\\AzerLator"; Filename: "{app}\\AzerLator.exe"; Tasks: desktopicon', icons)
         self.assertEqual(len(all_sections["Tasks"]), 1)
         self.assertIn("Flags: unchecked", all_sections["Tasks"][0])
 
     def test_finished_page_launches_the_addon_install_as_the_original_user(self):
         run = sections(self.text)["Run"]
         self.assertEqual(len(run), 1)
-        self.assertIn('Filename: "{app}\\AzerLingo.exe"; Parameters: "--install-addon"', run[0])
+        self.assertIn('Filename: "{app}\\AzerLator.exe"; Parameters: "--install-addon"', run[0])
         self.assertIn('Description: "{cm:LaunchProgram}"', run[0])
         flags = re.search(r"Flags: (.*)$", run[0]).group(1).split()
         self.assertEqual(set(flags), {"nowait", "postinstall", "skipifsilent", "runasoriginaluser"})
@@ -348,7 +348,7 @@ class InstallerCodeTests(unittest.TestCase):
         uninstall = branch_body(self.text, "usUninstall")
         self.assertIn("RunCleanup", uninstall)
         self.assertIn(
-            "RegDeleteValue(HKEY_CURRENT_USER, 'Software\\Microsoft\\Windows\\CurrentVersion\\Run', 'AzerLingo')",
+            "RegDeleteValue(HKEY_CURRENT_USER, 'Software\\Microsoft\\Windows\\CurrentVersion\\Run', 'AzerLator')",
             uninstall,
         )
 
@@ -425,10 +425,10 @@ class InstallerCodeTests(unittest.TestCase):
     def test_failed_program_runs_are_logged_with_the_reason(self):
         quit_routine = routine_body(self.text, "procedure QuitRunningProgram")
         cleanup = routine_body(self.text, "procedure RunCleanup")
-        self.assertIn("Log('AzerLingo.exe --quit could not run: ' + SysErrorMessage(ResultCode))", quit_routine)
-        self.assertIn("Log('AzerLingo.exe --quit exit code ' + IntToStr(ResultCode))", quit_routine)
-        self.assertIn("Log('AzerLingo.exe ' + Parameters + ' could not run: ' + SysErrorMessage(ResultCode))", cleanup)
-        self.assertIn("Log('AzerLingo.exe ' + Parameters + ' exit code ' + IntToStr(ResultCode))", cleanup)
+        self.assertIn("Log('AzerLator.exe --quit could not run: ' + SysErrorMessage(ResultCode))", quit_routine)
+        self.assertIn("Log('AzerLator.exe --quit exit code ' + IntToStr(ResultCode))", quit_routine)
+        self.assertIn("Log('AzerLator.exe ' + Parameters + ' could not run: ' + SysErrorMessage(ResultCode))", cleanup)
+        self.assertIn("Log('AzerLator.exe ' + Parameters + ' exit code ' + IntToStr(ResultCode))", cleanup)
 
 
 class InstallerTextTests(unittest.TestCase):

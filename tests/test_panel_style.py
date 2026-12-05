@@ -3,7 +3,7 @@ from unittest.mock import patch
 
 from panel_case import PanelCase
 
-from azerlingo.settings import SettingsStore
+from azerlator.settings import SettingsStore
 
 
 class PanelStyleTests(PanelCase):

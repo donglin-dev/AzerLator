@@ -4,8 +4,8 @@ import unittest
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
-from azerlingo.chat_source import ChatMessage
-from azerlingo.history import (
+from azerlator.chat_source import ChatMessage
+from azerlator.history import (
     CHAT,
     REPLY,
     HistoryRecord,
@@ -15,7 +15,7 @@ from azerlingo.history import (
     day_of_file,
     export_csv,
 )
-from azerlingo.settings import Settings
+from azerlator.settings import Settings
 
 HEADER = ("时间", "频道", "玩家名", "原文", "译文")
 REPLY_LABEL = "我的回复"
@@ -221,7 +221,7 @@ class HistoryRecorderTests(HistoryCase):
     def test_write_failure_is_logged_once_without_content(self):
         self.folder.parent.mkdir(exist_ok=True)
         self.folder.write_text("in the way", encoding="utf-8")
-        with self.assertLogs("azerlingo.history", "WARNING") as logs:
+        with self.assertLogs("azerlator.history", "WARNING") as logs:
             self.recorder.record_chat(self.message(text="Secret raid plan"), "秘密团本计划")
             self.recorder.record_reply("好的", "ok")
         self.assertEqual(len(logs.output), 1)
@@ -229,7 +229,7 @@ class HistoryRecorderTests(HistoryCase):
             self.assertNotIn(word, logs.output[0])
 
     def test_saving_logs_nothing(self):
-        with self.assertNoLogs("azerlingo", "DEBUG"):
+        with self.assertNoLogs("azerlator", "DEBUG"):
             self.recorder.record_chat(self.message(text="Secret raid plan"), "秘密团本计划")
             self.recorder.prune()
             self.store.read(date(2026, 11, 29))

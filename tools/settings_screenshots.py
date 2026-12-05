@@ -10,26 +10,26 @@ from tempfile import TemporaryDirectory
 import httpx
 from PIL import ImageGrab
 
-from azerlingo import __version__, desktop_window, interface_text
-from azerlingo.chat_source import ChatSnapshot, ChatSource, ChatTab
-from azerlingo.credentials import CredentialStore
-from azerlingo.desktop_history import HistoryAccess
-from azerlingo.desktop_state import BlockSection, BlockView, LanguageChoices
-from azerlingo.desktop_window import DesktopWindow
-from azerlingo.history import HistoryStore
-from azerlingo.languages import UILanguage
-from azerlingo.panel import Panel
-from azerlingo.panel_state import View
-from azerlingo.settings import Settings, SettingsStore
-from azerlingo.usage import DayUsage, UsageLedger, UsageStore
+from azerlator import __version__, desktop_window, interface_text
+from azerlator.chat_source import ChatSnapshot, ChatSource, ChatTab
+from azerlator.credentials import CredentialStore
+from azerlator.desktop_history import HistoryAccess
+from azerlator.desktop_state import BlockSection, BlockView, LanguageChoices
+from azerlator.desktop_window import DesktopWindow
+from azerlator.history import HistoryStore
+from azerlator.languages import UILanguage
+from azerlator.panel import Panel
+from azerlator.panel_state import View
+from azerlator.settings import Settings, SettingsStore
+from azerlator.usage import DayUsage, UsageLedger, UsageStore
 
 ROOT = Path(__file__).resolve().parents[1]
 OUTPUT_FLAG = "--output="
 LANGUAGE_FLAG = "--language="
 WORK_HEIGHT_FLAG = "--work-height="
-ICON = ROOT / "assets" / "icon" / "azerlingo.ico"
+ICON = ROOT / "assets" / "icon" / "azerlator.ico"
 GAME = Path(r"C:\Program Files (x86)\World of Warcraft")
-EXECUTABLE = Path(r"C:\Users\Player\AppData\Local\Programs\AzerLingo\AzerLingo.exe")
+EXECUTABLE = Path(r"C:\Users\Player\AppData\Local\Programs\AzerLator\AzerLator.exe")
 MODEL = "gpt-6-luna"
 DEMO_KEY = "demo-key-for-screenshots"
 SETTLE_SECONDS = 0.5

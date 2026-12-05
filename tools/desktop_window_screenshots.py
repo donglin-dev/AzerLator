@@ -8,22 +8,22 @@ from tempfile import TemporaryDirectory
 
 from PIL import ImageGrab
 
-from azerlingo import __version__, autostart, interface_text
-from azerlingo.block_presence import Presence
-from azerlingo.desktop_history import HistoryAccess
-from azerlingo.desktop_state import BlockSection, BlockView, LanguageChoices
-from azerlingo.desktop_text import text
-from azerlingo.desktop_window import DesktopWindow
-from azerlingo.history import HistoryStore
-from azerlingo.languages import TargetLanguage, UILanguage
-from azerlingo.settings import Settings
+from azerlator import __version__, autostart, interface_text
+from azerlator.block_presence import Presence
+from azerlator.desktop_history import HistoryAccess
+from azerlator.desktop_state import BlockSection, BlockView, LanguageChoices
+from azerlator.desktop_text import text
+from azerlator.desktop_window import DesktopWindow
+from azerlator.history import HistoryStore
+from azerlator.languages import TargetLanguage, UILanguage
+from azerlator.settings import Settings
 
 ROOT = Path(__file__).resolve().parents[1]
 OUTPUT_FLAG = "--output="
 LANGUAGE_FLAG = "--language="
-ICON = ROOT / "assets" / "icon" / "azerlingo.ico"
+ICON = ROOT / "assets" / "icon" / "azerlator.ico"
 GAME = Path(r"C:\Program Files (x86)\World of Warcraft")
-EXECUTABLE = Path(r"C:\Users\Player\AppData\Local\Programs\AzerLingo\AzerLingo.exe")
+EXECUTABLE = Path(r"C:\Users\Player\AppData\Local\Programs\AzerLator\AzerLator.exe")
 VERSION = __version__
 SETTLE_SECONDS = 0.4
 DPI_AWARE_FLAG = "--dpi-aware"

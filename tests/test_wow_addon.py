@@ -5,16 +5,16 @@ from pathlib import Path
 
 from lupa.lua51 import LuaRuntime
 
-from azerlingo import __version__
-from azerlingo.addon_install import LANGUAGE_FILE, language_file_content
-from azerlingo.chat_source import (
+from azerlator import __version__
+from azerlator.addon_install import LANGUAGE_FILE, language_file_content
+from azerlator.chat_source import (
     ChatSource,
     InputState,
     decode_snapshot,
     decode_tiles,
 )
-from azerlingo.languages import UILanguage
-from azerlingo.window_placement import WindowBounds
+from azerlator.languages import UILanguage
+from azerlator.window_placement import WindowBounds
 
 ROOT = Path(__file__).resolve().parents[1]
 PHYSICAL_PER_UNIT = 2
@@ -47,9 +47,9 @@ class AddonCase(unittest.TestCase):
         lua.execute(f'addonVersion = "{__version__}"'.encode())
         lua.execute(prelude)
         private = lua.table()
-        lua.execute((ROOT / "addon/AzerLingo/AzerLingo.lua").read_bytes(), b"AzerLingo", private)
+        lua.execute((ROOT / "addon/AzerLator/AzerLator.lua").read_bytes(), b"AzerLator", private)
         if language_file is not None:
-            lua.execute(language_file, b"AzerLingo", private)
+            lua.execute(language_file, b"AzerLator", private)
         lua.eval(b"login")()
         return lua
 
@@ -96,7 +96,7 @@ class AddonVersionTests(AddonCase):
         prelude = b'''
             C_AddOns = nil
             function GetAddOnMetadata(name, field)
-                if name == "AzerLingo" and field == "Version" then return "2.5.7" end
+                if name == "AzerLator" and field == "Version" then return "2.5.7" end
             end
         '''
         self.assertEqual(self.version_with(prelude), (2, 5, 7))
@@ -283,7 +283,7 @@ class RetentionTests(AddonCase):
 
 
 class LargeTierTests(AddonCase):
-    prelude = b'AzerLingoSettings = {size = "large", position = "bottomright"}'
+    prelude = b'AzerLatorSettings = {size = "large", position = "bottomright"}'
 
     def test_large_tier_keeps_a_minute(self):
         self.lua.execute(b'addChat(1, "CHAT_MSG_SAY", "Hello", "Moon", 10)')
@@ -293,7 +293,7 @@ class LargeTierTests(AddonCase):
 
 
 class SmallTierTests(AddonCase):
-    prelude = b'AzerLingoSettings = {size = "small", position = "bottomright"}'
+    prelude = b'AzerLatorSettings = {size = "small", position = "bottomright"}'
 
     def test_small_tier_keeps_ten_seconds(self):
         self.lua.execute(b'addChat(1, "CHAT_MSG_SAY", "Hello", "Moon", 10)')
@@ -377,7 +377,7 @@ class PlacementTests(AddonCase):
         self.assertEqual(self.frame_size(per_unit), (198, self.content_rows() * 2 + 6))
 
     def test_bottom_right_position(self):
-        lua = self.start(b'AzerLingoSettings = {size = "medium", position = "bottomright"}')
+        lua = self.start(b'AzerLatorSettings = {size = "medium", position = "bottomright"}')
         lua.eval(b"tick")()
         point = lua.eval(b"tiles[1].points[1]")
         self.assertEqual((point[b"point"], point[b"relativePoint"], point[b"x"] * 2, point[b"y"] * 2),
@@ -418,7 +418,7 @@ class NarrowScreenTests(AddonCase):
     per_unit = 1080 / 768
 
     def started(self, settings, screen="1080p"):
-        return self.start(screen_script(screen) + b"\nAzerLingoSettings = " + settings)
+        return self.start(screen_script(screen) + b"\nAzerLatorSettings = " + settings)
 
     def frame_pixels(self, lua):
         frame = lua.eval(b"frames[1]")
@@ -477,7 +477,7 @@ class NarrowScreenTests(AddonCase):
         self.assertEqual((snapshot.columns, snapshot.tier), (48, 1))
         self.assertLessEqual(sum(map(record_size, snapshot.records)), 1024)
         self.assertEqual(snapshot.watermark, 20)
-        self.assertEqual(lua.eval(b"AzerLingoSettings.size"), b"large")
+        self.assertEqual(lua.eval(b"AzerLatorSettings.size"), b"large")
         self.assertEqual(len(self.update(lua).records), len(snapshot.records))
         lua.eval(b"advance")(31)
         self.assertEqual(self.read(lua).records, ())
@@ -487,7 +487,7 @@ class NarrowScreenTests(AddonCase):
         self.setting("size", "large")
         snapshot = self.update()
         self.assertEqual((snapshot.columns, snapshot.tier), (48, 1))
-        self.assertEqual(self.lua.eval(b"AzerLingoSettings.size"), b"large")
+        self.assertEqual(self.lua.eval(b"AzerLatorSettings.size"), b"large")
 
     def test_large_returns_when_the_screen_gets_wide(self):
         lua = self.started(b'{size = "large"}')
@@ -541,15 +541,15 @@ class NarrowScreenTests(AddonCase):
 
 class SettingsTests(AddonCase):
     def test_toc_declares_saved_settings(self):
-        toc = (ROOT / "addon/AzerLingo/AzerLingo.toc").read_text(encoding="utf-8")
-        self.assertIn("## SavedVariables: AzerLingoSettings", toc.splitlines())
+        toc = (ROOT / "addon/AzerLator/AzerLator.toc").read_text(encoding="utf-8")
+        self.assertIn("## SavedVariables: AzerLatorSettings", toc.splitlines())
 
     def test_missing_or_unknown_settings_fall_back(self):
-        for prelude in (b"", b'AzerLingoSettings = {size = "huge"}', b"AzerLingoSettings = {position = 3}",
-                        b'AzerLingoSettings = "broken"'):
+        for prelude in (b"", b'AzerLatorSettings = {size = "huge"}', b"AzerLatorSettings = {position = 3}",
+                        b'AzerLatorSettings = "broken"'):
             with self.subTest(prelude=prelude):
                 lua = self.start(prelude)
-                self.assertEqual((lua.eval(b"AzerLingoSettings.size"), lua.eval(b"AzerLingoSettings.position")),
+                self.assertEqual((lua.eval(b"AzerLatorSettings.size"), lua.eval(b"AzerLatorSettings.position")),
                                  (b"medium", b"bottomleft"))
                 self.assertEqual(self.update(lua).tier, 1)
                 self.assertEqual(lua.eval(b"tiles[1].points[1].relativePoint"), b"BOTTOMLEFT")
@@ -560,7 +560,7 @@ class SettingsTests(AddonCase):
         snapshot = self.update()
         self.assertEqual(snapshot.tier, 2)
         self.assertEqual(self.block_frame()[b"height"] * 2, 2 + 6)
-        self.assertEqual(self.lua.eval(b"AzerLingoSettings.size"), b"large")
+        self.assertEqual(self.lua.eval(b"AzerLatorSettings.size"), b"large")
 
     def test_shrinking_size_applies_the_smaller_limit(self):
         self.lua.execute(b'''
@@ -583,11 +583,11 @@ class SettingsTests(AddonCase):
         self.assertEqual(self.lua.eval(b"frames[1].points[1].relativePoint"), b"BOTTOMRIGHT")
 
     def test_slash_command_opens_settings(self):
-        self.assertEqual(self.lua.eval(b"SLASH_AZERLINGO1"), b"/azerlingo")
-        self.lua.execute(b'SlashCmdList.AZERLINGO("")')
+        self.assertEqual(self.lua.eval(b"SLASH_AZERLATOR1"), b"/azerlator")
+        self.lua.execute(b'SlashCmdList.AZERLATOR("")')
         self.assertEqual(self.lua.eval(b"openedCategory"), 4242)
         self.assertTrue(self.lua.eval(b"registeredCategory == settingsCategory"))
-        self.assertEqual(self.lua.eval(b"settingsCategory.name"), b"AzerLingo")
+        self.assertEqual(self.lua.eval(b"settingsCategory.name"), b"AzerLator")
 
     def labels(self, lua, key):
         setting = lua.eval(f"registeredSettings.{key}".encode())
@@ -637,7 +637,7 @@ class SettingsTests(AddonCase):
 
     def test_invalid_language_file_falls_back_to_locale(self):
         broken = (b"", b'local _, addon = ...\naddon.language = "ko"\n', b"local _, addon = ...\naddon.language = 3\n",
-                  b'local _, addon = ...\naddon.language = "JA"\n', b'AzerLingoLanguage = "ja"\n',
+                  b'local _, addon = ...\naddon.language = "JA"\n', b'AzerLatorLanguage = "ja"\n',
                   b"local _, addon = ...\naddon.language = {}\n", b"local _, addon = ...\naddon = nil\n")
         for content in broken:
             with self.subTest(content=content):
@@ -645,24 +645,24 @@ class SettingsTests(AddonCase):
                 self.assertEqual(self.labels(lua, "size"), LABELS[UILanguage.ZH_HANT][0])
 
     def test_every_file_the_toc_lists_is_in_the_addon_folder(self):
-        toc = (ROOT / "addon/AzerLingo/AzerLingo.toc").read_text(encoding="utf-8").splitlines()
+        toc = (ROOT / "addon/AzerLator/AzerLator.toc").read_text(encoding="utf-8").splitlines()
         for name in (line for line in toc if line and not line.startswith("#")):
             with self.subTest(name=name):
-                self.assertTrue((ROOT / "addon/AzerLingo" / name).is_file())
+                self.assertTrue((ROOT / "addon/AzerLator" / name).is_file())
 
     def test_bundled_language_file_falls_back_to_locale(self):
-        bundled = (ROOT / "addon/AzerLingo" / LANGUAGE_FILE).read_bytes()
+        bundled = (ROOT / "addon/AzerLator" / LANGUAGE_FILE).read_bytes()
         lua = self.start(b'locale = "zhTW"', bundled)
         self.assertEqual(self.labels(lua, "size"), LABELS[UILanguage.ZH_HANT][0])
 
     def test_language_file_is_listed_last_in_the_toc(self):
-        toc = (ROOT / "addon/AzerLingo/AzerLingo.toc").read_text(encoding="utf-8").splitlines()
+        toc = (ROOT / "addon/AzerLator/AzerLator.toc").read_text(encoding="utf-8").splitlines()
         files = [line for line in toc if line and not line.startswith("#")]
-        self.assertEqual(files, ["AzerLingo.lua", LANGUAGE_FILE])
+        self.assertEqual(files, ["AzerLator.lua", LANGUAGE_FILE])
 
 
 def lua_labels():
-    source = (ROOT / "addon/AzerLingo/AzerLingo.lua").read_text(encoding="utf-8")
+    source = (ROOT / "addon/AzerLator/AzerLator.lua").read_text(encoding="utf-8")
     block = re.search(r"^local labels = (\{\n.*?\n\})\n", source, re.DOTALL | re.MULTILINE)
     lua = LuaRuntime()
     table = lua.execute("return " + block.group(1))
@@ -683,7 +683,7 @@ class SettingsTextTests(unittest.TestCase):
                     self.assertTrue(value.strip(), key)
 
     def test_every_label_key_used_by_the_settings_page_exists(self):
-        source = (ROOT / "addon/AzerLingo/AzerLingo.lua").read_text(encoding="utf-8")
+        source = (ROOT / "addon/AzerLator/AzerLator.lua").read_text(encoding="utf-8")
         used = set(re.findall(r"\btext\.(\w+)", source))
         used |= {"size", "position", "small", "medium", "large", "bottomright", "bottomleft"}
         self.assertLessEqual(used, set(lua_labels()[UILanguage.EN.value]))

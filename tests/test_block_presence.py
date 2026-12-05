@@ -1,6 +1,6 @@
 import unittest
 
-from azerlingo.block_presence import (
+from azerlator.block_presence import (
     HIDE_AFTER_MS,
     SHOWN_INTERVAL_MS,
     WAIT_INTERVAL_MS,
@@ -8,9 +8,9 @@ from azerlingo.block_presence import (
     BlockReader,
     Presence,
 )
-from azerlingo.chat_source import ChatSnapshot, ChatTab
-from azerlingo.window_placement import WindowBounds
-from azerlingo.wow_capture import BlockReading, Corner
+from azerlator.chat_source import ChatSnapshot, ChatTab
+from azerlator.window_placement import WindowBounds
+from azerlator.wow_capture import BlockReading, Corner
 
 SNAPSHOT = ChatSnapshot(ChatTab(1, 1, 1), 0, 0, ())
 

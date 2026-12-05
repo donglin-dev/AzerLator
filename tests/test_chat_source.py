@@ -4,7 +4,7 @@ import struct
 import unittest
 import zlib
 
-from azerlingo.chat_source import (
+from azerlator.chat_source import (
     ChatSource,
     InputState,
     decode_snapshot,
@@ -15,7 +15,7 @@ from azerlingo.chat_source import (
     tier_rows,
     tile_digit,
 )
-from azerlingo.window_placement import WindowBounds
+from azerlator.window_placement import WindowBounds
 
 
 def record(channel, sender, body, official=False):

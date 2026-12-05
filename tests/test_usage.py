@@ -5,7 +5,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
-from azerlingo.usage import (
+from azerlator.usage import (
     KEPT_DAYS,
     DayUsage,
     Usage,
@@ -125,7 +125,7 @@ class UsagePersistenceTests(UsageCase):
         self.ledger.flush()
         before = self.store.path.read_bytes()
         self.ledger.record(Usage(5, 5))
-        with patch("azerlingo.usage.Path.replace", side_effect=OSError), self.assertLogs("azerlingo.usage"):
+        with patch("azerlator.usage.Path.replace", side_effect=OSError), self.assertLogs("azerlator.usage"):
             self.assertFalse(self.ledger.flush())
         self.assertEqual(self.store.path.read_bytes(), before)
         self.assertEqual([path.name for path in self.directory.iterdir()], ["usage.json"])
@@ -140,7 +140,7 @@ class UsagePersistenceTests(UsageCase):
         for content in ("{", "[]", '{"days": []}', '{"other": 1}'):
             with self.subTest(content=content):
                 self.store.path.write_text(content, encoding="utf-8")
-                with self.assertLogs("azerlingo.usage"):
+                with self.assertLogs("azerlator.usage"):
                     self.assertEqual(self.store.load(), {})
 
     def test_malformed_days_are_skipped(self):

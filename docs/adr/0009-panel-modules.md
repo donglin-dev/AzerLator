@@ -4,7 +4,7 @@
 
 ## Context
 
-`src/azerlingo/panel.py` had 1714 lines, and the single class `Panel` had about 130 methods that all read and wrote the same set of attributes. Version 3 still had to add multiple languages, translation history and token statistics, and all three required changes to the overlay. With the code concentrated in one file, the three features could not each change their own files.
+`src/azerlator/panel.py` had 1714 lines, and the single class `Panel` had about 130 methods that all read and wrote the same set of attributes. Version 3 still had to add multiple languages, translation history and token statistics, and all three required changes to the overlay. With the code concentrated in one file, the three features could not each change their own files.
 
 ## Decision
 
@@ -31,7 +31,7 @@
 
 - The parts may depend on `panel_state`, `panel_text`, `panel_widgets`, `panel_saved_settings` and `theme`. The two pages also depend on `panel_jobs`.
 - The parts do not import each other. Where they have to work together, `Panel` passes in a callback at construction. For example, the list of translations has to be redrawn after the settings page clears the records, so `Panel` passes `LivePage.render` to `SettingsPage`.
-- The only public entry point is `from azerlingo.panel import Panel`.
+- The only public entry point is `from azerlator.panel import Panel`.
 
 ### Interface text
 
@@ -56,7 +56,7 @@ Log text is not part of the interface and stays in the module that produces the 
 - Multiple languages only require changes to `panel_text.py` and `desktop_state.py`, plus the three places listed above.
 - Saving the translation history hooks in where `panel_jobs.py` collects results, and displaying it means changing `panel_live_page.py` or adding a page.
 - Reading the token statistics means changing `panel_jobs.py` and can be tested without creating a window; displaying them means changing `panel_settings_page.py`.
-- The logs of `panel_jobs.py` and `panel_reply_page.py` are still recorded under the name `azerlingo.panel`, so neither the names nor the contents in the log file change.
+- The logs of `panel_jobs.py` and `panel_reply_page.py` are still recorded under the name `azerlator.panel`, so neither the names nor the contents in the log file change.
 
 ## Revision of 2026-11-30: translation service settings moved to the main window
 
@@ -64,7 +64,7 @@ The inputs for the endpoint URL, the API key and the translation model moved fro
 
 - The rules that used to be in `SettingsPage` (validating the endpoint URL, requiring the key to be entered again when the URL changes, resuming paused translation after a model is saved) moved to `ServiceControl` in `panel_service.py`. It depends only on `panel_jobs`, `panel_saved_settings`, `credentials` and `openai_client`, and can be tested without creating a window.
 - `Panel` creates `ServiceControl` at construction and keeps it in `panel.service`. `__main__` hands it to the main window. The main window and the overlay are in the same process and the same thread and use the same `TranslationJobs`, so the overlay uses the new service and model as soon as the main window saves them.
-- There are therefore two public entry points: `from azerlingo.panel import Panel`, and `azerlingo.panel_service`, which the main window's `desktop_service.py` imports.
+- There are therefore two public entry points: `from azerlator.panel import Panel`, and `azerlator.panel_service`, which the main window's `desktop_service.py` imports.
 - This section of the main window is `ServiceSection` in `desktop_service.py`, written the same way as `HistorySection` in `desktop_history.py`. It takes no callbacks; while the window is shown it reads `ServiceControl.view()` every 200 milliseconds and redraws only when the content has changed.
 - Of the three former callbacks of `TranslationJobs` (model list accepted, model list changed, current model removed), only one remains, `on_service_changed`, which the overlay's settings page uses to update the service name in the privacy note.
 - When the overlay needs the player to go to the main window, it calls `on_service_request`, passed in at construction, and `__main__` connects it to `DesktopWindow.show_service`.
@@ -76,7 +76,7 @@ The inputs for the endpoint URL, the API key and the translation model moved fro
 The decision and the reasons are in [ADR 0012](0012-settings-placement-and-main-window-height.md). Effects on this document:
 
 - The statement under “Consequences” above, “Reading the token statistics ... displaying them means changing `panel_settings_page.py`”, no longer holds. Usage is displayed by `desktop_usage.py` in the main window, and on the overlay side only `UsageControl` in `panel_usage.py` remains.
-- The public entry points grow to four: `from azerlingo.panel import Panel`, and `azerlingo.panel_service`, `azerlingo.panel_usage` and `azerlingo.panel_style`, which the main window imports.
+- The public entry points grow to four: `from azerlator.panel import Panel`, and `azerlator.panel_service`, `azerlator.panel_usage` and `azerlator.panel_style`, which the main window imports.
 - When the overlay needs the player to go to the main window, there are three callbacks: `on_show_request` only opens the main window, `on_service_request` opens “Translation service” in the main window, and `on_usage_request` opens the daily limit in the main window.
 - The statement in the previous section, “which the overlay's settings page uses to update the service name in the privacy note”, is unchanged.
 

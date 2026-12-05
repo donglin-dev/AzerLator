@@ -6,13 +6,13 @@ from unittest.mock import Mock, patch
 
 from panel_case import WS_EX_NOACTIVATE, PanelCase
 
-from azerlingo.block_presence import Presence
-from azerlingo.openai_client import StreamInterrupted
-from azerlingo.panel_state import View
-from azerlingo.settings import Settings, SettingsStore
-from azerlingo.theme import ALERT
-from azerlingo.window_activation import show_without_activation
-from azerlingo.window_placement import WindowBounds, screens
+from azerlator.block_presence import Presence
+from azerlator.openai_client import StreamInterrupted
+from azerlator.panel_state import View
+from azerlator.settings import Settings, SettingsStore
+from azerlator.theme import ALERT
+from azerlator.window_activation import show_without_activation
+from azerlator.window_placement import WindowBounds, screens
 
 
 class PanelPlacementTests(PanelCase):
@@ -183,7 +183,7 @@ class PanelPlacementTests(PanelCase):
         self.open_with_blocks("legacy")
         self.wait_until(self.panel_shown)
         self.wait_until(lambda: self.panel.jobs.ready())
-        self.wait_until(lambda: self.panel._status.get() == "游戏里的色块是旧版本，请在 AzerLingo 的窗口里更新色块")
+        self.wait_until(lambda: self.panel._status.get() == "游戏里的色块是旧版本，请在 AzerLator 的窗口里更新色块")
         self.panel.settings_page.live_button.invoke()
         self.add_messages(("Moon", "Anyone selling bags near the bank?"))
         self.stays(lambda: not self.sent, 0.8)
@@ -192,7 +192,7 @@ class PanelPlacementTests(PanelCase):
         self.open_with_blocks("newer")
         self.wait_until(self.panel_shown)
         self.wait_until(lambda: self.panel.jobs.ready())
-        self.wait_until(lambda: self.panel._status.get() == "游戏里的色块比这个程序新，请运行新版的 AzerLingo 安装程序")
+        self.wait_until(lambda: self.panel._status.get() == "游戏里的色块比这个程序新，请运行新版的 AzerLator 安装程序")
         self.assertEqual(str(self.panel._status_label.cget("foreground")).upper(), ALERT)
         self.panel.settings_page.live_button.invoke()
         self.add_messages(("Moon", "Anyone selling bags near the bank?"))
@@ -206,7 +206,7 @@ class PanelPlacementTests(PanelCase):
         focused = self.enterContext(patch.object(tk.Misc, "focus_set", autospec=True))
         shown = Mock(wraps=show_without_activation)
         for module in ("panel_placement", "panel_header"):
-            self.enterContext(patch(f"azerlingo.{module}.show_without_activation", shown))
+            self.enterContext(patch(f"azerlator.{module}.show_without_activation", shown))
         foreground = user.GetForegroundWindow()
         self.open_with_blocks("missing")
         self.stays(self.panel_hidden, 0.6)
@@ -222,8 +222,8 @@ class PanelPlacementTests(PanelCase):
         self.assertTrue(self.extended_style(str(self.root)) & WS_EX_NOACTIVATE)
 
     def test_startup_hands_foreground_back(self):
-        self.enterContext(patch("azerlingo.panel.foreground_window", return_value=4242))
-        restore = self.enterContext(patch("azerlingo.panel.restore_foreground"))
+        self.enterContext(patch("azerlator.panel.foreground_window", return_value=4242))
+        restore = self.enterContext(patch("azerlator.panel.restore_foreground"))
         self.open_with_blocks("missing")
         restore.assert_called_once_with(4242)
 

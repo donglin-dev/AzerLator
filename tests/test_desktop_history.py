@@ -9,21 +9,21 @@ from tempfile import TemporaryDirectory
 from roomy_window import give_room
 from tk_case import TkCase
 
-from azerlingo.block_presence import Presence
-from azerlingo.desktop_history import HistoryAccess
-from azerlingo.desktop_state import (
+from azerlator.block_presence import Presence
+from azerlator.desktop_history import HistoryAccess
+from azerlator.desktop_state import (
     BlockSection,
     BlockView,
     history_lines,
 )
-from azerlingo.desktop_text import text as words
-from azerlingo.desktop_window import DesktopWindow
-from azerlingo.history import CHAT, REPLY, HistoryRecord, HistoryStore
-from azerlingo.settings import Settings
+from azerlator.desktop_text import text as words
+from azerlator.desktop_window import DesktopWindow
+from azerlator.history import CHAT, REPLY, HistoryRecord, HistoryStore
+from azerlator.settings import Settings
 
 ROOT = Path(__file__).resolve().parents[1]
-ICON = ROOT / "assets" / "icon" / "azerlingo.ico"
-EXECUTABLE = Path(r"C:\Program Files\AzerLingo\AzerLingo.exe")
+ICON = ROOT / "assets" / "icon" / "azerlator.ico"
+EXECUTABLE = Path(r"C:\Program Files\AzerLator\AzerLator.exe")
 
 
 def local(year, month, day, hour=12, minute=0, second=0):
@@ -207,7 +207,7 @@ class HistorySectionTests(DesktopHistoryCase):
         self.show()
         self.dialogs.confirm_answers = [True]
         self.section.export_button.invoke()
-        self.assertEqual(self.dialogs.saves[0]["initialfile"], "AzerLingo 翻译历史 2026-11-29.csv")
+        self.assertEqual(self.dialogs.saves[0]["initialfile"], "AzerLator 翻译历史 2026-11-29.csv")
         self.assertEqual(self.dialogs.saves[0]["defaultextension"], ".csv")
         self.assertEqual(list(self.data.glob("*.csv")), [])
         self.assertEqual(self.section.result.cget("text"), "")

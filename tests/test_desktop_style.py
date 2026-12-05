@@ -1,6 +1,6 @@
 from test_desktop_usage import DesktopSettingsCase
 
-from azerlingo.theme import ALERT, INK
+from azerlator.theme import ALERT, INK
 
 LONG_STYLE = "\n".join(f"第 {number} 条要求" for number in range(1, 13))
 

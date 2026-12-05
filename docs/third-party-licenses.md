@@ -1,6 +1,6 @@
 # 第三方许可证清单
 
-2026-11-30 编写。AzerLingo 自己的代码以 MIT 许可证发布（仓库根目录的 `LICENSE`，版权人写「AzerLingo contributors」）。这份清单列出安装包里带的第三方组件、只在构建和开发时使用的工具，以及它们的许可证与 MIT 发行是否相容。
+2026-11-30 编写。AzerLator 自己的代码以 MIT 许可证发布（仓库根目录的 `LICENSE`，版权人写「AzerLator contributors」）。这份清单列出安装包里带的第三方组件、只在构建和开发时使用的工具，以及它们的许可证与 MIT 发行是否相容。
 
 版本取自 `packaging/requirements-build.txt`、`packaging/python-version.txt` 和 `packaging/inno-setup.json`。许可证名称取自各个包自带的元数据和许可证文件（本机虚拟环境里的 `*.dist-info`、Python 3.14.10 安装目录的 `LICENSE.txt`、Inno Setup 7.1.1 安装目录的 `license.txt`），没有凭记忆填写。
 
@@ -8,7 +8,7 @@
 
 | 组件 | 版本 | 在安装包里的位置 | 许可证 | 分发时要做的事 | 许可证文本在安装包里的位置 |
 | --- | --- | --- | --- | --- | --- |
-| Python 运行时和标准库 | 3.14.10 | `_internal\python314.dll`、各 `.pyd`、`base_library.zip`、`AzerLingo.exe` 里的 PYZ | PSF-2.0 | 保留 PSF 的许可证和版权声明 | `licenses\python\LICENSE.txt` |
+| Python 运行时和标准库 | 3.14.10 | `_internal\python314.dll`、各 `.pyd`、`base_library.zip`、`AzerLator.exe` 里的 PYZ | PSF-2.0 | 保留 PSF 的许可证和版权声明 | `licenses\python\LICENSE.txt` |
 | Microsoft C 运行库 | 随 Python | `_internal\VCRUNTIME140.dll`、`VCRUNTIME140_1.dll` | 微软可再分发代码的条款 | 不改动、不单独分发、只用于 Windows。条款写在 Python 的许可证文件里 | `licenses\python\LICENSE.txt` 的「Additional Conditions for this Windows binary build」 |
 | OpenSSL | 3.5，随 Python | `_internal\libssl-3.dll`、`libcrypto-3.dll` | Apache-2.0 | 附上许可证文本 | `licenses\python\LICENSE.txt` |
 | Tcl/Tk | 9.0，随 Python | `_internal\tcl90.dll`、`tcl9tk90.dll`。脚本库打包在这两个 DLL 里，产物里不再有 `_tcl_data`、`_tk_data` 文件夹 | Tcl/Tk 许可证（BSD 风格） | 保留版权声明和许可证 | `licenses\python\LICENSE.txt` |
@@ -21,7 +21,7 @@
 | libmpdec | 随 Python | `_internal\_decimal.pyd` | BSD-2-Clause | 在随附材料里复制版权声明和许可证 | `licenses\python\incorporated-software.txt` |
 | XZ Utils（liblzma） | 随 Python | `_internal\_lzma.pyd` | 0BSD 或公有领域 | 没有要求 | 不需要 |
 | Python 标准库里并入的其他代码 | 随 Python | PYZ 和 `base_library.zip` | 各自不同，多为 BSD 和 MIT 风格 | 在随附材料里复制各自的声明 | `licenses\python\incorporated-software.txt` |
-| PyInstaller 的引导程序和运行时模块 | 6.22.3 | `AzerLingo.exe` | GPL-2.0-or-later 加引导程序例外；运行时钩子和运行时模块是 Apache-2.0 | 引导程序例外允许不受限制地分发打包出来的程序。Apache-2.0 的部分要附上许可证文本 | `licenses\packages\pyinstaller\COPYING.txt`；Apache-2.0 的全文在 `licenses\python\LICENSE.txt` |
+| PyInstaller 的引导程序和运行时模块 | 6.22.3 | `AzerLator.exe` | GPL-2.0-or-later 加引导程序例外；运行时钩子和运行时模块是 Apache-2.0 | 引导程序例外允许不受限制地分发打包出来的程序。Apache-2.0 的部分要附上许可证文本 | `licenses\packages\pyinstaller\COPYING.txt`；Apache-2.0 的全文在 `licenses\python\LICENSE.txt` |
 | httpx | 0.29.0 | PYZ | BSD-3-Clause | 在随附材料里复制版权声明和许可证 | `licenses\packages\httpx\` |
 | httpcore | 1.0.9 | PYZ | BSD-3-Clause | 同上 | `licenses\packages\httpcore\` |
 | h11 | 0.16.0 | PYZ | MIT | 附上版权声明和许可证 | `licenses\packages\h11\` |
@@ -29,16 +29,16 @@
 | idna | 3.20 | PYZ | BSD-3-Clause | 在随附材料里复制版权声明和许可证 | `licenses\packages\idna\` |
 | certifi | 2026.11.20 | PYZ 和 `_internal\certifi\cacert.pem` | MPL-2.0 | 说明文件按 MPL-2.0 分发，并告知从哪里取得源码。不改动文件 | `licenses\packages\certifi\`，来源写在 `THIRD-PARTY-NOTICES.txt` |
 | typing_extensions | 4.16.0 | PYZ（anyio 用到时） | PSF-2.0 | 保留许可证和版权声明 | `licenses\packages\typing_extensions\` |
-| Noto Sans SC（思源黑体） | 可变字体 | `_internal\azerlingo\fonts\NotoSansSC-VF.ttf` | SIL Open Font License 1.1 | 附上许可证，不单独出售，不改用保留的字体名 | `_internal\azerlingo\fonts\OFL.txt` |
+| Noto Sans SC（思源黑体） | 可变字体 | `_internal\azerlator\fonts\NotoSansSC-VF.ttf` | SIL Open Font License 1.1 | 附上许可证，不单独出售，不改用保留的字体名 | `_internal\azerlator\fonts\OFL.txt` |
 | Inno Setup 的安装和卸载程序 | 7.1.1 | 安装程序本身和 `unins000.exe` | Inno Setup License | 保留程序里已有的版权声明和网址；在文档里致谢是可选的 | `THIRD-PARTY-NOTICES.txt` 里写了版权声明和网址 |
 | Inno Setup 的语言文件 | 7.1.1 | 编译进安装程序 | Inno Setup License | 保留文件里的版权和译者信息。来源和哈希值见 `packaging/language-files.source.md` | 同上 |
-| AzerLingo 的图标 | — | `AzerLingo.exe`、`_internal\azerlingo.ico`、`addon\AzerLingo\AzerLingo.tga` | MIT（本项目自己绘制） | — | `licenses\LICENSE.txt` |
+| AzerLator 的图标 | — | `AzerLator.exe`、`_internal\azerlator.ico`、`addon\AzerLator\AzerLator.tga` | MIT（本项目自己绘制） | — | `licenses\LICENSE.txt` |
 
 安装包里的 DLL 一共 10 个，就是上表列出的那些：`python314.dll`、`VCRUNTIME140.dll`、`VCRUNTIME140_1.dll`、`libcrypto-3.dll`、`libssl-3.dll`、`libffi-8.dll`、`libtommath.dll`、`tcl90.dll`、`tcl9tk90.dll`、`zlib1.dll`。这份名单取自 0.5.0 正式构建的文件清单，产物检查按它核对，多一个或少一个都会让构建失败。
 
 ## 只在构建和开发时使用、不进安装包的工具
 
-这些工具不随安装包分发，它们的许可证不影响 AzerLingo 的发行，列在这里是为了完整。
+这些工具不随安装包分发，它们的许可证不影响 AzerLator 的发行，列在这里是为了完整。
 
 | 工具 | 许可证 | 用途 |
 | --- | --- | --- |
@@ -58,19 +58,19 @@
 结论：没有发现不相容的组件。理由如下。
 
 - **宽松许可证（PSF-2.0、MIT、BSD、Zlib、Apache-2.0、Tcl/Tk、OFL、Inno Setup License）和公有领域（LibTomMath）**：都允许和其他许可证的程序一起分发，条件是保留各自的版权声明和许可证文本。安装包的 `licenses` 文件夹满足这一条。
-- **PyInstaller（GPL）**：`AzerLingo.exe` 里嵌有 PyInstaller 的引导程序。PyInstaller 的许可证带有「引导程序例外」，写明可以把编译好的引导程序和其他程序合在一起分发，不受 GPL 的限制。所以 AzerLingo 不会因此变成 GPL。PyInstaller 本身只在构建时运行，不随安装包分发。
-- **certifi（MPL-2.0）**：MPL 的要求只及于它自己的文件。`cacert.pem` 原样分发，AzerLingo 自己的代码不受影响。`THIRD-PARTY-NOTICES.txt` 写明了它的许可证和源码地址。
-- **微软 C 运行库**：不是开源许可证。Python 的许可证文件说明，再分发 Python 的 Windows 二进制构建符合微软的条款，条件是不改动这些文件、不用于 Windows 以外的平台、不放进恶意程序。AzerLingo 符合。
+- **PyInstaller（GPL）**：`AzerLator.exe` 里嵌有 PyInstaller 的引导程序。PyInstaller 的许可证带有「引导程序例外」，写明可以把编译好的引导程序和其他程序合在一起分发，不受 GPL 的限制。所以 AzerLator 不会因此变成 GPL。PyInstaller 本身只在构建时运行，不随安装包分发。
+- **certifi（MPL-2.0）**：MPL 的要求只及于它自己的文件。`cacert.pem` 原样分发，AzerLator 自己的代码不受影响。`THIRD-PARTY-NOTICES.txt` 写明了它的许可证和源码地址。
+- **微软 C 运行库**：不是开源许可证。Python 的许可证文件说明，再分发 Python 的 Windows 二进制构建符合微软的条款，条件是不改动这些文件、不用于 Windows 以外的平台、不放进恶意程序。AzerLator 符合。
 - **思源黑体（OFL 1.1）**：字体可以随软件分发，软件本身可以用任何许可证。字体文件没有改动。
 
 需要用户知道的两点，都不妨碍发布：
 
 1. Apache-2.0 第 4 条要求把 `NOTICE` 文件的内容一并分发。OpenSSL 和 PyInstaller 的运行时钩子都没有 `NOTICE` 文件，所以没有额外内容要带。升级这两者时要再看一眼。
-2. MIT 许可证只覆盖本项目自己的代码、文档和图标。仓库里的 `packaging/*.isl`、`src/azerlingo/fonts/` 和 `packaging/licenses/` 是第三方的文件，各按自己的许可证。
+2. MIT 许可证只覆盖本项目自己的代码、文档和图标。仓库里的 `packaging/*.isl`、`src/azerlator/fonts/` 和 `packaging/licenses/` 是第三方的文件，各按自己的许可证。
 
 ## 安装包怎样带上许可证文本
 
-`tools/build_installer.py` 在 PyInstaller 结束后把许可证文本收集到产物目录的 `licenses` 文件夹，安装程序把整个产物目录装进 `%LOCALAPPDATA%\Programs\AzerLingo`：
+`tools/build_installer.py` 在 PyInstaller 结束后把许可证文本收集到产物目录的 `licenses` 文件夹，安装程序把整个产物目录装进 `%LOCALAPPDATA%\Programs\AzerLator`：
 
 | 文件 | 来源 |
 | --- | --- |

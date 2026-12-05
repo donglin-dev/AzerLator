@@ -6,11 +6,11 @@ from unittest.mock import patch
 
 from panel_case import WS_EX_NOACTIVATE, PanelCase
 
-from azerlingo import __version__, interface_text
-from azerlingo.languages import UILanguage
-from azerlingo.panel_state import View
-from azerlingo.panel_text import text as words
-from azerlingo.settings import SettingsStore
+from azerlator import __version__, interface_text
+from azerlator.languages import UILanguage
+from azerlator.panel_state import View
+from azerlator.panel_text import text as words
+from azerlator.settings import SettingsStore
 
 
 class PanelSettingsPageTests(PanelCase):
@@ -201,7 +201,7 @@ class PanelSettingsPageTests(PanelCase):
         self.assertEqual((actual["size"], str(headings[0].cget("foreground")).upper()), (11, "#5A1A0A"))
         texts = self.texts(self.descendants(settings))
         self.assertIn("色块是游戏画面角落的一小条彩色方格，小窗靠它读取聊天。请不要用其他窗口挡住它。", texts)
-        self.assertIn("开启：在角色选择界面点「插件」，勾选 AzerLingo，进入游戏后色块自动出现。", texts)
+        self.assertIn("开启：在角色选择界面点「插件」，勾选 AzerLator，进入游戏后色块自动出现。", texts)
         self.assertIn("关闭：取消勾选后重新进入游戏或重载界面，色块消失。", texts)
         self.assertFalse([text for text in texts if text.startswith("大小：") or "检测到色块" in text])
         self.assertIn("聊天正文和同频道前文会发送给 OpenAI。", texts)
@@ -336,7 +336,7 @@ class PanelSettingsPageTests(PanelCase):
 
     def test_settings_show_both_versions(self):
         self.open_with_blocks("missing")
-        self.assertEqual(self.panel.settings_page.program_version_label.cget("text"), f"AzerLingo {__version__}")
+        self.assertEqual(self.panel.settings_page.program_version_label.cget("text"), f"AzerLator {__version__}")
         self.stays(lambda: self.addon_line() == "游戏里的色块 未检测到", 0.6)
         self.set_block("ok", addon_version=(0, 3, 0))
         self.wait_until(lambda: self.addon_line() == "游戏里的色块 0.3.0")

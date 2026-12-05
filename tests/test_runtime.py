@@ -5,18 +5,18 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from azerlingo import runtime
+from azerlator import runtime
 
 
 class RuntimeTests(unittest.TestCase):
     def test_frozen_install_directory_is_the_executable_folder(self):
         with (
             patch.object(sys, "frozen", True, create=True),
-            patch.object(sys, "executable", r"X:\App\AzerLingo.exe"),
+            patch.object(sys, "executable", r"X:\App\AzerLator.exe"),
         ):
             self.assertTrue(runtime.is_frozen())
             self.assertEqual(runtime.install_directory(), Path(r"X:\App"))
-            self.assertEqual(runtime.bundled_addon_directory(), Path(r"X:\App\addon\AzerLingo"))
+            self.assertEqual(runtime.bundled_addon_directory(), Path(r"X:\App\addon\AzerLator"))
 
     def installed_with(self, content: bytes | None) -> str:
         with tempfile.TemporaryDirectory() as directory:
@@ -24,7 +24,7 @@ class RuntimeTests(unittest.TestCase):
                 (Path(directory) / runtime.INSTALL_LANGUAGE_FILE).write_bytes(content)
             with (
                 patch.object(sys, "frozen", True, create=True),
-                patch.object(sys, "executable", str(Path(directory) / "AzerLingo.exe")),
+                patch.object(sys, "executable", str(Path(directory) / "AzerLator.exe")),
             ):
                 return runtime.installer_language()
 
@@ -48,25 +48,25 @@ class RuntimeTests(unittest.TestCase):
         self.assertFalse(runtime.is_frozen())
 
     def test_source_run_bundled_addon_has_every_addon_file(self):
-        self.assertEqual(runtime.ADDON_FILES, ("AzerLingo.lua", "AzerLingo.toc", "AzerLingo.tga"))
+        self.assertEqual(runtime.ADDON_FILES, ("AzerLator.lua", "AzerLator.toc", "AzerLator.tga"))
         for name in runtime.ADDON_FILES:
             with self.subTest(name=name):
                 self.assertTrue((runtime.bundled_addon_directory() / name).is_file())
 
     def test_data_directory_follows_localappdata(self):
         with patch.dict(os.environ, {"LOCALAPPDATA": r"X:\Local"}):
-            self.assertEqual(runtime.data_directory(), Path(r"X:\Local\AzerLingo"))
+            self.assertEqual(runtime.data_directory(), Path(r"X:\Local\AzerLator"))
 
     def test_frozen_icon_path_is_in_the_bundle_folder(self):
         with (
             patch.object(sys, "frozen", True, create=True),
             patch.object(sys, "_MEIPASS", r"X:\App\_internal", create=True),
         ):
-            self.assertEqual(runtime.icon_path(), Path(r"X:\App\_internal\azerlingo.ico"))
+            self.assertEqual(runtime.icon_path(), Path(r"X:\App\_internal\azerlator.ico"))
 
     def test_source_run_icon_path_is_the_repository_icon(self):
         repository = Path(runtime.__file__).parents[2]
-        self.assertEqual(runtime.icon_path(), repository / "assets" / "icon" / "azerlingo.ico")
+        self.assertEqual(runtime.icon_path(), repository / "assets" / "icon" / "azerlator.ico")
         self.assertTrue(runtime.icon_path().is_file())
 
 
@@ -89,7 +89,7 @@ class OpenLogFolderTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as root, patch.dict(os.environ, {"LOCALAPPDATA": root}):
             opened = []
             self.assertTrue(runtime.open_log_folder(lambda path: opened.append(path) or True))
-            expected = Path(root) / "AzerLingo" / "logs"
+            expected = Path(root) / "AzerLator" / "logs"
             self.assertTrue(expected.is_dir())
             self.assertEqual(opened, [expected])
 
@@ -99,7 +99,7 @@ class OpenLogFolderTests(unittest.TestCase):
             tempfile.TemporaryDirectory() as root,
             patch.dict(os.environ, {"LOCALAPPDATA": root}),
             patch.object(Path, "mkdir", side_effect=PermissionError("denied")),
-            self.assertLogs("azerlingo.runtime", "WARNING"),
+            self.assertLogs("azerlator.runtime", "WARNING"),
         ):
             self.assertFalse(runtime.open_log_folder(opened.append))
         self.assertEqual(opened, [])

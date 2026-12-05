@@ -10,9 +10,9 @@ from unittest.mock import patch
 
 import httpx
 
-from azerlingo import diagnostics
-from azerlingo.credentials import CredentialStore
-from azerlingo.openai_client import OpenAIClient
+from azerlator import diagnostics
+from azerlator.credentials import CredentialStore
+from azerlator.openai_client import OpenAIClient
 
 SECRET = "sk-proj-registeredSecret0123456789"
 UNREGISTERED = "sk-unregisteredKeyABCDEFGHIJ0123"
@@ -21,7 +21,7 @@ UNREGISTERED = "sk-unregisteredKeyABCDEFGHIJ0123"
 class DiagnosticsTests(unittest.TestCase):
     def setUp(self):
         self.directory = Path(self.enterContext(TemporaryDirectory())) / "logs"
-        self.logger = logging.getLogger("azerlingo.tests")
+        self.logger = logging.getLogger("azerlator.tests")
 
     def configure(self, **options):
         result = diagnostics.configure_logging(self.directory, **options)
@@ -30,18 +30,18 @@ class DiagnosticsTests(unittest.TestCase):
 
     def text(self):
         diagnostics.flush_logging()
-        return "".join(path.read_text("utf-8") for path in sorted(self.directory.glob("azerlingo.log*")))
+        return "".join(path.read_text("utf-8") for path in sorted(self.directory.glob("azerlator.log*")))
 
     def test_configure_returns_directory_and_writes_startup_record(self):
         self.assertEqual(self.configure(), self.directory)
         text = self.text()
-        self.assertIn(f"AzerLingo {diagnostics._program_version()} started", text)
+        self.assertIn(f"AzerLator {diagnostics._program_version()} started", text)
         self.assertIn("Python", text)
         self.assertIn("Windows", text)
 
     def test_default_directory_is_under_local_app_data(self):
         with patch.dict(os.environ, {"LOCALAPPDATA": str(self.directory.parent)}):
-            self.assertEqual(diagnostics.default_log_directory(), self.directory.parent / "AzerLingo" / "logs")
+            self.assertEqual(diagnostics.default_log_directory(), self.directory.parent / "AzerLator" / "logs")
 
     def test_rotates_at_one_megabyte_and_keeps_three_files(self):
         self.configure()
@@ -184,7 +184,7 @@ class DiagnosticsTests(unittest.TestCase):
 
     def test_exception_text_cached_by_another_handler_is_not_written(self):
         self.configure()
-        child = logging.getLogger("azerlingo.tests.child")
+        child = logging.getLogger("azerlator.tests.child")
         other = logging.StreamHandler(io.StringIO())
         child.addHandler(other)
         self.addCleanup(child.removeHandler, other)
@@ -212,7 +212,7 @@ class DiagnosticsTests(unittest.TestCase):
             for index in range(1500):
                 self.logger.info("记录 %d %s", index, "x" * 1000)
         diagnostics.finish_logging()
-        self.assertLessEqual((self.directory / "azerlingo.log").stat().st_size, 1_000_000)
+        self.assertLessEqual((self.directory / "azerlator.log").stat().st_size, 1_000_000)
 
     def test_channel_label_hides_custom_channel_names(self):
         cases = [

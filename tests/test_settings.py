@@ -4,17 +4,17 @@ from dataclasses import replace
 from pathlib import Path
 from unittest.mock import patch
 
-from azerlingo.chat_source import CHANNELS, WHISPER_CHANNELS
-from azerlingo.languages import TargetLanguage, UILanguage
-from azerlingo.openai_client import ModelOption
-from azerlingo.settings import (
+from azerlator.chat_source import CHANNELS, WHISPER_CHANNELS
+from azerlator.languages import TargetLanguage, UILanguage
+from azerlator.openai_client import ModelOption
+from azerlator.settings import (
     BACKDROP_LEVELS,
     RETENTION_CHOICES,
     Settings,
     SettingsStore,
     settle_languages,
 )
-from azerlingo.window_placement import WindowBounds
+from azerlator.window_placement import WindowBounds
 
 LUNA = ModelOption("gpt-6-luna", "GPT-6 Luna")
 NANO = ModelOption("gpt-5-nano", "GPT-5 nano")

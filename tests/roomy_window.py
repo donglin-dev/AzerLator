@@ -1,6 +1,6 @@
 from unittest.mock import patch
 
-from azerlingo import desktop_window
+from azerlator import desktop_window
 
 ROOMY_HEIGHT = 4000
 COMPACT_SCALE = 0.75

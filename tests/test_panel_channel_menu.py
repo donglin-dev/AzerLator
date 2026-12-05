@@ -8,15 +8,15 @@ from panel_case import (
     PanelCase,
 )
 
-from azerlingo.chat_source import (
+from azerlator.chat_source import (
     ChatRecord,
     ChatSnapshot,
 )
-from azerlingo.panel import MIN_HEIGHT as MIN_PANEL_HEIGHT
-from azerlingo.panel_state import View
-from azerlingo.panel_text import channel_label
-from azerlingo.settings import SELECTABLE_CHANNELS, SettingsStore
-from azerlingo.window_placement import WindowBounds, screens
+from azerlator.panel import MIN_HEIGHT as MIN_PANEL_HEIGHT
+from azerlator.panel_state import View
+from azerlator.panel_text import channel_label
+from azerlator.settings import SELECTABLE_CHANNELS, SettingsStore
+from azerlator.window_placement import WindowBounds, screens
 
 
 class PanelChannelMenuTests(PanelCase):
@@ -92,7 +92,7 @@ class PanelChannelMenuTests(PanelCase):
         pointer = [inside]
         clock = [100.0]
         self.enterContext(patch.object(self.root, "winfo_pointerxy", side_effect=lambda: pointer[0]))
-        self.enterContext(patch("azerlingo.panel_channel_menu.monotonic", side_effect=lambda: clock[0]))
+        self.enterContext(patch("azerlator.panel_channel_menu.monotonic", side_effect=lambda: clock[0]))
         for position, now, shown in ((inside, 100.0, True), (outside, 100.1, True), (outside, 101.5, True),
                                      (inside, 101.6, True), (outside, 101.7, True), (outside, 103.1, True),
                                      (outside, 103.3, False)):

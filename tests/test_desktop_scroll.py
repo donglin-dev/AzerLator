@@ -14,13 +14,13 @@ from small_screen import (
 from test_desktop_usage import TODAY, DesktopSettingsCase, FakeStyle, FakeUsage
 from test_desktop_window import FakeLanguages
 
-from azerlingo import interface_text
-from azerlingo.desktop_history import HistoryAccess
-from azerlingo.desktop_text import text as words
-from azerlingo.history import HistoryStore
-from azerlingo.languages import UILanguage
-from azerlingo.settings import Settings
-from azerlingo.usage import DayUsage
+from azerlator import interface_text
+from azerlator.desktop_history import HistoryAccess
+from azerlator.desktop_text import text as words
+from azerlator.history import HistoryStore
+from azerlator.languages import UILanguage
+from azerlator.settings import Settings
+from azerlator.usage import DayUsage
 
 TASKBAR = 48
 SCREEN_HEIGHT = 1080

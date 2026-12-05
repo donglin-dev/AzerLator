@@ -14,7 +14,7 @@ class TagError(Exception):
 
 
 def source_version(repository: Path) -> str:
-    init_text = (repository / "src" / "azerlingo" / "__init__.py").read_text(encoding="utf-8")
+    init_text = (repository / "src" / "azerlator" / "__init__.py").read_text(encoding="utf-8")
     for node in ast.parse(init_text).body:
         if (
             isinstance(node, ast.Assign)
@@ -23,20 +23,20 @@ def source_version(repository: Path) -> str:
             and isinstance(node.value.value, str)
         ):
             return node.value.value
-    raise TagError("src/azerlingo/__init__.py 里没有 __version__")
+    raise TagError("src/azerlator/__init__.py 里没有 __version__")
 
 
 def tag_problem(tag: str, version: str) -> str | None:
     expected = f"{TAG_PREFIX}{version}"
     if tag == expected:
         return None
-    return f"标签是 {tag!r}，azerlingo.__version__ 是 {version}，标签应当是 {expected}"
+    return f"标签是 {tag!r}，azerlator.__version__ 是 {version}，标签应当是 {expected}"
 
 
 def main(argv: Sequence[str] | None = None) -> int:
     if isinstance(sys.stdout, io.TextIOWrapper):
         sys.stdout.reconfigure(encoding="utf-8", errors="backslashreplace")
-    parser = argparse.ArgumentParser(description="核对发布标签与 azerlingo.__version__ 一致")
+    parser = argparse.ArgumentParser(description="核对发布标签与 azerlator.__version__ 一致")
     parser.add_argument("--tag", required=True)
     arguments = parser.parse_args(argv)
     try:

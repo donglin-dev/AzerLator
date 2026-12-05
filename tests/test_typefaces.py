@@ -3,9 +3,9 @@ from unittest.mock import patch
 
 from tk_case import TkCase
 
-from azerlingo import interface_text, typefaces
-from azerlingo.languages import TargetLanguage, UILanguage
-from azerlingo.typefaces import (
+from azerlator import interface_text, typefaces
+from azerlator.languages import TargetLanguage, UILanguage
+from azerlator.typefaces import (
     FONT_FILE,
     LIVE_FAMILY,
     kai_family,

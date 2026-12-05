@@ -8,13 +8,13 @@ from time import monotonic, sleep
 import httpx
 from test_usage import Calendar
 
-from azerlingo.chat_source import ChatMessage, ChatTab
-from azerlingo.credentials import CredentialStore
-from azerlingo.panel_jobs import TranslationJobs
-from azerlingo.panel_saved_settings import SavedSettings
-from azerlingo.panel_state import PanelState
-from azerlingo.settings import Settings, SettingsStore
-from azerlingo.usage import DayUsage, Usage, UsageLedger, UsageStore
+from azerlator.chat_source import ChatMessage, ChatTab
+from azerlator.credentials import CredentialStore
+from azerlator.panel_jobs import TranslationJobs
+from azerlator.panel_saved_settings import SavedSettings
+from azerlator.panel_state import PanelState
+from azerlator.settings import Settings, SettingsStore
+from azerlator.usage import DayUsage, Usage, UsageLedger, UsageStore
 
 TAB = ChatTab(11, 1, 1)
 OFFICIAL_USAGE = {"input_tokens": 60, "output_tokens": 40}

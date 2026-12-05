@@ -4,15 +4,15 @@ from unittest.mock import patch
 
 from panel_case import PanelCase
 
-from azerlingo import interface_text
-from azerlingo.auth import APIKeyRequired
-from azerlingo.desktop_text import text as desktop_words
-from azerlingo.languages import UILanguage
-from azerlingo.panel_state import View
-from azerlingo.panel_text import text as panel_words
-from azerlingo.panel_usage import LimitOutcome
-from azerlingo.settings import SettingsStore
-from azerlingo.usage import DayUsage, Usage, UsageStore
+from azerlator import interface_text
+from azerlator.auth import APIKeyRequired
+from azerlator.desktop_text import text as desktop_words
+from azerlator.languages import UILanguage
+from azerlator.panel_state import View
+from azerlator.panel_text import text as panel_words
+from azerlator.panel_usage import LimitOutcome
+from azerlator.settings import SettingsStore
+from azerlator.usage import DayUsage, Usage, UsageStore
 
 LIMIT_STATUS = "今天的用量已达到每日上限，实时翻译已暂停，明天自动恢复。可在主窗口的「token 用量」一栏调高上限。"
 

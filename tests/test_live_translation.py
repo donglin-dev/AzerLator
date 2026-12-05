@@ -10,17 +10,17 @@ import httpx
 from test_chat_source import packet, record
 from test_openai_client import completed, sse
 
-from azerlingo.chat_source import ChatMessage, ChatSource, ChatTab, decode_snapshot
-from azerlingo.languages import TargetLanguage
-from azerlingo.live_translation import (
+from azerlator.chat_source import ChatMessage, ChatSource, ChatTab, decode_snapshot
+from azerlator.languages import TargetLanguage
+from azerlator.live_translation import (
     MAX_ATTEMPTS,
     QUEUE_LIMIT,
     LiveTranslation,
     LiveTranslationPolicy,
     RateLimitHold,
 )
-from azerlingo.openai_client import OpenAIClient
-from azerlingo.translation import Direction, TranslationService
+from azerlator.openai_client import OpenAIClient
+from azerlator.translation import Direction, TranslationService
 
 
 class RecordingClient:

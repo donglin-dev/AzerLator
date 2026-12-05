@@ -1,11 +1,11 @@
 # Development guide
 
-This guide is for people who want to run AzerLingo from source, change it or build it. Players only need the [README](../README.md). The project rules are in `AGENTS.md` at the repository root: the design decisions and this guide are published in English, the README and the user guide come in four languages, code carries no comments, and a test is written before behavior changes.
+This guide is for people who want to run AzerLator from source, change it or build it. Players only need the [README](../README.md). The project rules are in `AGENTS.md` at the repository root: the design decisions and this guide are published in English, the README and the user guide come in four languages, code carries no comments, and a test is written before behavior changes.
 
 ## Layout
 
-- `addon/AzerLingo`: the Lua script that runs inside the game and draws chat as a color block in a corner of the screen.
-- `src/azerlingo`: the Python program (Tkinter) that runs on Windows. It reads the color block, calls the translation API, and shows the overlay and the main window.
+- `addon/AzerLator`: the Lua script that runs inside the game and draws chat as a color block in a corner of the screen.
+- `src/azerlator`: the Python program (Tkinter) that runs on Windows. It reads the color block, calls the translation API, and shows the overlay and the main window.
 - `packaging/`, `tools/build_installer.py`: build the installer with PyInstaller and Inno Setup.
 - `docs/adr`: the design decisions made so far. `docs/user-guide.md`: the user guide for players, with Simplified Chinese, Traditional Chinese and Japanese editions next to it (`docs/user-guide.zh-Hans.md`, `docs/user-guide.zh-Hant.md`, `docs/user-guide.ja.md`).
 
@@ -41,9 +41,9 @@ An existing virtual environment created with an earlier Python cannot be upgrade
 
 ## Run from source
 
-Run `python -m azerlingo` on Windows. It behaves like the installed version, except that the start-with-Windows switch in the main window is unavailable, so that a path from the development environment is not written into the startup entries. The color block files for the game are in `addon/AzerLingo`. Either copy `AzerLingo.lua`, `AzerLingo.toc`, `AzerLingo.tga` and `Language.lua` by hand to `World of Warcraft\_forever_\Interface\AddOns\AzerLingo\`, or click “Install color block” in the main window.
+Run `python -m azerlator` on Windows. It behaves like the installed version, except that the start-with-Windows switch in the main window is unavailable, so that a path from the development environment is not written into the startup entries. The color block files for the game are in `addon/AzerLator`. Either copy `AzerLator.lua`, `AzerLator.toc`, `AzerLator.tga` and `Language.lua` by hand to `World of Warcraft\_forever_\Interface\AddOns\AzerLator\`, or click “Install color block” in the main window.
 
-The environment variable `OPENAI_API_KEY` is read only when AzerLingo runs from source and no endpoint URL has been entered. The installed version does not read it. If this variable is set on your computer, AzerLingo running from source uses it and spends your quota.
+The environment variable `OPENAI_API_KEY` is read only when AzerLator runs from source and no endpoint URL has been entered. The installed version does not read it. If this variable is set on your computer, AzerLator running from source uses it and spends your quota.
 
 ## Checks
 
@@ -91,7 +91,7 @@ The “Non-public paths” item looks at what each commit changed. If even one c
 
 **Private terms file.** The strings to block cannot themselves be written into the repository, so the hook reads them from outside it:
 
-- By default the file is `.azerlingo-private-terms.txt` in your user directory. The environment variable `AZERLINGO_PRIVATE_TERMS` can point it elsewhere. It is UTF-8 encoded, with one string per line. A string needs at least 4 characters, or at least 2 if it contains characters outside ASCII, such as a name written in Chinese. Blank lines are ignored.
+- By default the file is `.azerlator-private-terms.txt` in your user directory. The environment variable `AZERLATOR_PRIVATE_TERMS` can point it elsewhere. It is UTF-8 encoded, with one string per line. A string needs at least 4 characters, or at least 2 if it contains characters outside ASCII, such as a name written in Chinese. Blank lines are ignored.
 - What belongs in it: every spelling of your real name (Chinese characters, pinyin, spellings with underscores or spaces), personal e-mail addresses, the part of each e-mail address before the @, and other user names you have used.
 - The hook also adds the Windows user name of this machine and the name of the user directory by itself. They do not need to be in the file.
 - When the file does not exist, the push is refused with a hint on how to create it. This way, on another computer or when you forget to create the file, the check does not turn into one that blocks nothing without anyone noticing. If you really have no strings to block, create an empty file.
@@ -103,7 +103,7 @@ The “Non-public paths” item looks at what each commit changed. If even one c
 git config core.hooksPath .githooks
 ```
 
-The hook runs with the `python` on `PATH` and uses only the standard library. To use another interpreter, set the environment variable `AZERLINGO_PYTHON`.
+The hook runs with the `python` on `PATH` and uses only the standard library. To use another interpreter, set the environment variable `AZERLATOR_PYTHON`.
 
 **Try it without pushing.** Run the command below in Git Bash. It is equivalent to pushing the current `main` to `origin` for the first time:
 
@@ -127,13 +127,13 @@ The build script first exports the files tracked by git to the build directory g
 
 ## Release
 
-The publicly released installer is built by `.github/workflows/release.yml`: after a tag of the form `v1.2.3` is pushed, the workflow first verifies that the tag matches `azerlingo.__version__` (`tools/check_release_tag.py`), then tests, builds, and publishes the installer and `SHA256SUMS.txt` to Releases. The version number is written in two places, `src/azerlingo/__init__.py` and `addon/AzerLingo/AzerLingo.toc`, and tests keep them in agreement. The rules are in [ADR 0007](adr/0007-version-numbers-and-protocol-marker.md).
+The publicly released installer is built by `.github/workflows/release.yml`: after a tag of the form `v1.2.3` is pushed, the workflow first verifies that the tag matches `azerlator.__version__` (`tools/check_release_tag.py`), then tests, builds, and publishes the installer and `SHA256SUMS.txt` to Releases. The version number is written in two places, `src/azerlator/__init__.py` and `addon/AzerLator/AzerLator.toc`, and tests keep them in agreement. The rules are in [ADR 0007](adr/0007-version-numbers-and-protocol-marker.md).
 
 The Python used in CI is installed by `actions/setup-python` and is not the same file as the installer downloaded from python.org, so the CI output is not byte-for-byte identical to a local build. The official release is the one built by CI.
 
 ## License
 
-AzerLingo's own code is under the MIT License. See `LICENSE` at the repository root. The third-party components shipped in the installer and their licenses are in the [third-party license inventory](third-party-licenses.md). Before you add a dependency, confirm that its license allows distribution together with an MIT-licensed program, and add it to the inventory, to the allowlist in `tools/artifact_check.py` and to `LICENSED_PACKAGES` in `tools/build_installer.py`.
+AzerLator's own code is under the MIT License. See `LICENSE` at the repository root. The third-party components shipped in the installer and their licenses are in the [third-party license inventory](third-party-licenses.md). Before you add a dependency, confirm that its license allows distribution together with an MIT-licensed program, and add it to the inventory, to the allowlist in `tools/artifact_check.py` and to `LICENSED_PACKAGES` in `tools/build_installer.py`.
 
 ## Where documents live
 

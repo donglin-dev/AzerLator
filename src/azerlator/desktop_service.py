@@ -1,0 +1,178 @@
+import tkinter as tk
+from collections.abc import Callable
+from tkinter import ttk
+
+from azerlator.desktop_history import WidgetKit
+from azerlator.desktop_text import text
+from azerlator.openai_client import API_URL
+from azerlator.panel_service import ServiceControl, ServiceView
+from azerlator.panel_widgets import entry
+from azerlator.theme import ALERT, FIELD, HEADING, INK, NOTE, PARCHMENT, UI_FONT
+
+ROW_GAP = 6
+LABEL_GAP = 8
+BUTTON_GAP = 10
+STATUS_GAP = 8
+MASK = "•"
+
+
+def service_status(view: ServiceView, *, refused: str, saved: bool) -> tuple[str, bool]:
+    if refused:
+        return refused, True
+    if view.busy:
+        return text.SERVICE_LOADING, False
+    if view.error:
+        return view.error, True
+    if view.ready:
+        return (text.SERVICE_SAVED if saved else ""), False
+    if view.typed_model:
+        return text.SERVICE_TYPE_MODEL, False
+    return (text.SERVICE_CHOOSE_MODEL if view.models else ""), False
+
+
+def model_box_state(view: ServiceView) -> str:
+    if view.busy or not (view.typed_model or view.models):
+        return "disabled"
+    return "normal" if view.typed_model else "readonly"
+
+
+class ServiceSection:
+    def __init__(
+        self, parent: tk.Misc, service: ServiceControl, kit: WidgetKit, *,
+        on_resize: Callable[[], None],
+        on_wheel: Callable[[tk.Event], object],
+    ) -> None:
+        self._service = service
+        self._kit = kit
+        self._on_resize = on_resize
+        self._on_wheel = on_wheel
+        self._shown: ServiceView | None = None
+        self._refused = ""
+        self._saving = False
+        self._saved = False
+        px = kit.px
+        frame = self.frame = tk.Frame(parent, bg=PARCHMENT)
+        frame.columnconfigure(1, weight=1)
+        self.heading = kit.label(frame, text.SERVICE_HEADING, color=HEADING, face=(kit.kai, 13, "bold"))
+        self.heading.grid(row=0, column=0, columnspan=2, sticky="ew")
+        kit.rule(frame).grid(row=1, column=0, columnspan=2, sticky="ew", pady=(px(3), px(8)))
+        kit.note(frame, text.SERVICE_NOTE).grid(row=2, column=0, columnspan=2, sticky="ew")
+        self._address = tk.StringVar(frame)
+        self.base_url = self._field(3, text.BASE_URL_LABEL, self._address)
+        self.base_url_hint = self._hint(self.base_url, self._address, API_URL)
+        self._key_text = tk.StringVar(frame)
+        self.key = self._field(4, text.KEY_LABEL, self._key_text, show=MASK)
+        self.key_hint = self._hint(self.key, self._key_text, text.KEY_MISSING_HINT)
+        self._caption(5, text.MODEL_LABEL)
+        self.model = ttk.Combobox(frame, state="disabled", font=UI_FONT, width=1)
+        self.model.grid(row=5, column=1, sticky="ew", pady=(px(ROW_GAP), 0))
+        self.model.bind("<<ComboboxSelected>>", self._choose_model)
+        self.model.bind("<Return>", self._type_model)
+        self.model.bind("<FocusOut>", self._type_model)
+        self.model.bind("<MouseWheel>", self._wheel_over_model)
+        self.save_button = ttk.Button(frame, text=text.REFRESH_MODELS, width=0, command=self._save)
+        self.save_button.grid(row=6, column=0, columnspan=2, sticky="w", pady=(px(BUTTON_GAP), 0))
+        self.status = kit.label(frame, wrap=kit.content_width)
+        self.status.grid(row=7, column=0, columnspan=2, sticky="ew", pady=(px(STATUS_GAP), 0))
+        self.status.grid_remove()
+        self.refresh()
+
+    def _caption(self, row: int, caption: str) -> None:
+        px = self._kit.px
+        self._kit.label(self.frame, caption).grid(row=row, column=0, sticky="w", padx=(0, px(LABEL_GAP)),
+                                                  pady=(px(ROW_GAP), 0))
+
+    def _field(self, row: int, caption: str, value: tk.StringVar, *, show: str = "") -> tk.Entry:
+        self._caption(row, caption)
+        field = entry(self.frame, show=show, textvariable=value)
+        field.grid(row=row, column=1, sticky="ew", pady=(self._kit.px(ROW_GAP), 0))
+        field.bind("<Return>", lambda _event: self._save())
+        return field
+
+    def _hint(self, field: tk.Entry, value: tk.StringVar, hint: str) -> tk.Label:
+        label = tk.Label(field, text=hint, font=UI_FONT, bg=FIELD, fg=NOTE, anchor="w", padx=0, pady=0,
+                         borderwidth=0)
+        label.bind("<ButtonPress-1>", lambda _event: field.focus_set())
+
+        def follow(*_trace: object) -> None:
+            if value.get():
+                label.place_forget()
+            else:
+                label.place(x=0, rely=0.5, anchor="w")
+
+        value.trace_add("write", follow)
+        follow()
+        return label
+
+    def refresh(self, *, redraw: bool = False) -> None:
+        view = self._service.view()
+        previous = self._shown
+        if view == previous and not redraw:
+            return
+        self._shown = view
+        if previous is None or view.base_url != previous.base_url:
+            self._address.set(view.base_url)
+        if self._saving and not view.busy:
+            self._saving = False
+            self._saved = not view.error
+        self.key_hint.configure(text=text.KEY_SAVED_HINT if view.key_saved else text.KEY_MISSING_HINT)
+        box = self.model
+        box.configure(values=view.models, state=model_box_state(view))
+        box.set(view.model)
+        self.save_button.state(["disabled" if view.busy else "!disabled"])
+        self._show_status(view)
+
+    def reset(self) -> None:
+        self._key_text.set("")
+        self._address.set(self._service.view().base_url)
+        self._refused = ""
+        self._saved = False
+        self.refresh(redraw=True)
+
+    def focus_setup(self) -> None:
+        view = self._service.view()
+        if view.key_saved and model_box_state(view) != "disabled":
+            self.model.focus_set()
+        else:
+            self.key.focus_set()
+
+    def _show_status(self, view: ServiceView) -> None:
+        shown, alert = service_status(view, refused=self._refused, saved=self._saved)
+        status = self.status
+        changed = shown != status.cget("text") or bool(shown) != bool(status.winfo_manager())
+        status.configure(text=shown, fg=ALERT if alert else INK)
+        if shown:
+            status.grid()
+        else:
+            status.grid_remove()
+        if changed:
+            self._on_resize()
+
+    def _save(self) -> None:
+        if self._service.view().busy:
+            return
+        self._saved = False
+        self._refused = self._service.save(self._address.get(), self._key_text.get())
+        if not self._refused:
+            self._key_text.set("")
+            self._saving = True
+        self.refresh(redraw=True)
+
+    def _choose_model(self, _event: tk.Event) -> None:
+        self.model.selection_clear()
+        self._refused = ""
+        self._saved = self._service.choose_model(self.model.get())
+        self.refresh(redraw=True)
+
+    def _type_model(self, _event: tk.Event) -> None:
+        view = self._service.view()
+        typed = self.model.get().strip()
+        if not view.typed_model or view.busy or not typed or typed == view.model:
+            return
+        self._refused = ""
+        self._saved = self._service.type_model(self.model.get())
+        self.refresh(redraw=True)
+
+    def _wheel_over_model(self, event: tk.Event) -> str:
+        self._on_wheel(event)
+        return "break"

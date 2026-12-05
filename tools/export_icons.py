@@ -6,9 +6,9 @@ import resvg_py
 from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[1]
-SOURCE = ROOT / "assets/icon/azerlingo.svg"
-ICO_PATH = ROOT / "assets/icon/azerlingo.ico"
-ADDON_TEXTURE_PATH = ROOT / "addon/AzerLingo/AzerLingo.tga"
+SOURCE = ROOT / "assets/icon/azerlator.svg"
+ICO_PATH = ROOT / "assets/icon/azerlator.ico"
+ADDON_TEXTURE_PATH = ROOT / "addon/AzerLator/AzerLator.tga"
 ICO_SIZES = (16, 24, 32, 48, 256)
 ADDON_TEXTURE_SIZE = 64
 

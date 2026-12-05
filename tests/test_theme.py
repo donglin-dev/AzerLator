@@ -4,9 +4,9 @@ from tkinter import font, ttk
 
 from tk_case import TkCase
 
-from azerlingo import interface_text, theme
-from azerlingo.chat_source import CHANNELS
-from azerlingo.languages import UILanguage
+from azerlator import interface_text, theme
+from azerlator.chat_source import CHANNELS
+from azerlator.languages import UILanguage
 
 INSTALLED_FAMILY = "Times New Roman"
 

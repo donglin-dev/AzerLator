@@ -15,8 +15,8 @@
 属于安全问题的例子：
 
 - API Key 被写进日志、设置文件或安装包，或者被发往玩家没有填写的地址。
-- 其他玩家发的聊天能让 AzerLingo 执行操作、打开网址或写入文件。
-- 安装程序、卸载程序或色块的安装过程删除或覆盖了不属于 AzerLingo 的文件。
+- 其他玩家发的聊天能让 AzerLator 执行操作、打开网址或写入文件。
+- 安装程序、卸载程序或色块的安装过程删除或覆盖了不属于 AzerLator 的文件。
 - Releases 里的安装程序与它的 SHA256 校验值不一致。
 
 不属于安全问题、请开普通 Issue 的例子：译文不准确、小窗位置不对、色块盖住了游戏界面。
@@ -28,7 +28,7 @@
 - 完整的游戏截图。色块里编码着最近的聊天内容，截图前请先关掉色块，或者裁掉画面下方的两个角。
 - 导出的翻译历史文件。
 
-日志文件 `azerlingo.log` 不记录聊天、角色名和 API Key，可以附上。附上之前仍请自己看一遍。
+日志文件 `azerlator.log` 不记录聊天、角色名和 API Key，可以附上。附上之前仍请自己看一遍。
 
 ## 支持的版本
 
@@ -36,7 +36,7 @@
 
 ## 怎样得知安全修复
 
-AzerLingo 没有自动更新，也不会联网检查新版本。安全修复随新版本发布，在 Releases 的说明里标明「安全修复」。想及时得知的话，在仓库页面点 **Watch → Custom → Releases**。安装新版本前，请按 README 的说明核对 SHA256 校验值。
+AzerLator 没有自动更新，也不会联网检查新版本。安全修复随新版本发布，在 Releases 的说明里标明「安全修复」。想及时得知的话，在仓库页面点 **Watch → Custom → Releases**。安装新版本前，请按 README 的说明核对 SHA256 校验值。
 
 ## 已知的风险
 
@@ -57,8 +57,8 @@ This project has no e-mail address for security reports.
 Examples of security problems:
 
 - The API key ends up in a log, a settings file or the installer, or is sent to an address the player did not enter.
-- A chat message from another player makes AzerLingo perform an action, open a link or write a file.
-- The installer, the uninstaller or the color block installation deletes or overwrites files that do not belong to AzerLingo.
+- A chat message from another player makes AzerLator perform an action, open a link or write a file.
+- The installer, the uninstaller or the color block installation deletes or overwrites files that do not belong to AzerLator.
 - An installer on the Releases page does not match its SHA256 checksum.
 
 Inaccurate translations, a misplaced overlay or a color block covering part of the game UI are not security problems. Please open a regular issue for those.
@@ -70,7 +70,7 @@ Inaccurate translations, a misplaced overlay or a color block covering part of t
 - Full game screenshots. The color block encodes recent chat, so turn the color block off first or crop the two bottom corners.
 - Exported translation history files.
 
-The log file `azerlingo.log` does not record chat, character names or the API key and may be attached. Please still read it before attaching.
+The log file `azerlator.log` does not record chat, character names or the API key and may be attached. Please still read it before attaching.
 
 ## Supported versions
 
@@ -78,7 +78,7 @@ Only the latest version on the Releases page receives security fixes.
 
 ## How to learn about security fixes
 
-AzerLingo does not update itself and does not check for new versions. Security fixes ship in new versions and are marked "Security fix" in the release notes. To be notified, click **Watch → Custom → Releases** on the repository page. Before installing a new version, verify its SHA256 checksum as described in the README.
+AzerLator does not update itself and does not check for new versions. Security fixes ship in new versions and are marked "Security fix" in the release notes. To be notified, click **Watch → Custom → Releases** on the repository page. Before installing a new version, verify its SHA256 checksum as described in the README.
 
 ## Known risks
 

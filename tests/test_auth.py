@@ -7,9 +7,9 @@ from unittest.mock import patch
 
 import httpx
 
-from azerlingo.auth import APIKeyRequired
-from azerlingo.credentials import CredentialStore
-from azerlingo.openai_client import OpenAIClient
+from azerlator.auth import APIKeyRequired
+from azerlator.credentials import CredentialStore
+from azerlator.openai_client import OpenAIClient
 
 
 class AuthTests(unittest.TestCase):

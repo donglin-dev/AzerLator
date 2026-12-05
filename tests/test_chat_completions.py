@@ -3,10 +3,10 @@ import unittest
 
 import httpx
 
-from azerlingo import chat_completions
-from azerlingo.auth import APIKeyRejected
-from azerlingo.openai_client import QuotaExceeded, RateLimited, StreamInterrupted
-from azerlingo.usage import Usage
+from azerlator import chat_completions
+from azerlator.auth import APIKeyRejected
+from azerlator.openai_client import QuotaExceeded, RateLimited, StreamInterrupted
+from azerlator.usage import Usage
 
 ENDPOINT = "https://api.deepseek.com/v1/chat/completions"
 

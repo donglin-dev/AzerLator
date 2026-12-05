@@ -4,9 +4,9 @@ import string
 import unittest
 from pathlib import Path
 
-from azerlingo import desktop_text, error_text, interface_text, panel_text
-from azerlingo.interface_text import Text, catalog
-from azerlingo.languages import UILanguage
+from azerlator import desktop_text, error_text, interface_text, panel_text
+from azerlator.interface_text import Text, catalog
+from azerlator.languages import UILanguage
 
 SOURCE = Path(interface_text.__file__).parent
 TEXT_MODULES = (panel_text, desktop_text, error_text)

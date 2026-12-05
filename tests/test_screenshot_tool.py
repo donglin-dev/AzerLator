@@ -28,7 +28,7 @@ class ScreenshotToolTests(unittest.TestCase):
             if isinstance(node, ast.ImportFrom)
             for alias in node.names
         }
-        self.assertIn(("azerlingo", "__version__"), imported)
+        self.assertIn(("azerlator", "__version__"), imported)
         value = self.values["VERSION"]
         self.assertIsInstance(value, ast.Name)
         self.assertEqual(value.id, "__version__")
@@ -44,7 +44,7 @@ class ScreenshotToolTests(unittest.TestCase):
         self.assertEqual(len(call.args), 1)
         self.assertIsInstance(call.args[0], ast.Constant)
         path = PureWindowsPath(call.args[0].value)
-        self.assertEqual(path.parts[-5:], ("AppData", "Local", "Programs", "AzerLingo", "AzerLingo.exe"))
+        self.assertEqual(path.parts[-5:], ("AppData", "Local", "Programs", "AzerLator", "AzerLator.exe"))
         self.assertEqual(path.parts[1], "Users")
 
 

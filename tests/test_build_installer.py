@@ -7,7 +7,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from azerlingo import cli
+from azerlator import cli
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -63,12 +63,12 @@ class SourceVersionTests(unittest.TestCase):
 
 class OutputNameTests(unittest.TestCase):
     def test_release_names(self):
-        self.assertEqual(build.installer_base_name("0.3.0", dev=False), "AzerLingo-0.3.0-setup")
+        self.assertEqual(build.installer_base_name("0.3.0", dev=False), "AzerLator-0.3.0-setup")
         self.assertEqual(build.sha256sums_name(dev=False), "SHA256SUMS.txt")
         self.assertEqual(build.installed_files_name(dev=False), "installed-files.sha256")
 
     def test_dev_names_carry_suffix(self):
-        self.assertEqual(build.installer_base_name("0.3.0", dev=True), "AzerLingo-0.3.0-dev-setup")
+        self.assertEqual(build.installer_base_name("0.3.0", dev=True), "AzerLator-0.3.0-dev-setup")
         self.assertEqual(build.sha256sums_name(dev=True), "SHA256SUMS-dev.txt")
         self.assertEqual(build.installed_files_name(dev=True), "installed-files-dev.sha256")
 
@@ -76,9 +76,9 @@ class OutputNameTests(unittest.TestCase):
 class HashListTests(unittest.TestCase):
     def test_installed_files_are_sorted_with_forward_slashes(self):
         with tempfile.TemporaryDirectory() as root:
-            dist = Path(root) / "AzerLingo"
+            dist = Path(root) / "AzerLator"
             (dist / "_internal" / "b").mkdir(parents=True)
-            (dist / "AzerLingo.exe").write_bytes(b"exe")
+            (dist / "AzerLator.exe").write_bytes(b"exe")
             (dist / "_internal" / "b" / "c.txt").write_bytes(b"c")
             (dist / "_internal" / "a.dll").write_bytes(b"a")
             target = Path(root) / "installed-files.sha256"
@@ -87,7 +87,7 @@ class HashListTests(unittest.TestCase):
         self.assertEqual(
             lines,
             [
-                f"{hashlib.sha256(b'exe').hexdigest()}  AzerLingo.exe",
+                f"{hashlib.sha256(b'exe').hexdigest()}  AzerLator.exe",
                 f"{hashlib.sha256(b'a').hexdigest()}  _internal/a.dll",
                 f"{hashlib.sha256(b'c').hexdigest()}  _internal/b/c.txt",
             ],
@@ -95,12 +95,12 @@ class HashListTests(unittest.TestCase):
 
     def test_sha256sums_names_the_installer(self):
         with tempfile.TemporaryDirectory() as root:
-            installer = Path(root) / "AzerLingo-0.3.0-setup.exe"
+            installer = Path(root) / "AzerLator-0.3.0-setup.exe"
             installer.write_bytes(b"setup")
             target = Path(root) / "SHA256SUMS.txt"
             build.write_sha256sums(installer, target)
             text = target.read_text(encoding="utf-8")
-        self.assertEqual(text, f"{hashlib.sha256(b'setup').hexdigest()}  AzerLingo-0.3.0-setup.exe\n")
+        self.assertEqual(text, f"{hashlib.sha256(b'setup').hexdigest()}  AzerLator-0.3.0-setup.exe\n")
 
 
 class WorkDirectoryTests(unittest.TestCase):
@@ -140,15 +140,15 @@ class WorkDirectoryTests(unittest.TestCase):
     def test_addon_files_are_copied_next_to_the_executable(self):
         with tempfile.TemporaryDirectory() as root:
             source = Path(root) / "source"
-            (source / "addon" / "AzerLingo").mkdir(parents=True)
+            (source / "addon" / "AzerLator").mkdir(parents=True)
             for name in build.ADDON_FILES:
-                (source / "addon" / "AzerLingo" / name).write_text(name)
-            (source / "addon" / "AzerLingo" / "extra.txt").write_text("x")
+                (source / "addon" / "AzerLator" / name).write_text(name)
+            (source / "addon" / "AzerLator" / "extra.txt").write_text("x")
             dist = Path(root) / "dist"
             dist.mkdir()
             build.copy_addon_files(source, dist)
-            copied = sorted(path.name for path in (dist / "addon" / "AzerLingo").iterdir())
-        self.assertEqual(build.ADDON_FILES, ("AzerLingo.lua", "AzerLingo.toc", "AzerLingo.tga", "Language.lua"))
+            copied = sorted(path.name for path in (dist / "addon" / "AzerLator").iterdir())
+        self.assertEqual(build.ADDON_FILES, ("AzerLator.lua", "AzerLator.toc", "AzerLator.tga", "Language.lua"))
         self.assertEqual(copied, sorted(build.ADDON_FILES))
 
 
@@ -288,7 +288,7 @@ class LicenseCollectionTests(unittest.TestCase):
         self.source = self.root / "source"
         self.python_home = self.root / "python"
         self.site_packages = self.root / "venv" / "Lib" / "site-packages"
-        self.dist = self.root / "dist" / "AzerLingo"
+        self.dist = self.root / "dist" / "AzerLator"
         for name, text in {
             "LICENSE": "MIT License",
             "packaging/THIRD-PARTY-NOTICES.txt": "notices",
@@ -410,15 +410,15 @@ class FakeToolbox:
         if step == "构建 wheel":
             outdir = Path(command[command.index("--outdir") + 1])
             outdir.mkdir(parents=True)
-            (outdir / "azerlingo-0.3.0-py3-none-any.whl").write_bytes(b"wheel")
+            (outdir / "azerlator-0.3.0-py3-none-any.whl").write_bytes(b"wheel")
         elif step == "安装依赖":
             site_packages = Path(command[0]).parents[1] / "Lib" / "site-packages"
             for name in build.LICENSED_PACKAGES:
                 write_distribution(site_packages, name, "1.0", {"LICENSE": f"{name} license"})
         elif step == "运行 PyInstaller":
-            dist = Path(command[command.index("--distpath") + 1]) / "AzerLingo"
+            dist = Path(command[command.index("--distpath") + 1]) / "AzerLator"
             dist.mkdir(parents=True)
-            (dist / "AzerLingo.exe").write_bytes(b"exe")
+            (dist / "AzerLator.exe").write_bytes(b"exe")
         elif step == "产物检查" and self.check_fails:
             raise build.BuildError("产物检查失败：命令的退出码是 1")
         elif step == "查询 ISCC 版本":
@@ -460,11 +460,11 @@ class BuildOrchestrationTests(unittest.TestCase):
         files = {
             "packaging/python-version.txt": "3.13.17\n",
             "packaging/inno-setup.json": '{"version": "7.1.1"}',
-            "src/azerlingo/__init__.py": '__version__ = "0.3.0"\n',
+            "src/azerlator/__init__.py": '__version__ = "0.3.0"\n',
             "LICENSE": "MIT License",
             "packaging/THIRD-PARTY-NOTICES.txt": "notices",
             "packaging/licenses/python-incorporated-software.txt": "incorporated",
-            **{f"addon/AzerLingo/{name}": name for name in build.ADDON_FILES},
+            **{f"addon/AzerLator/{name}": name for name in build.ADDON_FILES},
         }
         for name, text in files.items():
             (self.repository / name).parent.mkdir(parents=True, exist_ok=True)
@@ -493,12 +493,12 @@ class BuildOrchestrationTests(unittest.TestCase):
     def test_release_build_runs_every_step_in_order(self):
         self.build()
         self.assertEqual(tuple(self.toolbox.steps), self.ALL_STEPS)
-        self.assertTrue((self.output / "AzerLingo-0.3.0-setup.exe").is_file())
+        self.assertTrue((self.output / "AzerLator-0.3.0-setup.exe").is_file())
         self.assertTrue((self.output / "SHA256SUMS.txt").is_file())
         self.assertTrue((self.output / "installed-files.sha256").is_file())
         self.assertTrue((self.work / build.WORK_MARKER).is_file())
-        self.assertTrue((self.work / "dist" / "AzerLingo" / "addon" / "AzerLingo" / "AzerLingo.toc").is_file())
-        licenses = self.work / "dist" / "AzerLingo" / "licenses"
+        self.assertTrue((self.work / "dist" / "AzerLator" / "addon" / "AzerLator" / "AzerLator.toc").is_file())
+        licenses = self.work / "dist" / "AzerLator" / "licenses"
         self.assertEqual((licenses / "LICENSE.txt").read_text(encoding="utf-8"), "MIT License")
         self.assertEqual((licenses / "python" / "LICENSE.txt").read_text(encoding="utf-8"), "PSF")
         self.assertTrue((licenses / "packages" / "pyinstaller" / "LICENSE").is_file())
@@ -547,7 +547,7 @@ class BuildOrchestrationTests(unittest.TestCase):
         self.build()
         self.assertEqual(
             self.toolbox.probes,
-            [[str(self.work / "dist" / "AzerLingo" / "AzerLingo.exe"), build.EXIT_CODE_PROBE]],
+            [[str(self.work / "dist" / "AzerLator" / "AzerLator.exe"), build.EXIT_CODE_PROBE]],
         )
         with self.assertRaises(ValueError):
             cli.parse([build.EXIT_CODE_PROBE])
@@ -620,40 +620,40 @@ class CommandTests(unittest.TestCase):
 
     def test_wheel_install_has_no_dependencies_or_index(self):
         self.assertEqual(
-            build.wheel_install_command(self.python, Path(r"W:\work\wheel\azerlingo-0.3.0-py3-none-any.whl")),
+            build.wheel_install_command(self.python, Path(r"W:\work\wheel\azerlator-0.3.0-py3-none-any.whl")),
             [str(self.python), "-m", "pip", "install", "--no-deps", "--no-index",
-             r"W:\work\wheel\azerlingo-0.3.0-py3-none-any.whl"],
+             r"W:\work\wheel\azerlator-0.3.0-py3-none-any.whl"],
         )
 
     def test_pyinstaller_command_uses_work_paths(self):
         self.assertEqual(
             build.pyinstaller_command(
-                self.python, Path(r"W:\work\source\packaging\azerlingo.spec"),
+                self.python, Path(r"W:\work\source\packaging\azerlator.spec"),
                 Path(r"W:\work\pyinstaller"), Path(r"W:\work\dist"),
             ),
             [str(self.python), "-m", "PyInstaller", "--noconfirm", "--clean",
              "--workpath", r"W:\work\pyinstaller", "--distpath", r"W:\work\dist",
-             r"W:\work\source\packaging\azerlingo.spec"],
+             r"W:\work\source\packaging\azerlator.spec"],
         )
 
     def test_artifact_check_command(self):
         self.assertEqual(
             build.artifact_check_command(
-                self.python, Path(r"W:\work\source\tools\artifact_check.py"), Path(r"W:\work\dist\AzerLingo"),
+                self.python, Path(r"W:\work\source\tools\artifact_check.py"), Path(r"W:\work\dist\AzerLator"),
                 ["someone", "someone.PC"], "0.3.0",
             ),
-            [str(self.python), r"W:\work\source\tools\artifact_check.py", r"W:\work\dist\AzerLingo",
+            [str(self.python), r"W:\work\source\tools\artifact_check.py", r"W:\work\dist\AzerLator",
              "--user-name", "someone", "--user-name", "someone.PC", "--version", "0.3.0"],
         )
 
     def test_iscc_command(self):
         self.assertEqual(
             build.iscc_command(
-                Path(r"X:\Inno Setup 7\ISCC.exe"), "0.3.0", Path(r"W:\work\dist\AzerLingo"), Path(r"W:\out"),
-                "AzerLingo-0.3.0-dev-setup", Path(r"W:\work\source\packaging\installer.iss"),
+                Path(r"X:\Inno Setup 7\ISCC.exe"), "0.3.0", Path(r"W:\work\dist\AzerLator"), Path(r"W:\out"),
+                "AzerLator-0.3.0-dev-setup", Path(r"W:\work\source\packaging\installer.iss"),
             ),
-            [r"X:\Inno Setup 7\ISCC.exe", "/DAppVersion=0.3.0", r"/DSourceDir=W:\work\dist\AzerLingo",
-             r"/DOutputDir=W:\out", "/DOutputBaseFilename=AzerLingo-0.3.0-dev-setup",
+            [r"X:\Inno Setup 7\ISCC.exe", "/DAppVersion=0.3.0", r"/DSourceDir=W:\work\dist\AzerLator",
+             r"/DOutputDir=W:\out", "/DOutputBaseFilename=AzerLator-0.3.0-dev-setup",
              r"W:\work\source\packaging\installer.iss"],
         )
 

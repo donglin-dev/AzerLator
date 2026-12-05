@@ -22,7 +22,7 @@ Voice typing with Win+H can only be used through its own interface. A desktop pr
 2. Calling this API from Python requires a new dependency, the Python bindings for the Windows Runtime. The exact package and version are chosen during implementation and written to `pyproject.toml`.
 3. Recognition runs on a background thread and the result is handed to the Tk main thread to be inserted into the draft box, the same division of work between threads as for the existing translation requests.
 4. When the recognizer fails to initialize, a message is shown according to the cause: “Online speech recognition” not turned on, microphone permission turned off, no microphone, or the Chinese speech pack missing. The message names the corresponding place in the system settings. The check runs again the next time the microphone is held, so the player does not have to restart the desktop program after fixing the settings.
-5. Whether online recognition is turned on is the player's decision in the Windows settings. AzerLingo does not show a consent notice of its own and only mentions, when the setting is off, that Windows will send the recording to Microsoft for recognition.
+5. Whether online recognition is turned on is the player's decision in the Windows settings. AzerLator does not show a consent notice of its own and only mentions, when the setting is off, that Windows will send the recording to Microsoft for recognition.
 
 ## Questions left to implementation
 
@@ -31,12 +31,12 @@ Voice typing with Win+H can only be used through its own interface. A desktop pr
 
 ## Test results and new decision of 2026-11-27
 
-After the decision above was implemented, it was tested on Windows 11 from `python -m azerlingo`:
+After the decision above was implemented, it was tested on Windows 11 from `python -m azerlator`:
 
 - The recognizer could be created, compile the dictation constraint and start continuous recognition, in about 0.5 to 1.7 seconds the first time and about 0.1 to 0.2 seconds after that.
 - A person held the button and spoke 6 times. The default microphone picked up sound every time (peak 0.07 to 0.18), and every time the recognizer returned 0 result segments and ended with status `Unknown` or `UserCanceled`. When there were no results, the stop operation hung for 44 seconds to about 2 minutes.
 - The address of the Microsoft speech service was reachable, the system had no proxy, “Online speech recognition” was on, and microphone permission was not turned off.
-- Microsoft's documentation states that `Windows.Media.SpeechRecognition` can only be used in apps with package identity and not in unpackaged apps. `python -m azerlingo` has no package identity.
+- Microsoft's documentation states that `Windows.Media.SpeechRecognition` can only be used in apps with package identity and not in unpackaged apps. `python -m azerlator` has no package identity.
 - On the same computer, Win+H could enter speech into the overlay's draft box.
 - The legacy offline engine (`System.Speech`) was tried once with 20 seconds of Chinese dictation and recognized only `呃呃` (“uh, uh”).
 

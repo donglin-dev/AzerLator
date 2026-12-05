@@ -8,8 +8,8 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from azerlingo import game_directory
-from azerlingo.game_directory import Rejection
+from azerlator import game_directory
+from azerlator.game_directory import Rejection
 
 NETWORK_LINK_TARGET = r"\\host\share"
 
@@ -342,7 +342,7 @@ class FindLoggingTests(unittest.TestCase):
         root = make_game(self.temp.name, "某某")
         db = Path(self.temp.name) / "product.db"
         db.write_bytes(b"\x00" + str(root).encode() + b"\x00")
-        with self.assertLogs("azerlingo.game_directory", level="INFO") as logs:
+        with self.assertLogs("azerlator.game_directory", level="INFO") as logs:
             result = self.find(product_db=db)
         self.assertEqual(result, root)
         self.assertEqual(
@@ -353,7 +353,7 @@ class FindLoggingTests(unittest.TestCase):
 
     def test_running_game_success_logs_source_without_path(self):
         root = make_game(self.temp.name, "某某")
-        with self.assertLogs("azerlingo.game_directory", level="INFO") as logs:
+        with self.assertLogs("azerlator.game_directory", level="INFO") as logs:
             self.find(running_game=lambda: root / "_forever_" / "Wow.exe")
         self.assertEqual(
             [record.getMessage() for record in logs.records],
@@ -366,7 +366,7 @@ class FindLoggingTests(unittest.TestCase):
         with (
             patch.object(game_directory, "COMMON_LOCATIONS", ("某某",)),
             patch.object(game_directory, "drive_root", return_value=self.temp.name),
-            self.assertLogs("azerlingo.game_directory", level="INFO") as logs,
+            self.assertLogs("azerlator.game_directory", level="INFO") as logs,
         ):
             result = self.find(drives=lambda: ["C"])
         self.assertEqual(result, Path(self.temp.name) / "某某")
@@ -379,7 +379,7 @@ class FindLoggingTests(unittest.TestCase):
     def test_failure_logs_without_path(self):
         db = Path(self.temp.name) / "product.db"
         db.write_bytes(b"\x00D:\\Games\\\xe6\x9f\x90\xe6\x9f\x90\x00")
-        with self.assertLogs("azerlingo.game_directory", level="INFO") as logs:
+        with self.assertLogs("azerlator.game_directory", level="INFO") as logs:
             result = self.find(
                 running_game=lambda: Path("D:\\Games\\某某\\_retail_\\Wow.exe"),
                 product_db=db,

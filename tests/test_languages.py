@@ -1,6 +1,6 @@
 import unittest
 
-from azerlingo.languages import (
+from azerlator.languages import (
     TargetLanguage,
     UILanguage,
     chosen_languages,

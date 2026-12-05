@@ -1,6 +1,6 @@
 This file reproduces the section "Licenses and Acknowledgements for Incorporated
 Software" of the Python 3.14.10 documentation (https://docs.python.org/3.14/license.html).
-It lists third-party code that is part of the Python runtime bundled with AzerLingo.
+It lists third-party code that is part of the Python runtime bundled with AzerLator.
 
 ========================================================================
 Licenses and Acknowledgements for Incorporated Software
