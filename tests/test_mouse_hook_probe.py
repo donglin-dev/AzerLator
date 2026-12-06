@@ -4,8 +4,9 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 
-from mouse_hook_probe import added_delay, within_limits
+from mouse_hook_probe import PROBE_LAYOUT, added_delay, within_limits
 
+from azerlator.mouse_helper import layout_from_json, layout_to_json
 from azerlator.mouse_hook import HookSummary
 
 
@@ -19,3 +20,6 @@ class MouseHookProbeTests(unittest.TestCase):
         for summary in (HookSummary(1, 1001, 15000), HookSummary(1, 1000, 15001), HookSummary(0, 0, 0)):
             with self.subTest(summary):
                 self.assertFalse(within_limits(summary))
+
+    def test_published_layout_matches_the_helper_format(self):
+        self.assertEqual(layout_from_json(layout_to_json(PROBE_LAYOUT)), PROBE_LAYOUT)

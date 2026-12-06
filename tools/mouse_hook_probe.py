@@ -29,6 +29,7 @@ ROWS = 80
 JSON_BYTES = 50_000
 P99_LIMIT_US = 1000
 MAX_LIMIT_US = 15000
+PROBE_LAYOUT = MouseLayout(0, 0, WindowBounds(0, 0, 400, 300), ())
 
 
 def write_line(line: str) -> None:
@@ -142,7 +143,7 @@ def start_injector(seconds: float) -> subprocess.Popen[str]:
 
 def run(seconds: float, baseline_seconds: float, parse_interval: float) -> int:
     mouse = MouseProcess()
-    mouse.publish(MouseLayout(0, WindowBounds(0, 0, 400, 300), ()))
+    mouse.publish(PROBE_LAYOUT)
     stop = Event()
     threads = start_load(stop, parse_interval)
     root = tk.Tk()
