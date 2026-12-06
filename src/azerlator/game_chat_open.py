@@ -72,7 +72,7 @@ def open_chat_in_game(game: GameWindow, clipboard: Clipboard, command: str, *, f
         key()
         return True
 
-    if state is InputState.CHAT_TEXT:
+    if state in (InputState.CHAT_TEXT, InputState.OPEN_COMMAND):
         if not press(game.press_escape):
             return OpenOutcome.FOREGROUND_FAILED
         if not wait_for_state(game, window, InputState.NONE, state_timeout):
@@ -87,7 +87,7 @@ def open_chat_in_game(game: GameWindow, clipboard: Clipboard, command: str, *, f
             return OpenOutcome.CLIPBOARD_FAILED
         if not press(game.press_paste):
             return OpenOutcome.FOREGROUND_FAILED
-        if not wait_for_state(game, window, InputState.CHAT_TEXT, state_timeout):
+        if not wait_for_state(game, window, InputState.OPEN_COMMAND, state_timeout):
             return OpenOutcome.PASTE_NOT_SEEN
         return OpenOutcome.OPENED if press(game.press_enter) else OpenOutcome.FOREGROUND_FAILED
 

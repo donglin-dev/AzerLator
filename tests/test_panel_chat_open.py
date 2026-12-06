@@ -11,7 +11,7 @@ from azerlator.overlay_mouse import LinkClicked, LinkKind
 from azerlator.panel_chat_open import open_message
 from azerlator.panel_state import TranslationRow
 
-EMPTY, TEXT = InputState.CHAT_EMPTY, InputState.CHAT_TEXT
+EMPTY, READY = InputState.CHAT_EMPTY, InputState.OPEN_COMMAND
 ORIGIN = MessageOrigin(11, 5, 0x1A2B3C4D)
 SWITCH_OFF = "在「写英文回复」页打开「自动操作游戏聊天框」后，点名字或频道可以打开游戏聊天框"
 
@@ -20,7 +20,7 @@ class ChatOpeningTests(MousePanelCase):
     def setUp(self):
         super().setUp()
         self.clipboard = FakeClipboard("English reply")
-        self.game = FakeGame([EMPTY, TEXT], self.clipboard)
+        self.game = FakeGame([EMPTY, READY], self.clipboard)
         self.open_with_mouse(TranslationRow(1, "party", "Alpha", "收到。", None, None, None, ORIGIN),
                              TranslationRow(2, "say", "Beta", "好。", None, None, None, ORIGIN),
                              TranslationRow(3, "say", "Old", "好。", None, None),
@@ -49,7 +49,7 @@ class ChatOpeningTests(MousePanelCase):
     def test_click_runs_the_open_flow_with_the_row_origin(self):
         self.turn_on()
         for kind in (LinkKind.NAME, LinkKind.CHANNEL):
-            self.game.states = [EMPTY, TEXT]
+            self.game.states = [EMPTY, READY]
             self.click(1, kind)
             self.finish()
         self.assertEqual(self.game.pasted, ["/azerlator open 000000000000000b 5 1a2b3c4d name",

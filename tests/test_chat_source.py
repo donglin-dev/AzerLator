@@ -180,7 +180,7 @@ class ChatSourceTests(unittest.TestCase):
                 self.assertIs(decoded, state)
 
     def test_unknown_input_state_value_is_none(self):
-        snapshot = decode_snapshot(packet(1, 1, record(1, "Moon", "Hello"), input_state=4))
+        snapshot = decode_snapshot(packet(1, 1, record(1, "Moon", "Hello"), input_state=5))
         self.assertIsNone(snapshot.input_state)
         self.assertEqual(snapshot.records[0].text, "Hello")
 

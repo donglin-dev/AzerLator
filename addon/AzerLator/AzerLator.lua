@@ -25,6 +25,7 @@ local tooManyWindows = 255
 local maxGameWindows = 8
 local maxTabs = 16
 local targetLimit = 512
+local openPattern = "open (%x+) (%d+) (%x+) (%a+)$"
 local wideColumns, columnStep, cellSize, inset, border = 96, 8, 2, 8, 3
 local pageArrowLeftOfCenter = 623
 local sizes = {
@@ -207,7 +208,8 @@ local function currentInputState()
     if not isChatEditBox(focus) then return 3 end
     local text = type(focus.GetText) == "function" and focus:GetText()
     if isRestricted(text) or type(text) ~= "string" then return unknownInputState end
-    return text == "" and 1 or 2
+    if text == "" then return 1 end
+    return text:match("^/azerlator " .. openPattern) and 4 or 2
 end
 
 local function paint()
@@ -568,7 +570,7 @@ end
 
 SLASH_AZERLATOR1 = "/azerlator"
 SlashCmdList.AZERLATOR = function(message)
-    local from, number, check, kind = message:match("^open (%x+) (%d+) (%x+) (%a+)$")
+    local from, number, check, kind = message:match("^" .. openPattern)
     if from then return openTarget(from, tonumber(number), check, kind) end
     if categoryID then Settings.OpenToCategory(categoryID) end
 end

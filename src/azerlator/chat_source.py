@@ -61,6 +61,7 @@ class InputState(IntEnum):
     CHAT_EMPTY = 1
     CHAT_TEXT = 2
     OTHER = 3
+    OPEN_COMMAND = 4
 
 
 INPUT_STATES = {state.value: state for state in InputState}

@@ -61,7 +61,7 @@ def paste_into_game(game: GameWindow, auto_paste: bool, *, front_timeout: float 
     if not auto_paste:
         return PasteOutcome.AUTO_PASTE_OFF
     state = game.read_input_state(window, state_timeout)
-    if state is InputState.CHAT_TEXT:
+    if state in (InputState.CHAT_TEXT, InputState.OPEN_COMMAND):
         return PasteOutcome.CHAT_HAS_TEXT
     if state is InputState.OTHER:
         return PasteOutcome.OTHER_INPUT

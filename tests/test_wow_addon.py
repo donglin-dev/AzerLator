@@ -891,3 +891,11 @@ class OpenCommandTests(AddonCase):
         self.assertEqual(self.opened()[0], [])
         self.run_open(2, "Walker", "name")
         self.assertEqual(self.opened()[0], ["Walker"])
+
+    def test_chat_box_holding_exactly_the_command_is_reported(self):
+        command = "/azerlator open 6553f10000000007 42 1a2b3c4d name"
+        for typed, state in ((command, InputState.OPEN_COMMAND), (f"hi{command}", InputState.CHAT_TEXT),
+                             (f"{command} hi", InputState.CHAT_TEXT), ("/azerlator", InputState.CHAT_TEXT)):
+            with self.subTest(typed=typed):
+                self.lua.execute(f'chatEditBox.text = "{typed}" keyboardFocus = chatEditBox'.encode())
+                self.assertIs(self.update().input_state, state)

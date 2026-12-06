@@ -12,6 +12,7 @@ from azerlator.game_chat_open import (
 from azerlator.overlay_mouse import LinkKind
 
 NONE, EMPTY, TEXT, OTHER = InputState.NONE, InputState.CHAT_EMPTY, InputState.CHAT_TEXT, InputState.OTHER
+READY = InputState.OPEN_COMMAND
 COMMAND = "/azerlator open 6553f10000000007 42 1a2b3c4d name"
 
 
@@ -81,17 +82,17 @@ class OpenChatInGameTests(unittest.TestCase):
         return open_chat_in_game(self.game, self.clipboard, COMMAND, state_timeout=0.05)
 
     def test_opens_from_closed_chat(self):
-        self.assertIs(self.open([NONE, EMPTY, TEXT]), OpenOutcome.OPENED)
+        self.assertIs(self.open([NONE, EMPTY, READY]), OpenOutcome.OPENED)
         self.assertEqual(self.game.presses, ["enter", "paste", "enter"])
         self.assertEqual(self.game.pasted, [COMMAND])
         self.assertEqual(self.clipboard.text, "English reply")
 
     def test_opens_from_empty_chat_without_extra_enter(self):
-        self.assertIs(self.open([EMPTY, TEXT]), OpenOutcome.OPENED)
+        self.assertIs(self.open([EMPTY, READY]), OpenOutcome.OPENED)
         self.assertEqual(self.game.presses, ["paste", "enter"])
 
     def test_clears_half_written_text_with_escape_first(self):
-        self.assertIs(self.open([TEXT, NONE, EMPTY, TEXT]), OpenOutcome.OPENED)
+        self.assertIs(self.open([TEXT, NONE, EMPTY, READY]), OpenOutcome.OPENED)
         self.assertEqual(self.game.presses, ["escape", "enter", "paste", "enter"])
 
     def test_gives_up_when_escape_does_not_clear(self):
@@ -117,16 +118,24 @@ class OpenChatInGameTests(unittest.TestCase):
         self.assertEqual(self.game.presses, ["paste"])
         self.assertEqual(self.clipboard.text, "English reply")
 
+    def test_does_not_press_enter_when_typed_text_got_into_the_command(self):
+        self.assertIs(self.open([EMPTY, TEXT]), OpenOutcome.PASTE_NOT_SEEN)
+        self.assertEqual(self.game.presses, ["paste"])
+
+    def test_a_command_left_in_the_chat_box_is_cleared_first(self):
+        self.assertIs(self.open([READY, NONE, EMPTY, READY]), OpenOutcome.OPENED)
+        self.assertEqual(self.game.presses, ["escape", "enter", "paste", "enter"])
+
     def test_does_not_paste_when_clipboard_refuses(self):
         self.assertIs(self.open([NONE, EMPTY], refuse=True), OpenOutcome.CLIPBOARD_FAILED)
         self.assertEqual(self.game.presses, ["enter"])
 
     def test_restores_clipboard_only_if_it_still_holds_the_command(self):
-        self.assertIs(self.open([EMPTY, TEXT], copied="Copied just now"), OpenOutcome.OPENED)
+        self.assertIs(self.open([EMPTY, READY], copied="Copied just now"), OpenOutcome.OPENED)
         self.assertEqual(self.clipboard.text, "Copied just now")
 
     def test_empty_clipboard_is_cleared_afterwards(self):
-        self.assertIs(self.open([EMPTY, TEXT], kept=None), OpenOutcome.OPENED)
+        self.assertIs(self.open([EMPTY, READY], kept=None), OpenOutcome.OPENED)
         self.assertIsNone(self.clipboard.text)
 
     def test_checks_foreground_and_modifiers_before_every_key(self):
@@ -134,7 +143,7 @@ class OpenChatInGameTests(unittest.TestCase):
         for pressed in range(4):
             for blocked in ({"foreground": [True] * pressed + [False]}, {"modifiers": [False] * pressed + [True]}):
                 with self.subTest(pressed=pressed, blocked=list(blocked)):
-                    self.assertIs(self.open([TEXT, NONE, EMPTY, TEXT], **blocked), OpenOutcome.FOREGROUND_FAILED)
+                    self.assertIs(self.open([TEXT, NONE, EMPTY, READY], **blocked), OpenOutcome.FOREGROUND_FAILED)
                     self.assertEqual(self.game.presses, full[:pressed])
                     self.assertEqual(self.clipboard.text, "English reply")
 

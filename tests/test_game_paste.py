@@ -78,7 +78,8 @@ class PasteIntoGameTests(unittest.TestCase):
         self.assertEqual(game.calls, ["find", "front", "read", "paste"])
 
     def test_chat_with_text_presses_nothing(self):
-        self.assert_no_keys(FakeGame([TEXT]), PasteOutcome.CHAT_HAS_TEXT)
+        for state in (TEXT, InputState.OPEN_COMMAND):
+            self.assert_no_keys(FakeGame([state]), PasteOutcome.CHAT_HAS_TEXT)
 
     def test_other_input_presses_nothing(self):
         self.assert_no_keys(FakeGame([OTHER]), PasteOutcome.OTHER_INPUT)
