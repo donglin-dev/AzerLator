@@ -24,7 +24,7 @@ from azerlator.overlay_mouse import (
 )
 from azerlator.window_placement import WindowBounds
 
-LAYOUT = MouseLayout(42, WindowBounds(-100, 100, 400, 300),
+LAYOUT = MouseLayout(42, 43, WindowBounds(-100, 100, 400, 300),
                      (ClickTarget(WindowBounds(-90, 120, 40, 16), 7, LinkKind.CHANNEL),))
 
 

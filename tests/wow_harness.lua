@@ -89,7 +89,7 @@ function GetServerTime() return 1700000000 end
 function GetTime() return now end
 function FCFDock_GetSelectedWindow() return activeTab end
 function issecretvalue(value) return value == SECRET end
-function SafeUnpack(values) return unpack(values, 1, 13) end
+function SafeUnpack(values) return unpack(values, 1, 18) end
 function UnitGUID(unit) if unit == "player" then return "Player-1-0001" end end
 C_ChatInfo = {
     IsChatLineCensored = function(id) return id == 13 end,
@@ -215,9 +215,10 @@ function advance(seconds)
     updater(nil, seconds)
 end
 
-function addChat(tab, event, body, sender, id, zoneChannelID, channelIndex, channelBaseName, guid, account)
+function addChat(tab, event, body, sender, id, zoneChannelID, channelIndex, channelBaseName, guid, account, discordUser)
     _G["ChatFrame" .. tab]:AddMessage("Rendered", 1, 1, 1, 1, 1, 1, event,
-        {body, sender, nil, nil, nil, nil, zoneChannelID, channelIndex, channelBaseName, nil, id, guid, account})
+        {body, sender, nil, nil, nil, nil, zoneChannelID, channelIndex, channelBaseName, nil, id, guid, account, nil, nil, nil, nil,
+            discordUser and {userID = discordUser}})
 end
 
 function visibleDigits()

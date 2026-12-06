@@ -3,6 +3,7 @@ from unittest.mock import patch
 
 from azerlator.chat_source import InputState, MessageOrigin
 from azerlator.game_chat_open import (
+    ClipboardBusy,
     OpenOutcome,
     WindowsClipboard,
     open_chat_in_game,
@@ -19,9 +20,13 @@ COMMAND = "/azerlator open 6553f10000000007 42 1a2b3c4d name"
 class FakeClipboard:
     def __init__(self, text=None, *, refuse=False):
         self.text = text
+        self.busy = False
         self.refuse = refuse
 
     def read_text(self):
+        if self.busy:
+            self.busy = False
+            raise ClipboardBusy
         return self.text
 
     def write_text(self, text):
@@ -35,7 +40,8 @@ class FakeClipboard:
 
 
 class FakeGame:
-    def __init__(self, states, clipboard, *, window=7, front=True, foreground=(), modifiers=()):
+    def __init__(self, states, clipboard, *, window=7, front=True, foreground=(), modifiers=(), keys=False):
+        self.keys = keys
         self.states = list(states)
         self.clipboard = clipboard
         self.window = window
@@ -54,6 +60,9 @@ class FakeGame:
 
     def is_foreground(self, window):
         return self.foreground.pop(0) if self.foreground else True
+
+    def keys_held(self):
+        return self.keys
 
     def modifiers_held(self):
         return self.modifiers.pop(0) if self.modifiers else False
@@ -105,6 +114,7 @@ class OpenChatInGameTests(unittest.TestCase):
 
     def test_nothing_is_pressed_without_a_known_chat_state_or_window(self):
         cases = (([OTHER], {}, OpenOutcome.OTHER_INPUT), ([], {}, OpenOutcome.STATE_UNKNOWN),
+                 ([EMPTY], {"keys": True}, OpenOutcome.KEYS_HELD),
                  ([EMPTY], {"window": None}, OpenOutcome.NO_GAME_WINDOW),
                  ([EMPTY], {"front": False}, OpenOutcome.FOREGROUND_FAILED))
         for states, game, outcome in cases:
@@ -129,6 +139,13 @@ class OpenChatInGameTests(unittest.TestCase):
     def test_does_not_paste_when_clipboard_refuses(self):
         self.assertIs(self.open([NONE, EMPTY], refuse=True), OpenOutcome.CLIPBOARD_FAILED)
         self.assertEqual(self.game.presses, ["enter"])
+
+    def test_clipboard_that_cannot_be_read_is_not_replaced(self):
+        clipboard = FakeClipboard("English reply")
+        clipboard.busy = True
+        game = FakeGame([EMPTY, READY], clipboard)
+        self.assertIs(open_chat_in_game(game, clipboard, COMMAND, state_timeout=0.05), OpenOutcome.CLIPBOARD_FAILED)
+        self.assertEqual((game.presses, clipboard.text), ([], "English reply"))
 
     def test_restores_clipboard_only_if_it_still_holds_the_command(self):
         self.assertIs(self.open([EMPTY, READY], copied="Copied just now"), OpenOutcome.OPENED)
@@ -172,6 +189,12 @@ class WindowsClipboardTests(unittest.TestCase):
             with self.subTest(text=text):
                 self.assertTrue(self.clipboard.write_text(text))
                 self.assertEqual(self.clipboard.read_text(), text)
+
+    def test_busy_clipboard_is_told_apart_from_an_empty_one(self):
+        with patch.object(self.clipboard, "_open", return_value=0):
+            with self.assertRaises(ClipboardBusy):
+                self.clipboard.read_text()
+            self.assertFalse(self.clipboard.write_text("AzerLator"))
 
     def test_text_is_kept_out_of_the_clipboard_history(self):
         self.assertTrue(self.clipboard.write_text("AzerLator"))

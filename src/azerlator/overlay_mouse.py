@@ -29,6 +29,7 @@ class ClickTarget:
 @dataclass(frozen=True)
 class MouseLayout:
     overlay: int
+    game: int
     area: WindowBounds
     targets: tuple[ClickTarget, ...]
 
@@ -49,15 +50,18 @@ type TakenEvent = WheelTurned | LinkClicked
 
 class MouseFilter:
     def __init__(
-        self, *, right_held: Callable[[], bool], covered: Callable[[int, int, int], bool],
+        self, *, right_held: Callable[[], bool], reaches_overlay: Callable[[int, int, int, int], bool],
         overlay_responds: Callable[[], bool], events: SimpleQueue | None = None,
     ) -> None:
         self._right_held = right_held
-        self._covered = covered
+        self._reaches_overlay = reaches_overlay
         self._overlay_responds = overlay_responds
         self._press_taken = False
         self.layout: MouseLayout | None = None
         self.events = events if events is not None else SimpleQueue()
+
+    def forget_press(self) -> None:
+        self._press_taken = False
 
     def decide(self, mouse: MouseInput) -> bool:
         if mouse.message == WM_LBUTTONUP:
@@ -71,12 +75,13 @@ class MouseFilter:
         if layout is None or not layout.area.contains(mouse.x, mouse.y) or not self._overlay_responds():
             return False
         if mouse.message == WM_MOUSEWHEEL:
-            if self._covered(layout.overlay, mouse.x, mouse.y):
+            if not self._reaches_overlay(layout.overlay, layout.game, mouse.x, mouse.y):
                 return False
             self.events.put(WheelTurned(mouse.wheel_delta))
             return True
         target = next((target for target in layout.targets if target.bounds.contains(mouse.x, mouse.y)), None)
-        if target is None or self._right_held() or self._covered(layout.overlay, mouse.x, mouse.y):
+        if target is None or self._right_held() or not self._reaches_overlay(
+                layout.overlay, layout.game, mouse.x, mouse.y):
             return False
         self._press_taken = True
         self.events.put(LinkClicked(target.order, target.kind))

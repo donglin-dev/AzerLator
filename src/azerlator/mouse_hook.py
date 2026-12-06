@@ -13,7 +13,7 @@ WH_MOUSE_LL = 14
 WM_QUIT = 0x0012
 WM_ASKED = 0x8001
 GA_ROOT = 2
-GW_HWNDNEXT = 2
+THREAD_PRIORITY_TIME_CRITICAL = 15
 VK_RBUTTON = 0x02
 KEY_DOWN = 0x8000
 WM_MOUSEMOVE, WM_LBUTTONDOWN, WM_LBUTTONUP = 0x0200, 0x0201, 0x0202
@@ -61,12 +61,13 @@ _window_at.restype = wt.HWND
 _ancestor = _user.GetAncestor
 _ancestor.argtypes = [wt.HWND, wt.UINT]
 _ancestor.restype = wt.HWND
-_next_window = _user.GetWindow
-_next_window.argtypes = [wt.HWND, wt.UINT]
-_next_window.restype = wt.HWND
 _key_state = _user.GetAsyncKeyState
 _key_state.argtypes = [ct.c_int]
 _key_state.restype = ct.c_short
+_current_thread = _kernel.GetCurrentThread
+_current_thread.restype = wt.HANDLE
+_set_priority = _kernel.SetThreadPriority
+_set_priority.argtypes = [wt.HANDLE, ct.c_int]
 _module_handle = _kernel.GetModuleHandleW
 _module_handle.argtypes = [wt.LPCWSTR]
 _module_handle.restype = wt.HMODULE
@@ -149,6 +150,7 @@ class LowLevelMouseHook:
         message = wt.MSG()
         _peek_message(ct.byref(message), None, 0, 0, 0)
         _set_dpi_context(PER_MONITOR_AWARE_V2)
+        _set_priority(_current_thread(), THREAD_PRIORITY_TIME_CRITICAL)
         hook = _set_hook(WH_MOUSE_LL, self._procedure, _module_handle(None), 0)
         if not hook:
             logger.warning("The mouse hook could not be installed: error %d", ct.get_last_error())
@@ -183,19 +185,12 @@ class LowLevelMouseHook:
             self.timings.record(perf_counter_ns() - started)
 
 
-def covered_at(overlay: int, x: int, y: int) -> bool:
+def reaches_overlay(overlay: int, game: int, x: int, y: int) -> bool:
     previous = _set_dpi_context(PER_MONITOR_AWARE_V2)
     try:
-        window = _ancestor(_window_at(wt.POINT(x, y)), GA_ROOT)
+        return _ancestor(_window_at(wt.POINT(x, y)), GA_ROOT) in (overlay, game)
     finally:
         _set_dpi_context(previous)
-    if window == overlay:
-        return False
-    while window:
-        window = _next_window(window, GW_HWNDNEXT)
-        if window == overlay:
-            return True
-    return False
 
 
 def right_button_held() -> bool:

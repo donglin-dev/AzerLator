@@ -797,8 +797,9 @@ OPEN_UNAVAILABLE = "AzerLator：这条消息没有可以打开的聊天框。"
 
 
 class OpenCommandTests(AddonCase):
-    def chat(self, event, sender, line=101, zone=None, index=None, account=None, lua=None):
-        (lua or self.lua).eval(b"addChat")(1, event.encode(), b"hi", sender.encode(), line, zone, index, None, None, account)
+    def chat(self, event, sender, line=101, zone=None, index=None, account=None, discord=None):
+        self.lua.eval(b"addChat")(1, event.encode(), b"hi", sender.encode(), line, zone, index, None, None, account,
+                                   discord)
 
     def run_open(self, sequence, sender, kind, session=None, lua=None):
         lua = lua or self.lua
@@ -855,6 +856,26 @@ class OpenCommandTests(AddonCase):
             self.run_open(number, "Healer", "channel")
         self.assertEqual(self.opened(), [[], [], [f"/{name}" for name in types]])
 
+    def test_discord_senders_are_never_whispered_in_the_game(self):
+        self.chat("CHAT_MSG_GUILD_DISCORD", "Moon", 101)
+        self.chat("CHAT_MSG_GUILD", "Moon", 102, discord=99)
+        self.chat("CHAT_MSG_GUILD", "Moon", 103, discord=0)
+        for number, tells in ((1, []), (2, []), (3, ["Moon"])):
+            with self.subTest(number=number):
+                self.run_open(number, "Moon", "name")
+                self.assertEqual(self.opened(), [tells, [], []])
+        for number in (1, 2):
+            self.run_open(number, "Moon", "channel")
+        self.assertEqual(self.opened()[2], ["/GUILD_DISCORD", "/GUILD"])
+
+    def test_battle_net_community_names_get_a_battle_net_whisper(self):
+        self.lua.execute(b"friendAccounts[7] = true")
+        self.chat("CHAT_MSG_COMMUNITIES_CHANNEL", "|Kq7|k", 101, account=7)
+        self.chat("CHAT_MSG_COMMUNITIES_CHANNEL", "Moon", 102, account=0)
+        self.run_open(1, "|Kq7|k", "name")
+        self.run_open(2, "Moon", "name")
+        self.assertEqual(self.opened(), [["Moon"], ["|Kq7|k"], []])
+
     def test_channels_without_a_chat_box_say_so(self):
         self.chat("CHAT_MSG_SAY", "Walker")
         self.run_open(1, "Walker", "channel")
@@ -884,13 +905,15 @@ class OpenCommandTests(AddonCase):
         self.run_open(1, "Friend", "name")
         self.assertEqual(self.opened(), [["Friend"], [], []])
 
-    def test_only_the_latest_512_messages_can_be_opened(self):
+    def test_the_latest_512_messages_of_each_channel_can_be_opened(self):
+        self.chat("CHAT_MSG_GUILD", "Healer")
         for number in range(1, 514):
             self.chat("CHAT_MSG_SAY", "Walker", 1000 + number)
-        self.run_open(1, "Walker", "name")
-        self.assertEqual(self.opened()[0], [])
         self.run_open(2, "Walker", "name")
-        self.assertEqual(self.opened()[0], ["Walker"])
+        self.assertEqual(self.opened()[0], [])
+        self.run_open(3, "Walker", "name")
+        self.run_open(1, "Healer", "name")
+        self.assertEqual(self.opened()[0], ["Walker", "Healer"])
 
     def test_chat_box_holding_exactly_the_command_is_reported(self):
         command = "/azerlator open 6553f10000000007 42 1a2b3c4d name"

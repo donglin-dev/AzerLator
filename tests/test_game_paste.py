@@ -161,6 +161,14 @@ class KeyTests(unittest.TestCase):
         self.assertEqual(count, 2)
 
 
+class HeldKeyTests(unittest.TestCase):
+    def test_typing_keys_and_modifiers_count_but_mouse_buttons_do_not(self):
+        game = WindowsGameWindow()
+        for key, held in ((0x57, True), (0x20, True), (0x10, True), (0x01, False), (0x02, False), (None, False)):
+            with self.subTest(key=key), patch.object(game, "_key_state", side_effect=lambda code, key=key: -0x8000 if code == key else 0):
+                self.assertIs(game.keys_held(), held)
+
+
 class ReadInputStateTests(unittest.TestCase):
     def game(self, *readings):
         return WindowsGameWindow(capture=FakeCapture(readings))

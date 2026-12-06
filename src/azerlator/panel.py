@@ -82,6 +82,7 @@ class Panel:
         game_window_factory: Callable[[], GameWindow] | None = None,
         clipboard_factory: Callable[[], Clipboard] | None = None,
         mouse: MouseProcess | None = None,
+        game_handle: Callable[[], int | None] = lambda: None,
         on_show_request: Callable[[], None] | None = None,
         on_quit_request: Callable[[], None] | None = None,
         on_service_request: Callable[[], None] | None = None,
@@ -139,7 +140,8 @@ class Panel:
             notify=self._notify,
         )
         self.overlay_mouse = OverlayMouse(root, self.live_page, self.state, mouse,
-                                          on_click=lambda click: self.chat_opening.request(click))
+                                          on_click=lambda click: self.chat_opening.request(click),
+                                          game_handle=game_handle)
         root.update_idletasks()
         for window in (root, *(child for child in root.winfo_children() if isinstance(child, tk.Toplevel))):
             keep_inactive_on_click(window, str(window))

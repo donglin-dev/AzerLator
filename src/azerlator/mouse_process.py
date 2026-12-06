@@ -20,6 +20,7 @@ from azerlator.overlay_mouse import MouseLayout, TakenEvent
 HELPER_ARGUMENT = "--mouse-helper"
 MAX_RESTARTS = 3
 PING_SECONDS = 1.0
+RESTART_PAUSE = 2.0
 FIRST_SILENCE_SECONDS = 15.0
 LONGEST_COUNTED_PAUSE = 0.5
 CLOSE_TIMEOUT = 1.0
@@ -103,12 +104,15 @@ class MouseProcess:
     def __init__(
         self, *, command: Callable[[], list[str]] = helper_command, clock: Callable[[], float] = monotonic,
         silence: float = OVERLAY_SILENCE_SECONDS, first_silence: float = FIRST_SILENCE_SECONDS,
+        restart_pause: float = RESTART_PAUSE,
     ) -> None:
         self.events: SimpleQueue[TakenEvent] = SimpleQueue()
         self._command = command
         self._clock = clock
         self._silence = silence
         self._first_silence = first_silence
+        self._restart_pause = restart_pause
+        self._launched_at = float("-inf")
         self._helper: _Helper | None = None
         self._layout: MouseLayout | None = None
         self._wanted = False
@@ -182,8 +186,10 @@ class MouseProcess:
             helper.end(CLOSE_TIMEOUT)
 
     def _launch(self) -> None:
-        if self.given_up:
+        now = self._clock()
+        if self.given_up or now - self._launched_at < self._restart_pause:
             return
+        self._launched_at = now
         try:
             helper = self._helper = _Helper(self._command(), self.events)
         except OSError:
@@ -191,8 +197,8 @@ class MouseProcess:
             logger.warning("The mouse helper could not be started", exc_info=True)
             return
         helper.send(layout=layout_to_json(self._layout), hook=True)
-        self._checked_at = self._clock()
-        self._ask(helper, self._checked_at)
+        self._checked_at = now
+        self._ask(helper, now)
 
     def _ask(self, helper: _Helper, now: float) -> None:
         self._asked_at = now

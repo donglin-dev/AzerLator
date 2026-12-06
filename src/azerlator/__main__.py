@@ -137,14 +137,15 @@ def run_windows(lock: InstanceLock, arguments: Arguments) -> None:
     interface_text.use(interface_language)
     root = tk.Tk()
     watch_tk(root)
-    reader = BlockReader(WindowsCapture().read_block)
+    capture = WindowsCapture()
+    reader = BlockReader(capture.read_block)
     app = Application(root)
     history = HistoryStore()
     with httpx.Client(timeout=15.0, trust_env=False) as http:
         panel = app.panel = Panel(
             root, http, CredentialStore(), store, ChatSource(reader.snapshot),
             block_reader=reader, instance=lock, game_window_factory=WindowsGameWindow,
-            clipboard_factory=WindowsClipboard, mouse=MouseProcess(),
+            clipboard_factory=WindowsClipboard, mouse=MouseProcess(), game_handle=lambda: capture.game_window,
             on_show_request=app.show_window, on_quit_request=app.quit_later,
             on_service_request=app.show_service,
             on_usage_request=app.show_usage,

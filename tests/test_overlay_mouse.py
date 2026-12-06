@@ -31,13 +31,14 @@ class MouseFilterTests(unittest.TestCase):
         self.cover = False
         self.responsive = True
         self.covered_calls = 0
-        self.filter = MouseFilter(right_held=lambda: self.right, covered=self.covered,
+        self.filter = MouseFilter(right_held=lambda: self.right, reaches_overlay=self.reaches,
                                   overlay_responds=lambda: self.responsive)
-        self.filter.layout = MouseLayout(42, AREA, (NAME,))
+        self.filter.layout = MouseLayout(42, 43, AREA, (NAME,))
 
-    def covered(self, overlay, x, y):
+    def reaches(self, overlay, game, x, y):
+        self.assertEqual((overlay, game), (42, 43))
         self.covered_calls += 1
-        return self.cover
+        return not self.cover
 
     def queued(self):
         found = []
@@ -81,6 +82,11 @@ class MouseFilterTests(unittest.TestCase):
         self.filter.decide(MouseInput(WM_LBUTTONDOWN, 130, 125))
         self.assertFalse(self.filter.decide(MouseInput(WM_LBUTTONDOWN, 300, 300)))
         self.assertFalse(self.filter.decide(MouseInput(WM_LBUTTONUP, 300, 300)))
+
+    def test_a_reset_forgets_a_taken_press(self):
+        self.filter.decide(MouseInput(WM_LBUTTONDOWN, 130, 125))
+        self.filter.forget_press()
+        self.assertFalse(self.filter.decide(MouseInput(WM_LBUTTONUP, 130, 125)))
 
     def test_left_press_passes_while_right_button_held(self):
         self.right = True

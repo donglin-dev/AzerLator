@@ -365,6 +365,7 @@ class WindowsCapture:
     def __init__(self, screen: Screen | None = None):
         self._screen = screen if screen is not None else WindowsScreen()
         self._columns = WIDE_COLUMNS
+        self.game_window: object | None = None
 
     def _zones(self, client: WindowBounds) -> tuple[WindowBounds, ...]:
         return (block_zone(client, Corner.BOTTOM_RIGHT, self._columns),
@@ -372,7 +373,7 @@ class WindowsCapture:
 
     def read_block(self, prefer: Corner | None) -> BlockReading:
         screen = self._screen
-        window = screen.find_wow()
+        window = self.game_window = screen.find_wow()
         client = screen.client_bounds(window) if window is not None else None
         if window is None or client is None:
             return BlockReading("missing", None, None, ())

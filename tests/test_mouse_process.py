@@ -5,12 +5,17 @@ from time import monotonic, sleep
 from unittest.mock import patch
 
 from azerlator import mouse_process
-from azerlator.mouse_process import MAX_RESTARTS, MouseProcess, helper_command
+from azerlator.mouse_process import (
+    MAX_RESTARTS,
+    RESTART_PAUSE,
+    MouseProcess,
+    helper_command,
+)
 from azerlator.overlay_mouse import LinkClicked, LinkKind, MouseLayout, WheelTurned
 from azerlator.single_instance import acquire, instance_running
 from azerlator.window_placement import WindowBounds
 
-LAYOUT = MouseLayout(42, WindowBounds(1, 2, 3, 4), ())
+LAYOUT = MouseLayout(42, 43, WindowBounds(1, 2, 3, 4), ())
 EXITS_AT_ONCE = "raise SystemExit(3)"
 NEVER_ANSWERS = "import sys\nfor line in sys.stdin: pass"
 ECHOES_REQUESTS = (
@@ -67,7 +72,7 @@ class MouseProcessTests(unittest.TestCase):
         self.assertEqual(len(self.launches), 1)
 
     def test_a_crashing_helper_is_restarted_a_limited_number_of_times(self):
-        process = self.process(EXITS_AT_ONCE)
+        process = self.process(EXITS_AT_ONCE, restart_pause=0)
         with self.assertLogs("azerlator.mouse_process", "WARNING"):
             process.start()
             self.check_until(process, lambda: process.given_up)
@@ -78,8 +83,20 @@ class MouseProcessTests(unittest.TestCase):
         self.assertEqual(len(self.launches), 1 + MAX_RESTARTS)
         self.assertIsNone(process.helper_id)
 
+    def test_restarts_wait_between_attempts(self):
+        now = [0.0]
+        process = self.process(EXITS_AT_ONCE, clock=lambda: now[0])
+        with self.assertLogs("azerlator.mouse_process", "WARNING"):
+            process.start()
+            self.check_until(process, lambda: process.helper_id is None)
+        process.check()
+        self.assertEqual(len(self.launches), 1)
+        now[0] += RESTART_PAUSE
+        process.check()
+        self.assertEqual(len(self.launches), 2)
+
     def test_a_silent_helper_is_ended_and_counts_as_a_failure(self):
-        process = self.process(NEVER_ANSWERS, silence=0.1, first_silence=0.1)
+        process = self.process(NEVER_ANSWERS, silence=0.1, first_silence=0.1, restart_pause=0)
         with self.assertLogs("azerlator.mouse_process", "WARNING"):
             process.start()
             self.check_until(process, lambda: process.given_up)
@@ -96,7 +113,7 @@ class MouseProcessTests(unittest.TestCase):
         self.assertIsNotNone(process.helper_id)
 
     def test_a_helper_that_cannot_be_started_leaves_the_overlay_working(self):
-        process = MouseProcess(command=lambda: [str(Path(__file__).with_name("missing.exe"))])
+        process = MouseProcess(command=lambda: [str(Path(__file__).with_name("missing.exe"))], restart_pause=0)
         self.addCleanup(process.close)
         with self.assertLogs("azerlator.mouse_process", "WARNING"):
             process.start()

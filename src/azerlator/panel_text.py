@@ -239,6 +239,12 @@ OPEN_FOREGROUND_FAILED = Text(
     "ゲームに戻れませんでした。ゲーム内で自分でチャット欄を開いてください",
     "Could not switch back to the game. Open the chat box in the game yourself",
 )
+OPEN_KEYS_HELD = Text(
+    "键盘上有按键没有松开，请松开后再点",
+    "鍵盤上有按鍵沒有放開，請放開後再點",
+    "キーが押されたままです。キーを離してからもう一度クリックしてください",
+    "A key is being held down. Release it, then click again",
+)
 OPEN_OTHER_INPUT = Text(
     "游戏里有其他输入框在输入，没有打开聊天框",
     "遊戲裡有其他輸入框正在輸入，沒有打開聊天框",

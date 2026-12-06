@@ -42,8 +42,10 @@ class MousePanelCase(PanelCase):
         self.close_root(self.root)
         self.root = self.make_root()
         self.mouse = FakeMouse()
+        self.game_handle = 43
         self.panel = Panel(self.root, self.client, CredentialStore(self.profile), SettingsStore(self.profile),
-                           ChatSource(lambda: self.snapshot), mouse=self.mouse, **options)
+                           ChatSource(lambda: self.snapshot), mouse=self.mouse, game_handle=lambda: self.game_handle,
+                           **options)
         self.addCleanup(self.panel.jobs.executor.shutdown)
         self.show_live_rows(list(rows))
         self.wait_until(lambda: self.panel.jobs.ready())
@@ -95,6 +97,13 @@ class OverlayMouseTests(MousePanelCase):
 
     def test_layout_names_the_overlay_window(self):
         self.assertEqual(self.mouse.layout.overlay, int(self.root.tk.call("wm", "frame", str(self.root)), 0))
+
+    def test_layout_names_the_game_window_and_follows_a_restart(self):
+        self.assertEqual(self.mouse.layout.game, 43)
+        self.game_handle = None
+        self.wait_until(lambda: self.mouse.layout is None)
+        self.game_handle = 44
+        self.wait_until(lambda: self.mouse.layout is not None and self.mouse.layout.game == 44)
 
     def test_layout_uses_physical_coordinates(self):
         logical, physical = WindowBounds(0, 0, 2560, 1440), WindowBounds(0, 0, 3840, 2160)

@@ -11,7 +11,7 @@ from threading import Thread
 from time import monotonic
 from typing import BinaryIO
 
-from azerlator.mouse_hook import LowLevelMouseHook, covered_at, right_button_held
+from azerlator.mouse_hook import LowLevelMouseHook, reaches_overlay, right_button_held
 from azerlator.overlay_mouse import (
     ClickTarget,
     LinkClicked,
@@ -31,14 +31,14 @@ STD_OUTPUT_HANDLE = -11
 def layout_to_json(layout: MouseLayout | None) -> dict | None:
     if layout is None:
         return None
-    return {"overlay": layout.overlay, "area": astuple(layout.area),
+    return {"overlay": layout.overlay, "game": layout.game, "area": astuple(layout.area),
             "targets": [[*astuple(target.bounds), target.order, target.kind.value] for target in layout.targets]}
 
 
 def layout_from_json(data: dict | None) -> MouseLayout | None:
     if data is None:
         return None
-    return MouseLayout(data["overlay"], WindowBounds(*data["area"]), tuple(
+    return MouseLayout(data["overlay"], data["game"], WindowBounds(*data["area"]), tuple(
         ClickTarget(WindowBounds(*bounds), order, LinkKind(kind)) for *bounds, order, kind in data["targets"]))
 
 
@@ -82,7 +82,7 @@ class Helper:
     def __init__(self) -> None:
         self.outbox: SimpleQueue[str | TakenEvent] = SimpleQueue()
         self._lease = Lease()
-        self._filter = MouseFilter(right_held=right_button_held, covered=covered_at,
+        self._filter = MouseFilter(right_held=right_button_held, reaches_overlay=reaches_overlay,
                                    overlay_responds=self._lease.held, events=self.outbox)
         self._hook: LowLevelMouseHook | None = None
 
@@ -102,6 +102,7 @@ class Helper:
 
     def _switch_hook(self, wanted: bool) -> None:
         if wanted and self._hook is None:
+            self._filter.forget_press()
             hook = LowLevelMouseHook(self._filter.decide, on_asked=self._answer)
             installed = hook.start()
             self._hook = hook if installed else None

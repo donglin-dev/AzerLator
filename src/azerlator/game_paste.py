@@ -18,6 +18,8 @@ VK_CONTROL, SCAN_CONTROL = 0x11, 0x1D
 VK_V, SCAN_V = 0x56, 0x2F
 VK_ESCAPE, SCAN_ESCAPE = 0x1B, 0x01
 MODIFIER_KEYS = (0x10, 0x11, 0x12, 0x5B, 0x5C)
+TYPING_KEYS = (0x08, 0x09, 0x0D, 0x1B, 0x20, 0x25, 0x26, 0x27, 0x28, *range(0x30, 0x3A), *range(0x41, 0x5B), *range(0x60, 0x70),
+               *range(0xBA, 0xC1), *range(0xDB, 0xE0), 0xE2)
 KEY_DOWN = 0x8000
 KEYEVENTF_KEYUP = 0x0002
 INPUT_KEYBOARD = 1
@@ -45,6 +47,7 @@ class GameWindow(Protocol):
     def bring_to_front(self, window: int, timeout: float) -> bool: ...
     def is_foreground(self, window: int) -> bool: ...
     def modifiers_held(self) -> bool: ...
+    def keys_held(self) -> bool: ...
     def read_input_state(self, window: int, timeout: float) -> InputState | None: ...
     def press_enter(self) -> None: ...
     def press_escape(self) -> None: ...
@@ -164,6 +167,9 @@ class WindowsGameWindow:
 
     def modifiers_held(self) -> bool:
         return any(self._key_state(key) & KEY_DOWN for key in MODIFIER_KEYS)
+
+    def keys_held(self) -> bool:
+        return any(self._key_state(key) & KEY_DOWN for key in MODIFIER_KEYS + TYPING_KEYS)
 
     def read_input_state(self, window: int, timeout: float) -> InputState | None:
         deadline = monotonic() + timeout

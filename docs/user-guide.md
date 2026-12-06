@@ -114,7 +114,7 @@ Move the overlay with the drag area at the top, and drag the bottom right corner
 
 If the text is too small for you, choose “Large” under “Text size”, below “Text backdrop” on the settings page. It takes effect right away. “Large” enlarges only the channel, name and translation. The original text and term explanations keep their size.
 
-Left-click a name in the live translation and the game opens the input box for a whisper to that player. Click the channel tag of Party, Raid, Instance, Guild, Officer, General, Trade, custom channel or Community messages and the input box for that channel opens. For this, first turn on the switch described in the next section.
+Left-click a name in the live translation and the game opens the input box for a whisper to that player. Click the channel tag of Party, Raid, Instance, Guild, Officer, General, Trade, custom channel or Community messages and the input box for that channel opens. For guild messages that come from Discord, clicking the name opens no whisper. For this, first turn on the switch described in the next section.
 
 While the overlay shows the live translation, AzerLator uses a helper process to receive wheel turns and clicks, so Task Manager lists two AzerLator processes. The helper does not record the position of the mouse and does not read the keyboard.
 

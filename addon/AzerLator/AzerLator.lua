@@ -62,7 +62,7 @@ local session, sessionHex, activeFrame, tabID = nil, nil, nil, 0
 local epoch, epochStart, sequence = 0, 0, 0
 local messages, messageBytes = {}, 0
 local recentLines, seenLines = {}, {}
-local targets = {}
+local targets, targetNumbers = {}, {}
 local tiles, visibleTiles = {}, 0
 local chosenSize, size, position = sizes.medium, sizes.medium, "bottomleft"
 local narrow, columns = false, wideColumns
@@ -318,14 +318,28 @@ local function readableNumber(value)
     return isReadableNumber(value) and value or nil
 end
 
+local function isDiscordUser(event, user)
+    if event == "CHAT_MSG_GUILD_DISCORD" then return true end
+    if isRestricted(user) or type(user) ~= "table" then return false end
+    return (readableNumber(user.userID) or 0) ~= 0
+end
+
+local function rememberTarget(target)
+    targets[sequence] = target
+    local numbers = targetNumbers[target.channel] or {}
+    targetNumbers[target.channel] = numbers
+    table.insert(numbers, sequence)
+    if #numbers > targetLimit then targets[table.remove(numbers, 1)] = nil end
+end
+
 local function afterAddMessage(chatFrame, display, _, _, _, _, _, _, event, args)
     if not isReadableString(event) or not isReadableString(display) or isRestricted(args) then return end
     local channel = channels[event]
     if (not channel and event ~= "CHAT_MSG_CHANNEL") or type(args) ~= "table" then return end
     updateActiveFrame()
     if chatFrame ~= activeFrame then return end
-    local body, sender, _, _, _, _, zoneChannelID, channelIndex, channelName, _, lineID, guid, account =
-        SafeUnpack(args)
+    local body, sender, _, _, _, _, zoneChannelID, channelIndex, channelName, _, lineID, guid, account,
+        _, _, _, _, discordUser = SafeUnpack(args)
     if event == "CHAT_MSG_CHANNEL" then
         channel = numberedChannel(zoneChannelID, channelIndex)
         if not channel then return end
@@ -343,9 +357,9 @@ local function afterAddMessage(chatFrame, display, _, _, _, _, _, _, event, args
     body = visibleText(body)
     if body == "" or not newLine(lineID) then return end
     sequence = sequence + 1
-    targets[sequence] = {channel = channel % officialChannel, name = name, check = hexadecimal(checksum(name)),
-        index = readableNumber(channelIndex), account = readableNumber(account)}
-    targets[sequence - targetLimit] = nil
+    rememberTarget({channel = channel % officialChannel, name = name, check = hexadecimal(checksum(name)),
+        index = readableNumber(channelIndex), account = readableNumber(account), event = event,
+        discord = isDiscordUser(event, discordUser)})
     local data = encodeRecord(channel, sender, body)
     table.insert(messages, {data = data, addedAt = GetTime()})
     messageBytes = messageBytes + #data
@@ -527,7 +541,7 @@ end
 
 local channelTypes = {[3] = "/PARTY", [4] = "/RAID", [5] = "/INSTANCE_CHAT", [9] = "/GUILD", [10] = "/OFFICER"}
 local numberedChannels = {[7] = true, [8] = true, [12] = true, [15] = true}
-local battleNetWhisper = 14
+local battleNetWhisper, community = 14, 15
 
 local function say(line)
     DEFAULT_CHAT_FRAME:AddMessage(line)
@@ -538,17 +552,22 @@ local function chatFunction(name)
 end
 
 local function openName(target)
-    if target.channel ~= battleNetWhisper then
+    local account = target.account ~= 0 and target.account
+    if target.discord then
+        say(chosenLabels().openUnavailable)
+    elseif target.channel ~= battleNetWhisper and not (target.channel == community and account) then
         chatFunction("SendTell")(target.name)
-    elseif not target.account or BNIsFriend(target.account) then
+    elseif not account or BNIsFriend(account) then
         chatFunction("SendBNetTell")(target.name)
     else
-        chatFunction("SendBNetTell")(BNGetDisplayName(target.account))
+        chatFunction("SendBNetTell")(BNGetDisplayName(account))
     end
 end
 
 local function openChannel(target)
-    if channelTypes[target.channel] then
+    if target.event == "CHAT_MSG_GUILD_DISCORD" then
+        chatFunction("OpenChat")("/GUILD_DISCORD")
+    elseif channelTypes[target.channel] then
         chatFunction("OpenChat")(channelTypes[target.channel])
     elseif not numberedChannels[target.channel] or not target.index then
         say(chosenLabels().openUnavailable)

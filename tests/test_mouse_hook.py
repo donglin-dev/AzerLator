@@ -13,7 +13,7 @@ from azerlator.mouse_hook import (
     HookTimings,
     LowLevelMouseHook,
     MouseInput,
-    covered_at,
+    reaches_overlay,
 )
 from azerlator.window_activation import let_clicks_through
 from azerlator.window_placement import WindowBounds, screens, to_physical
@@ -76,48 +76,67 @@ class LowLevelMouseHookTests(unittest.TestCase):
         self.assertTrue(hook.ask(2))
         self.assertEqual(answers.get(timeout=5), 2)
 
+    def test_hook_thread_runs_ahead_of_busy_programs(self):
+        priorities = SimpleQueue()
+        kernel = ctypes.WinDLL("kernel32")
+        kernel.GetCurrentThread.restype = wintypes.HANDLE
+        kernel.GetThreadPriority.argtypes = [wintypes.HANDLE]
+        hook = LowLevelMouseHook(
+            lambda mouse: False,
+            on_asked=lambda _number: priorities.put(kernel.GetThreadPriority(kernel.GetCurrentThread())))
+        self.addCleanup(hook.stop)
+        hook.start()
+        hook.ask(1)
+        self.assertEqual(priorities.get(timeout=5), 15)
 
-class CoveredAtTests(TkCase):
+
+class ReachesOverlayTests(TkCase):
     def setUp(self):
         self.root = self.make_root(withdrawn=False)
-        self.root.tk.call("toplevel", ".cover")
+        for path in (".game", ".above"):
+            self.root.tk.call("toplevel", path)
+        self.root.tk.call(".", "configure", "-background", "#123456")
+        self.root.tk.call("wm", "attributes", ".", "-transparentcolor", "#123456")
+        self.show(".game", "600x500+50+50")
         self.show(".", "400x300+100+100")
-        self.show(".cover", "100x100+150+150")
-        self.root.tk.call("raise", ".cover", ".")
-        self.root.update()
-        self.overlay = self.window(".")
+        self.show(".above", "100x100+150+150")
+        self.root.after(200, self.root.quit)
+        self.root.mainloop()
 
     def show(self, path, geometry):
         call = self.root.tk.call
         call("wm", "overrideredirect", path, True)
         call("wm", "attributes", path, "-topmost", True)
         call("wm", "geometry", path, geometry)
+        call("raise", path)
         self.root.update()
 
     def window(self, path):
         return int(self.root.tk.call("wm", "frame", path), 0)
 
-    def physical(self, x, y):
+    def reaches(self, x, y, game=".game"):
         point = to_physical(WindowBounds(x, y, 1, 1), screens())
-        return point.x, point.y
+        return reaches_overlay(self.window("."), self.window(game), point.x, point.y)
 
-    def test_a_window_above_the_overlay_covers_it(self):
-        self.assertTrue(covered_at(self.overlay, *self.physical(170, 170)))
-        self.assertFalse(covered_at(self.overlay, *self.physical(400, 300)))
+    def test_game_seen_through_the_overlay_counts(self):
+        self.assertTrue(self.reaches(400, 300))
 
-    def test_click_through_windows_do_not_cover(self):
-        let_clicks_through(self.root, ".cover")
-        self.assertFalse(covered_at(self.overlay, *self.physical(170, 170)))
-
-    def test_hidden_windows_do_not_cover(self):
-        self.root.tk.call("wm", "withdraw", ".cover")
-        self.root.update()
-        self.assertFalse(covered_at(self.overlay, *self.physical(170, 170)))
-
-    def test_transparent_parts_of_a_window_above_do_not_cover(self):
-        self.root.tk.call(".cover", "configure", "-background", "#123456")
-        self.root.tk.call("wm", "attributes", ".cover", "-transparentcolor", "#123456")
+    def test_overlay_pixels_count(self):
+        self.root.tk.call(".", "configure", "-background", "#654321")
         self.root.update()
         self.root.after(200, self.root.quit)
         self.root.mainloop()
-        self.assertFalse(covered_at(self.overlay, *self.physical(170, 170)))
+        self.assertTrue(self.reaches(400, 300, game=".above"))
+
+    def test_another_program_seen_through_the_overlay_does_not_count(self):
+        self.assertFalse(self.reaches(400, 300, game=".above"))
+
+    def test_a_window_above_the_overlay_does_not_count(self):
+        self.assertFalse(self.reaches(170, 170))
+
+    def test_click_through_and_hidden_windows_above_are_skipped(self):
+        let_clicks_through(self.root, ".above")
+        self.assertTrue(self.reaches(170, 170))
+        self.root.tk.call("wm", "withdraw", ".above")
+        self.root.update()
+        self.assertTrue(self.reaches(170, 170))

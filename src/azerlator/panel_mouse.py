@@ -21,13 +21,15 @@ DRAIN_MS = 16
 class OverlayMouse:
     def __init__(
         self, root: tk.Tk, live_page: LivePage, state: PanelState, mouse: MouseProcess | None,
-        on_click: Callable[[LinkClicked], None],
+        on_click: Callable[[LinkClicked], None], game_handle: Callable[[], int | None],
     ) -> None:
         self._root = root
         self._live_page = live_page
         self._state = state
         self._mouse = mouse
         self._on_click = on_click
+        self._game_handle = game_handle
+        self._game: int | None = None
         self._layout_changed = True
         self._poll: str | None = None
         self.screens = window_placement.screens
@@ -66,9 +68,11 @@ class OverlayMouse:
                 self._live_page.turn_wheel(event.delta)
             else:
                 self._on_click(event)
-        if self._layout_changed:
+        game = self._game_handle()
+        if self._layout_changed or game != self._game:
+            self._game = game
             self._layout_changed = False
-            self._mouse.publish(self._layout())
+            self._mouse.publish(self._layout(game))
 
     def _take_events(self) -> list[TakenEvent]:
         events = []
@@ -78,12 +82,13 @@ class OverlayMouse:
             except Empty:
                 return events
 
-    def _layout(self) -> MouseLayout | None:
-        if not self._live_page.has_messages():
+    def _layout(self, game: int | None) -> MouseLayout | None:
+        if game is None or not self._live_page.has_messages():
             return None
         screens = self.screens()
         return MouseLayout(
             int(self._root.tk.call("wm", "frame", str(self._root)), 0),
+            game,
             to_physical(self._live_page.text_area(), screens),
             tuple(ClickTarget(to_physical(target.bounds, screens), target.order, target.kind)
                   for target in self._live_page.click_targets()),

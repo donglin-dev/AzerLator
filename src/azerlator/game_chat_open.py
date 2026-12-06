@@ -3,13 +3,14 @@ from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from ctypes import wintypes as wt
 from enum import Enum
-from time import sleep
+from time import monotonic, sleep
 from typing import Protocol
 
 from azerlator import __version__
 from azerlator.chat_source import InputState, MessageOrigin
 from azerlator.game_paste import (
     FRONT_TIMEOUT,
+    POLL_INTERVAL,
     STATE_TIMEOUT,
     GameWindow,
     may_press,
@@ -31,12 +32,17 @@ class OpenOutcome(Enum):
     OPENED = "opened"
     NO_GAME_WINDOW = "no_game_window"
     FOREGROUND_FAILED = "foreground_failed"
+    KEYS_HELD = "keys_held"
     OTHER_INPUT = "other_input"
     STATE_UNKNOWN = "state_unknown"
     CHAT_NOT_CLEARED = "chat_not_cleared"
     CHAT_NOT_OPENED = "chat_not_opened"
     CLIPBOARD_FAILED = "clipboard_failed"
     PASTE_NOT_SEEN = "paste_not_seen"
+
+
+class ClipboardBusy(Exception):
+    pass
 
 
 class Clipboard(Protocol):
@@ -60,6 +66,8 @@ def open_chat_in_game(game: GameWindow, clipboard: Clipboard, command: str, *, f
         return OpenOutcome.NO_GAME_WINDOW
     if not game.bring_to_front(window, front_timeout):
         return OpenOutcome.FOREGROUND_FAILED
+    if not _keys_released(game, state_timeout):
+        return OpenOutcome.KEYS_HELD
     state = game.read_input_state(window, state_timeout)
     if state is None:
         return OpenOutcome.STATE_UNKNOWN
@@ -92,17 +100,37 @@ def open_chat_in_game(game: GameWindow, clipboard: Clipboard, command: str, *, f
         return OpenOutcome.OPENED if press(game.press_enter) else OpenOutcome.FOREGROUND_FAILED
 
 
+def _keys_released(game: GameWindow, timeout: float) -> bool:
+    deadline = monotonic() + timeout
+    while game.keys_held():
+        if monotonic() >= deadline:
+            return False
+        sleep(POLL_INTERVAL)
+    return True
+
+
 @contextmanager
 def _borrowed(clipboard: Clipboard, command: str) -> Iterator[bool]:
-    kept = clipboard.read_text()
     try:
-        yield clipboard.write_text(command) and clipboard.read_text() == command
+        kept = clipboard.read_text()
+    except ClipboardBusy:
+        yield False
+        return
+    try:
+        yield clipboard.write_text(command) and _holds(clipboard, command)
     finally:
-        if clipboard.read_text() == command:
+        if _holds(clipboard, command):
             if kept is None:
                 clipboard.clear()
             else:
                 clipboard.write_text(kept)
+
+
+def _holds(clipboard: Clipboard, command: str) -> bool:
+    try:
+        return clipboard.read_text() == command
+    except ClipboardBusy:
+        return False
 
 
 class WindowsClipboard:
@@ -136,7 +164,9 @@ class WindowsClipboard:
 
     def read_text(self) -> str | None:
         with self._opened() as opened:
-            handle = self._get(CF_UNICODETEXT) if opened else None
+            if not opened:
+                raise ClipboardBusy
+            handle = self._get(CF_UNICODETEXT)
             address = self._lock(handle) if handle else None
             if not address:
                 return None
