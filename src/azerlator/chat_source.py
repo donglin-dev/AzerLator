@@ -67,6 +67,13 @@ INPUT_STATES = {state.value: state for state in InputState}
 
 
 @dataclass(frozen=True)
+class MessageOrigin:
+    session: int
+    sequence: int
+    sender_check: int
+
+
+@dataclass(frozen=True)
 class ChatMessage:
     channel: str
     sender: str
@@ -74,6 +81,7 @@ class ChatMessage:
     received_at: datetime
     channel_scope: str | None = None
     official: bool = False
+    origin: MessageOrigin | None = None
 
     @property
     def whisper_peer(self) -> str | None:
@@ -267,5 +275,7 @@ class ChatSource:
             if text:
                 scope = single_line(record.channel_scope or "") or None
                 messages.append(ChatMessage(channel, single_line(record.sender), text, received_at, scope,
-                                            record.official))
+                                            record.official, MessageOrigin(
+                                                snapshot.tab.session, record.sequence,
+                                                adler32(record.sender.encode("utf-8")))))
         return messages

@@ -8,6 +8,7 @@ from azerlator.chat_source import (
     WHISPER_CHANNELS,
     ChatMessage,
     ChatTab,
+    MessageOrigin,
 )
 from azerlator.languages import TargetLanguage, target_language_from
 from azerlator.live_translation import (
@@ -38,6 +39,7 @@ class TranslationRow:
     original: str | None
     explanation: str | None
     channel_name: str | None = None
+    origin: MessageOrigin | None = None
 
 
 class PanelState:
@@ -113,6 +115,7 @@ class PanelState:
             message.text if self.settings.show_original and not _unchanged(message, translation) else None,
             translation.term_explanation if translation and self.settings.show_term_explanation else None,
             message.channel_scope if message.channel in SCOPED_CHANNELS else None,
+            message.origin,
         )
 
     @property

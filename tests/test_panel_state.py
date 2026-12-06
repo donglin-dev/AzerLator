@@ -7,7 +7,7 @@ from unittest.mock import Mock
 
 from azerlator.abbreviations import lookup
 from azerlator.auth import APIKeyRejected
-from azerlator.chat_source import ChatMessage, ChatTab
+from azerlator.chat_source import ChatMessage, ChatTab, MessageOrigin
 from azerlator.languages import TargetLanguage
 from azerlator.live_translation import (
     LiveTranslationResult,
@@ -49,6 +49,13 @@ class PanelStateTests(unittest.TestCase):
         self.state.add_live_result(replace(RESULT, message=message))
         row, = self.state.visible_translations()
         self.assertEqual(row.channel_name, "LookingForGroup")
+
+    def test_rows_carry_the_message_origin(self):
+        first, second = MessageOrigin(11, 1, 5), MessageOrigin(11, 2, 6)
+        self.state.observe_tab(TAB)
+        self.state.add_live_result(replace(RESULT, message=replace(MESSAGE, origin=first)))
+        self.state.set_pending_messages((PendingTranslation(2, replace(MESSAGE, origin=second), ()),))
+        self.assertEqual([row.origin for row in self.state.visible_translations()], [first, second])
 
     def test_waiting_originals_do_not_displace_completed_translations(self):
         self.state.observe_tab(TAB)

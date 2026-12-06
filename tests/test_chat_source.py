@@ -7,6 +7,7 @@ import zlib
 from azerlator.chat_source import (
     ChatSource,
     InputState,
+    MessageOrigin,
     decode_snapshot,
     decode_tiles,
     encode_tiles,
@@ -57,6 +58,15 @@ class ChatSourceTests(unittest.TestCase):
         self.assertEqual(source.read_available(), [])
         self.assertEqual(source.active_tab.tab_id, 1)
         self.assertEqual(source.missed_messages, 0)
+
+    def test_messages_carry_their_origin(self):
+        session = 0x6553F10000000007
+        captures = iter([packet(1, 4, session=session),
+                         packet(1, 5, record(6, "Éowyn-Area52", "Hello"), session=session)])
+        source = ChatSource(lambda: decode_snapshot(next(captures)))
+        source.read_available()
+        message, = source.read_available()
+        self.assertEqual(message.origin, MessageOrigin(session, 5, zlib.adler32("Éowyn-Area52".encode())))
 
     def test_delivers_area_general_as_its_own_channel(self):
         captures = iter([packet(1, 0), packet(1, 1, record(7, "Moon", "Where is the inn?", official=True))])
