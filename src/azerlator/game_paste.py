@@ -16,6 +16,7 @@ WHITESPACE = re.compile(r"\s+")
 VK_RETURN, SCAN_RETURN = 0x0D, 0x1C
 VK_CONTROL, SCAN_CONTROL = 0x11, 0x1D
 VK_V, SCAN_V = 0x56, 0x2F
+VK_ESCAPE, SCAN_ESCAPE = 0x1B, 0x01
 MODIFIER_KEYS = (0x10, 0x11, 0x12, 0x5B, 0x5C)
 KEY_DOWN = 0x8000
 KEYEVENTF_KEYUP = 0x0002
@@ -46,6 +47,7 @@ class GameWindow(Protocol):
     def modifiers_held(self) -> bool: ...
     def read_input_state(self, window: int, timeout: float) -> InputState | None: ...
     def press_enter(self) -> None: ...
+    def press_escape(self) -> None: ...
     def press_paste(self) -> None: ...
 
 
@@ -66,25 +68,25 @@ def paste_into_game(game: GameWindow, auto_paste: bool, *, front_timeout: float 
     if state is None:
         return PasteOutcome.STATE_UNKNOWN
     if state is InputState.NONE:
-        if not _may_press(game, window):
+        if not may_press(game, window):
             return PasteOutcome.FOREGROUND_FAILED
         game.press_enter()
-        if not _wait_for_empty_chat(game, window, state_timeout):
+        if not wait_for_state(game, window, InputState.CHAT_EMPTY, state_timeout):
             return PasteOutcome.CHAT_NOT_OPENED
-    if not _may_press(game, window):
+    if not may_press(game, window):
         return PasteOutcome.FOREGROUND_FAILED
     game.press_paste()
     return PasteOutcome.PASTED
 
 
-def _may_press(game: GameWindow, window: int) -> bool:
+def may_press(game: GameWindow, window: int) -> bool:
     return game.is_foreground(window) and not game.modifiers_held()
 
 
-def _wait_for_empty_chat(game: GameWindow, window: int, timeout: float) -> bool:
+def wait_for_state(game: GameWindow, window: int, wanted: InputState, timeout: float) -> bool:
     deadline = monotonic() + timeout
     while True:
-        if game.read_input_state(window, max(0.0, deadline - monotonic())) is InputState.CHAT_EMPTY:
+        if game.read_input_state(window, max(0.0, deadline - monotonic())) is wanted:
             return True
         if monotonic() >= deadline:
             return False
@@ -175,6 +177,9 @@ class WindowsGameWindow:
 
     def press_enter(self) -> None:
         self._send(_key(VK_RETURN, SCAN_RETURN, False), _key(VK_RETURN, SCAN_RETURN, True))
+
+    def press_escape(self) -> None:
+        self._send(_key(VK_ESCAPE, SCAN_ESCAPE, False), _key(VK_ESCAPE, SCAN_ESCAPE, True))
 
     def press_paste(self) -> None:
         self._send(_key(VK_CONTROL, SCAN_CONTROL, False), _key(VK_V, SCAN_V, False),

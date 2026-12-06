@@ -1,5 +1,6 @@
 import unittest
 from time import monotonic
+from unittest.mock import patch
 
 from azerlator.chat_source import ChatSnapshot, ChatTab, InputState
 from azerlator.game_paste import (
@@ -146,6 +147,17 @@ class FakeCapture:
 def reading(status, state=None):
     snapshot = ChatSnapshot(ChatTab(1, 1, 1), 0, 0, (), state) if status == "ok" else None
     return BlockReading(status, snapshot, Corner.BOTTOM_RIGHT if status == "ok" else None, ())
+
+
+class KeyTests(unittest.TestCase):
+    def test_escape_is_pressed_and_released(self):
+        game = WindowsGameWindow()
+        with patch.object(game, "_send_input") as send:
+            game.press_escape()
+        count, events, _size = send.call_args.args
+        self.assertEqual([(event.value.keyboard.vk, event.value.keyboard.scan, event.value.keyboard.flags)
+                          for event in events], [(0x1B, 0x01, 0), (0x1B, 0x01, 2)])
+        self.assertEqual(count, 2)
 
 
 class ReadInputStateTests(unittest.TestCase):
