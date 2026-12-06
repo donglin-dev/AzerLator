@@ -22,8 +22,10 @@ from azerlator.desktop_state import (
 )
 from azerlator.desktop_window import DesktopWindow, start_thread
 from azerlator.diagnostics import configure_logging, finish_logging, watch_tk
+from azerlator.game_chat_open import WindowsClipboard
 from azerlator.game_paste import WindowsGameWindow
 from azerlator.history import HistoryStore
+from azerlator.mouse_process import MouseProcess
 from azerlator.panel import Panel
 from azerlator.settings import SettingsStore, settle_languages
 from azerlator.single_instance import InstanceLock, acquire, request_quit
@@ -142,6 +144,7 @@ def run_windows(lock: InstanceLock, arguments: Arguments) -> None:
         panel = app.panel = Panel(
             root, http, CredentialStore(), store, ChatSource(reader.snapshot),
             block_reader=reader, instance=lock, game_window_factory=WindowsGameWindow,
+            clipboard_factory=WindowsClipboard, mouse=MouseProcess(),
             on_show_request=app.show_window, on_quit_request=app.quit_later,
             on_service_request=app.show_service,
             on_usage_request=app.show_usage,

@@ -1,7 +1,10 @@
 import tkinter as tk
+from collections.abc import Iterator
 from tkinter import font, ttk
 
-from azerlator.panel_state import PanelState, View
+from azerlator.game_chat_open import CLICKABLE_CHANNELS
+from azerlator.overlay_mouse import ClickTarget, LinkKind, wheel_lines
+from azerlator.panel_state import PanelState, TranslationRow, View
 from azerlator.panel_text import channel_label, text
 from azerlator.panel_widgets import text_box
 from azerlator.theme import (
@@ -16,8 +19,13 @@ from azerlator.window_activation import (
     show_without_activation,
     window_below,
 )
+from azerlator.window_placement import WindowBounds
 
 SCROLL_REVEAL_DISTANCE = 24
+
+
+def ignore_layout_change() -> None:
+    return None
 
 
 class LivePage:
@@ -26,6 +34,9 @@ class LivePage:
         self._state = state
         self._live_font = live_font
         self._row_starts: list[tuple[int, str]] = []
+        self._links: list[tuple[str, str, int, LinkKind]] = []
+        self._pending_wheel = 0
+        self.on_layout_changed = ignore_layout_change
         self._scrollbar_dragging = False
         backdrop = self.backdrop = tk.Toplevel(root, bg=LIVE_BACKDROP)
         backdrop.withdraw()
@@ -44,9 +55,12 @@ class LivePage:
         page.columnconfigure(1, minsize=scrollbar.winfo_reqwidth())
         self.transcript = text_box(page, height=3)
         self.transcript.grid(row=0, column=0, sticky="nsew")
-        self.transcript.configure(bg=CLEAR, highlightthickness=0, state="disabled", yscrollcommand=scrollbar.set)
+        self.transcript.configure(bg=CLEAR, highlightthickness=0, state="disabled", yscrollcommand=self._view_moved)
         self.transcript.bind("<Configure>", self._follow_transcript_on_resize)
         self.transcript.bind("<Configure>", lambda _event: self.sync_backdrop(), add="+")
+        self.transcript.bind("<Configure>", lambda _event: self.on_layout_changed(), add="+")
+        self.transcript.bindtags(tuple(tag for tag in self.transcript.bindtags() if tag != "Text"))
+        self.transcript.bind("<MouseWheel>", lambda event: self.turn_wheel(event.delta))
         scrollbar.configure(command=self.transcript.yview)
         scrollbar.bind("<ButtonPress-1>", lambda _event: self._set_scrollbar_dragging(True))
         scrollbar.bind("<ButtonRelease-1>", lambda _event: self._set_scrollbar_dragging(False))
@@ -57,17 +71,63 @@ class LivePage:
         self.transcript.tag_configure("detail", foreground=LIVE_DETAIL)
         self.transcript.tag_configure("message", spacing1=4)
 
+    def _view_moved(self, first: str, last: str) -> None:
+        self._scrollbar.set(first, last)
+        self.on_layout_changed()
+
+    def has_messages(self) -> bool:
+        return bool(self.transcript.compare("end-1c", ">", "1.0"))
+
+    def text_area(self) -> WindowBounds:
+        root, top = self._root, self.transcript.winfo_rooty()
+        return WindowBounds(root.winfo_rootx(), top, root.winfo_width(), root.winfo_rooty() + root.winfo_height() - top)
+
+    def turn_wheel(self, delta: int) -> None:
+        lines, self._pending_wheel = wheel_lines(self._pending_wheel, delta)
+        if lines:
+            self.scroll_lines(lines)
+
+    def scroll_lines(self, lines: int) -> None:
+        self.transcript.yview_scroll(lines, "units")
+        self.on_layout_changed()
+
+    def links(self) -> tuple[tuple[str, str, int, LinkKind], ...]:
+        return tuple(self._links)
+
+    def click_targets(self) -> tuple[ClickTarget, ...]:
+        output = self.transcript
+        top, bottom = output.index("@0,0"), output.index(f"@{output.winfo_width()},{output.winfo_height()}")
+        return tuple(
+            ClickTarget(bounds, order, kind) for start, end, order, kind in self._links
+            if output.compare(end, ">", top) and output.compare(start, "<=", bottom)
+            for bounds in self._visible_parts(start, end)
+        )
+
+    def _visible_parts(self, start: str, end: str) -> Iterator[WindowBounds]:
+        output = self.transcript
+        left, top = output.winfo_rootx(), output.winfo_rooty()
+        lines: dict[int, tuple[int, int, int]] = {}
+        index = start
+        while output.compare(index, "<", end):
+            box = output.bbox(index)
+            if box:
+                x, y, width, height = box
+                first, _last, tallest = lines.get(y, (x, x, 0))
+                lines[y] = min(first, x), x + width, max(tallest, height)
+            index = output.index(f"{index} + 1 chars")
+        for y, (first, last, height) in lines.items():
+            yield WindowBounds(left + first, top + y, last - first, height)
+
     def sync_backdrop(self) -> None:
-        backdrop, transcript = self.backdrop, self.transcript
+        backdrop = self.backdrop
         shown = (self._root.winfo_ismapped() and self._state.view == View.LIVE
-                 and self._state.settings.backdrop_alpha > 0 and transcript.compare("end-1c", ">", "1.0"))
+                 and self._state.settings.backdrop_alpha > 0 and self.has_messages())
         if not shown:
             if backdrop.state() != "withdrawn":
                 backdrop.withdraw()
             return
-        root, top = self._root, transcript.winfo_rooty()
-        geometry = (f"{root.winfo_width()}x{root.winfo_rooty() + root.winfo_height() - top}"
-                    f"+{root.winfo_rootx()}+{top}")
+        area = self.text_area()
+        geometry = f"{area.width}x{area.height}+{area.x}+{area.y}"
         if backdrop.geometry() != geometry:
             backdrop.geometry(geometry)
         if backdrop.state() == "withdrawn":
@@ -133,13 +193,13 @@ class LivePage:
         output.configure(state="normal")
         output.delete("1.0", "end")
         self._row_starts = []
+        self._links = []
         for index, row in enumerate(self._state.visible_translations()):
             if index:
                 output.insert("end", "\n", ())
             self._row_starts.append((row.order, output.index("end-1c")))
             colored = (f"channel:{row.channel}", "message")
-            output.insert("end", text.MESSAGE_PREFIX.format(row.channel_name or channel_label(row.channel), row.sender),
-                          colored)
+            self._insert_prefix(row, colored)
             output.insert("end", row.text or text.WAITING_TRANSLATION, ("waiting", "message") if row.text is None else colored)
             for detail in (row.original, row.explanation):
                 if detail:
@@ -151,3 +211,21 @@ class LivePage:
             self._restore_anchor(anchor)
         output.configure(state="disabled")
         self.sync_backdrop()
+        self.on_layout_changed()
+
+    def _insert_prefix(self, row: TranslationRow, tags: tuple[str, ...]) -> None:
+        before, between, after = text.MESSAGE_PREFIX.split("{}")
+        channel = f"{before}{row.channel_name or channel_label(row.channel)}{between.rstrip()}"
+        gap = between[len(between.rstrip()):]
+        channel_start = self._insert(channel, tags)
+        channel_end = self._insert(gap, tags)
+        name_start = self._insert(row.sender, tags)
+        name_end = self._insert(after, tags)
+        if row.channel in CLICKABLE_CHANNELS:
+            self._links.append((channel_start, channel_end, row.order, LinkKind.CHANNEL))
+        self._links.append((name_start, name_end, row.order, LinkKind.NAME))
+
+    def _insert(self, part: str, tags: tuple[str, ...]) -> str:
+        start = self.transcript.index("end-1c")
+        self.transcript.insert("end", part, tags)
+        return start

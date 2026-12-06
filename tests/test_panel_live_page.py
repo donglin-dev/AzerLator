@@ -13,13 +13,16 @@ from panel_case import (
     PanelCase,
 )
 
+from azerlator import interface_text
 from azerlator.chat_source import (
     ChatMessage,
     ChatRecord,
     ChatSnapshot,
 )
+from azerlator.languages import UILanguage
 from azerlator.live_translation import LiveTranslationResult, PendingTranslation
-from azerlator.panel_state import View
+from azerlator.overlay_mouse import LinkKind
+from azerlator.panel_state import TranslationRow, View
 from azerlator.translation import TranslationResult
 
 
@@ -276,6 +279,102 @@ class PanelLivePageTests(PanelCase):
         self.panel.live_page.render()
         self.root.update_idletasks()
         self.assertEqual(transcript.index("@0,0"), top_line)
+
+    def show_rows(self, *rows, geometry="420x260+300+300"):
+        self.root.geometry(geometry)
+        self.root.deiconify()
+        transcript = self.render_rows(*rows)
+        self.root.update()
+        return transcript
+
+    def targets(self):
+        return self.panel.live_page.click_targets()
+
+    def test_names_and_channel_tags_become_click_targets(self):
+        transcript = self.show_rows(TranslationRow(1, "party", "Alpha", "收到。", None, None),
+                                    TranslationRow(2, "say", "Beta", "好。", None, None))
+        targets = {(target.order, target.kind): target.bounds for target in self.targets()}
+        self.assertEqual(set(targets), {(1, LinkKind.CHANNEL), (1, LinkKind.NAME), (2, LinkKind.NAME)})
+        area = self.panel.live_page.text_area()
+        for bounds in targets.values():
+            self.assertTrue(area.contains(bounds.x, bounds.y))
+        for key, first, last in (((1, LinkKind.CHANNEL), "1.0", "1.3"), ((1, LinkKind.NAME), "1.5", "1.9")):
+            left, top, _width, _height = transcript.bbox(first)
+            right, _top, width, _height = transcript.bbox(last)
+            self.assertEqual((targets[key].x - transcript.winfo_rootx(), targets[key].y - transcript.winfo_rooty(),
+                              targets[key].width), (left, top, right + width - left))
+        self.assertEqual(self.lines(), ["[小队] Alpha：收到。", "[附近] Beta：好。"])
+
+    def test_every_language_marks_the_whole_name(self):
+        self.addCleanup(interface_text.use, UILanguage.ZH_HANS)
+        for language in UILanguage:
+            interface_text.use(language)
+            with self.subTest(language=language.value):
+                transcript = self.show_rows(TranslationRow(1, "trade", "Alpha", "ok", None, None, "Trade - City"))
+                marked = {kind: transcript.get(start, end)
+                          for start, end, _order, kind in self.panel.live_page.links()}
+                self.assertEqual(marked, {LinkKind.CHANNEL: "[Trade - City]", LinkKind.NAME: "Alpha"})
+
+    def test_pending_rows_are_clickable(self):
+        self.show_rows(TranslationRow(3, "whisper", "Gamma", None, "hello", None))
+        self.assertEqual([(target.order, target.kind) for target in self.targets()], [(3, LinkKind.NAME)])
+
+    def test_wrapped_names_give_one_target_per_line(self):
+        self.show_rows(TranslationRow(1, "say", "Wide" * 25, "收到。", None, None), geometry="320x260+300+300")
+        targets = self.targets()
+        self.assertGreater(len(targets), 1)
+        self.assertEqual(len({target.bounds.y for target in targets}), len(targets))
+
+    def test_scrolled_out_rows_have_no_targets(self):
+        self.show_rows(*(TranslationRow(order, "say", "Alpha", "收到。", None, None) for order in range(1, 61)))
+        orders = [target.order for target in self.targets()]
+        self.assertNotIn(1, orders)
+        self.assertIn(60, orders)
+
+    def test_scrolling_moves_whole_lines_and_reports_the_new_layout(self):
+        transcript = self.show_rows(*(TranslationRow(order, "say", "Alpha", "收到。", None, None)
+                                      for order in range(1, 61)))
+        transcript.yview("20.0")
+        self.root.update()
+        changes = []
+        self.panel.live_page.on_layout_changed = lambda: changes.append(1)
+        self.panel.live_page.scroll_lines(1)
+        self.root.update()
+        self.assertEqual(transcript.index("@0,0"), "21.0")
+        self.panel.live_page.scroll_lines(-3)
+        self.root.update()
+        self.assertEqual(transcript.index("@0,0"), "18.0")
+        self.assertTrue(changes)
+
+    def test_wheel_that_reaches_the_text_itself_scrolls_one_line_per_notch(self):
+        transcript = self.show_rows(*(TranslationRow(order, "say", "Alpha", "收到。", None, None)
+                                      for order in range(1, 61)))
+        transcript.yview("20.0")
+        self.root.update()
+        for delta, top in ((-120, "21.0"), (60, "21.0"), (60, "20.0")):
+            transcript.event_generate("<MouseWheel>", delta=delta)
+            self.root.update()
+            self.assertEqual(transcript.index("@0,0"), top)
+
+    def test_render_resize_and_scrollbar_report_layout_changes(self):
+        transcript = self.show_rows(*(TranslationRow(order, "say", "Alpha", "收到。", None, None)
+                                      for order in range(1, 61)))
+        changes = []
+        self.panel.live_page.on_layout_changed = lambda: changes.append(1)
+        for change in (self.panel.live_page.render, lambda: self.root.geometry("480x300"),
+                       lambda: transcript.yview_moveto(0)):
+            changes.clear()
+            change()
+            self.wait_until(lambda: changes)
+
+    def test_dragging_and_double_clicking_do_not_select_text(self):
+        transcript = self.show_rows(TranslationRow(1, "say", "Alpha", "收到。", None, None))
+        self.drag(transcript, 60, 0)
+        for _ in range(3):
+            transcript.event_generate("<ButtonPress-1>", x=20, y=15)
+            transcript.event_generate("<ButtonRelease-1>", x=20, y=15)
+        self.root.update()
+        self.assertEqual(transcript.tag_ranges("sel"), ())
 
     def waiting(self, order, text):
         return PendingTranslation(order, ChatMessage("say", "New", text, datetime.now(UTC)), ())

@@ -2,12 +2,14 @@ import unittest
 
 from azerlator import interface_text
 from azerlator.chat_source import CHANNELS
+from azerlator.game_chat_open import OpenOutcome
 from azerlator.game_paste import PasteOutcome
 from azerlator.languages import UILanguage
+from azerlator.panel_chat_open import open_message
 from azerlator.panel_header import view_name
 from azerlator.panel_reply_page import paste_message
 from azerlator.panel_state import View
-from azerlator.panel_text import channel_label
+from azerlator.panel_text import channel_label, text
 
 
 class PanelTextTests(unittest.TestCase):
@@ -34,6 +36,16 @@ class PanelTextTests(unittest.TestCase):
                 with self.subTest(language=language.value, outcome=outcome.name):
                     self.assertTrue(paste_message(outcome))
             self.assertIn("255", paste_message(PasteOutcome.TOO_LONG))
+
+    def test_open_messages_exist_in_every_language(self):
+        self.assertIsNone(open_message(OpenOutcome.OPENED))
+        for language in UILanguage:
+            interface_text.use(language)
+            for outcome in set(OpenOutcome) - {OpenOutcome.OPENED}:
+                with self.subTest(language=language.value, outcome=outcome.name):
+                    self.assertTrue(open_message(outcome))
+            self.assertIn(text.GAME_CHAT_SWITCH_LABEL, text.OPEN_SWITCH_OFF)
+            self.assertIn(text.VIEW_REPLY, text.OPEN_SWITCH_OFF)
 
     def test_every_channel_has_a_label_in_every_language(self):
         self.assertEqual(channel_label("party"), "小队")

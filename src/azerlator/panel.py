@@ -10,14 +10,18 @@ from azerlator import interface_text
 from azerlator.block_presence import Presence
 from azerlator.chat_source import ChatSource
 from azerlator.credentials import CredentialStore
+from azerlator.game_chat_open import Clipboard
 from azerlator.game_paste import GameWindow
 from azerlator.history import HistoryRecorder, HistoryStore
 from azerlator.languages import TargetLanguage, UILanguage, ui_language_from
+from azerlator.mouse_process import MouseProcess
 from azerlator.openai_client import QuotaExceeded
 from azerlator.panel_channel_menu import ChannelMenu
+from azerlator.panel_chat_open import ChatOpening
 from azerlator.panel_header import Header
 from azerlator.panel_jobs import TranslationJobs
 from azerlator.panel_live_page import LivePage
+from azerlator.panel_mouse import OverlayMouse
 from azerlator.panel_placement import (
     MIN_HEIGHT,
     MIN_WIDTH,
@@ -70,6 +74,8 @@ class Panel:
         block_reader: Callable[[Corner | None], BlockReading] | None = None,
         instance: InstanceLock | None = None,
         game_window_factory: Callable[[], GameWindow] | None = None,
+        clipboard_factory: Callable[[], Clipboard] | None = None,
+        mouse: MouseProcess | None = None,
         on_show_request: Callable[[], None] | None = None,
         on_quit_request: Callable[[], None] | None = None,
         on_service_request: Callable[[], None] | None = None,
@@ -119,6 +125,16 @@ class Panel:
         )
         self._configure_window()
         self._build(transcript_font, game_window_factory)
+        self.chat_opening = ChatOpening(
+            self.state, self.reply_page.paste_executor,
+            game_window_factory=game_window_factory,
+            clipboard_factory=clipboard_factory,
+            addon_version=lambda: self.settings_page.addon_version_seen,
+            other_busy=lambda: self.reply_page.paste_job is not None,
+            notify=self._notify,
+        )
+        self.overlay_mouse = OverlayMouse(root, self.live_page, self.state, mouse,
+                                          on_click=lambda click: self.chat_opening.request(click))
         root.update_idletasks()
         for window in (root, *(child for child in root.winfo_children() if isinstance(child, tk.Toplevel))):
             keep_inactive_on_click(window, str(window))
@@ -189,7 +205,8 @@ class Panel:
         self._pages = {view: tk.Frame(body, bg=PARCHMENT) for view in View}
         self.live_page.build(self._pages[View.LIVE])
         self.reply_page = ReplyPage(root, self._saved, self.jobs, self._kai, game_window_factory=game_window_factory,
-                                    notify=self._notify, update_controls=self._update_controls)
+                                    notify=self._notify, update_controls=self._update_controls,
+                                    other_busy=lambda: self.chat_opening.job is not None)
         self._viewports[self._pages[View.REPLY]] = scrolling_form(self._pages[View.REPLY], self.reply_page.build)
         self.settings_page = SettingsPage(
             root, self._saved, self.jobs, self._kai, self._whispers,
@@ -242,11 +259,14 @@ class Panel:
             self.header.window.withdraw()
             self.settings_page.close_popups()
             self.live_page.sync_backdrop()
+            self.overlay_mouse.sync()
             return
         keep_inactive_on_click(root, str(root))
         self.placement.remember_bounds()
         self.header.follow_root()
         self.live_page.sync_backdrop()
+        self.overlay_mouse.sync()
+        self.overlay_mouse.layout_changed()
 
     def _close_menus(self) -> None:
         self.channel_menu.close()
@@ -269,6 +289,7 @@ class Panel:
             self.reply_page.draft.focus_set()
         self._update_controls()
         self.live_page.sync_backdrop()
+        self.overlay_mouse.sync()
 
     def _notify(self, text: str, seconds: float) -> None:
         self._notice = (text, monotonic() + seconds)
@@ -368,6 +389,7 @@ class Panel:
 
         result_changed = jobs.collect_results()
         self.reply_page.collect_paste()
+        self.chat_opening.collect()
         jobs.start_pending_reply()
         jobs.start_live_translations(self._capture_available)
         pending = jobs.live.pending_items() if jobs.live is not None else ()
@@ -418,11 +440,9 @@ class Panel:
             status = text.LIMIT_REACHED_STATUS
         elif unusable:
             status = self._unusable_status()
-        elif self.state.view == View.LIVE:
-            status = ""
-        elif loading:
+        elif loading and self.state.view != View.LIVE:
             status = text.LOADING_MODELS
-        elif replying:
+        elif replying and self.state.view != View.LIVE:
             status = text.TRANSLATING_DRAFT
         elif self._notice[1] > monotonic():
             status = self._notice[0]
@@ -453,6 +473,7 @@ class Panel:
 
     def shutdown(self) -> None:
         self.settings_page.close_popups()
+        self.overlay_mouse.shutdown()
         self.placement.save_window()
         self.state.live_enabled = False
         self.jobs.apply_policy()

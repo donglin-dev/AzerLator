@@ -104,6 +104,10 @@ class SettingsPage:
         addon_version.configure(textvariable=self.addon_version_text)
         addon_version.pack(fill="x")
 
+    @property
+    def addon_version_seen(self) -> tuple[int, int, int] | None:
+        return self._addon_version_seen
+
     def show_addon_version(self, reading: BlockReading, state: Presence) -> None:
         if reading.snapshot is not None:
             self._addon_version_seen = reading.snapshot.addon_version

@@ -210,6 +210,69 @@ PASTE_CHAT_NOT_OPENED = Text(
     "Could not open the chat box. Press Enter yourself, then Ctrl+V",
 )
 
+OPEN_SWITCH_OFF = Text(
+    "在「写英文回复」页打开「自动操作游戏聊天框」后，点名字或频道可以打开游戏聊天框",
+    "在「寫英文回覆」頁打開「自動操作遊戲聊天框」後，點名字或頻道可以打開遊戲聊天框",
+    "「英語で返信」ページで「ゲームのチャット欄を自動で操作する」をオンにすると、名前やチャンネルのクリックでゲームのチャット欄を開けます",
+    "Turn on “Operate the game chat box automatically” on the “Reply” page to open the game chat box by clicking "
+    "a name or channel",
+)
+OPEN_NO_ORIGIN = Text(
+    "这一行不能打开游戏聊天框",
+    "這一行不能打開遊戲聊天框",
+    "この行からはゲームのチャット欄を開けません",
+    "This line cannot open the game chat box",
+)
+OPEN_ADDON_TOO_OLD = Text(
+    "游戏里的色块版本较旧，请在主窗口更新色块后再点名字",
+    "遊戲裡的色塊版本較舊，請在主視窗更新色塊後再點名字",
+    "ゲーム内のカラーブロックのバージョンが古いため、メインウィンドウで更新してからクリックしてください",
+    "The color block in the game is an older version. Update it in the main window, then click again",
+)
+OPEN_NO_GAME_WINDOW = Text(
+    "未找到游戏窗口", "找不到遊戲視窗", "ゲームのウィンドウが見つかりません", "The game window was not found",
+)
+OPEN_FOREGROUND_FAILED = Text(
+    "没能切回游戏，请在游戏里自己打开聊天框",
+    "無法切回遊戲，請在遊戲裡自己打開聊天框",
+    "ゲームに戻れませんでした。ゲーム内で自分でチャット欄を開いてください",
+    "Could not switch back to the game. Open the chat box in the game yourself",
+)
+OPEN_OTHER_INPUT = Text(
+    "游戏里有其他输入框在输入，没有打开聊天框",
+    "遊戲裡有其他輸入框正在輸入，沒有打開聊天框",
+    "ゲーム内の別の入力欄が使用中のため、チャット欄は開いていません",
+    "Another input box is active in the game. The chat box was not opened",
+)
+OPEN_STATE_UNKNOWN = Text(
+    "读不到游戏聊天框的状态，没有打开聊天框",
+    "讀不到遊戲聊天框的狀態，沒有打開聊天框",
+    "ゲームのチャット欄の状態を読み取れないため、チャット欄は開いていません",
+    "Could not read the state of the game chat box, so it was not opened",
+)
+OPEN_CHAT_NOT_CLEARED = Text(
+    "没能清空游戏聊天框，请按 Esc 后再点",
+    "無法清空遊戲聊天框，請按 Esc 後再點",
+    "ゲームのチャット欄を空にできませんでした。Esc を押してからもう一度クリックしてください",
+    "Could not clear the game chat box. Press Esc, then click again",
+)
+OPEN_CHAT_NOT_OPENED = Text(
+    "没能打开游戏聊天框", "無法打開遊戲聊天框", "ゲームのチャット欄を開けませんでした",
+    "Could not open the game chat box",
+)
+OPEN_CLIPBOARD_FAILED = Text(
+    "剪贴板被其他程序占用，没有打开聊天框",
+    "剪貼簿被其他程式占用，沒有打開聊天框",
+    "クリップボードがほかのプログラムに使われているため、チャット欄は開いていません",
+    "Another program is using the clipboard. The chat box was not opened",
+)
+OPEN_PASTE_NOT_SEEN = Text(
+    "没能把命令粘贴进游戏聊天框",
+    "無法把指令貼進遊戲聊天框",
+    "コマンドをゲームのチャット欄に貼り付けられませんでした",
+    "Could not paste the command into the game chat box",
+)
+
 LIVE_HEADING = Text("实时翻译", "即時翻譯", "リアルタイム翻訳", "Live translation")
 LIVE_SWITCH = Text("开启", "開啟", "オン", "On")
 PRIVACY_NOTE = Text(

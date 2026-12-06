@@ -38,6 +38,7 @@ class ReplyPage:
         game_window_factory: Callable[[], GameWindow] | None,
         notify: Callable[[str, float], None],
         update_controls: Callable[[], None],
+        other_busy: Callable[[], bool] = lambda: False,
     ) -> None:
         self._root = root
         self._saved = saved
@@ -47,6 +48,7 @@ class ReplyPage:
         self.game_window_factory = game_window_factory
         self._notify = notify
         self._update_controls = update_controls
+        self._other_busy = other_busy
         self.paste_job: Future[PasteOutcome] | None = None
         self.paste_executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="azerlator-paste")
         self._copied = False
@@ -119,7 +121,7 @@ class ReplyPage:
         self._copied = True
         if len(reply) > MAX_CHAT_LENGTH:
             self._show_paste_outcome(PasteOutcome.TOO_LONG)
-        elif not self._state.settings.automate_game_chat:
+        elif not self._state.settings.automate_game_chat or self._other_busy():
             self._show_paste_outcome(PasteOutcome.AUTO_PASTE_OFF)
         elif self.game_window_factory is not None:
             factory = self.game_window_factory
