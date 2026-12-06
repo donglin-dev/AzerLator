@@ -10,6 +10,8 @@ from azerlator.languages import TargetLanguage, UILanguage
 FONT_FILE = Path(__file__).with_name("fonts") / "NotoSansSC-VF.ttf"
 LIVE_FAMILY = "Noto Sans SC Medium"
 LIVE_POINTS = 10.5
+LIVE_TEXT_POINTS = {"standard": LIVE_POINTS, "large": 13.0}
+FALLBACK_POINTS = 10
 UI_FAMILY = "Microsoft YaHei UI"
 UI_FAMILIES = {
     UILanguage.ZH_HANS: ("Microsoft YaHei UI",),
@@ -44,15 +46,16 @@ def register_private_font(path: Path) -> bool:
 
 def live_font(
     root: tk.Misc, *, registered: bool, target: TargetLanguage = TargetLanguage.ZH_HANS,
+    points: float = LIVE_POINTS,
 ) -> tuple[str, int] | tuple[str, int, str]:
     installed = set(font.families(root))
-    pixels = -round(LIVE_POINTS * float(root.tk.call("tk", "scaling")))
+    pixels = -round(points * float(root.tk.call("tk", "scaling")))
     system = SYSTEM_LIVE_FAMILIES.get(target)
     if system is not None and system[0] in installed:
         return system[0], pixels, system[1]
     if registered or LIVE_FAMILY in installed:
         return LIVE_FAMILY, pixels
-    return UI_FAMILY, 10
+    return UI_FAMILY, round(FALLBACK_POINTS * points / LIVE_POINTS)
 
 
 def ui_family(root: tk.Misc) -> str:

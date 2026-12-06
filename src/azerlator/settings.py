@@ -22,9 +22,11 @@ logger = logging.getLogger(__name__)
 SELECTABLE_CHANNELS = tuple(channel for channel in CHANNEL_CODES.values() if channel not in WHISPER_CHANNELS)
 NESTED_FIELDS = frozenset({
     "window", "live_channels", "live_channel_names", "backdrop_alpha", "daily_token_limit", "history_days",
+    "live_text_size",
 })
 BACKDROP_LEVELS = (0.0, 0.1, 0.2, 0.25, 0.3, 0.4, 0.6, 0.8, 1.0)
 DEFAULT_BACKDROP_ALPHA = 0.25
+LIVE_TEXT_SIZES = ("standard", "large")
 RETENTION_CHOICES = (7, 30, 90)
 DEFAULT_RETENTION = 30
 
@@ -48,6 +50,7 @@ class Settings:
     save_history: bool = False
     history_whispers: bool = False
     history_days: int = DEFAULT_RETENTION
+    live_text_size: str = LIVE_TEXT_SIZES[0]
 
     def available_model(self, options: Iterable[ModelOption]) -> str:
         return self.model_id if any(option.id == self.model_id for option in options) else ""
@@ -87,6 +90,7 @@ class SettingsStore:
             backdrop_alpha=backdrop_alpha_from_json(data.get("backdrop_alpha")),
             daily_token_limit=token_limit_from_json(data.get("daily_token_limit")),
             history_days=retention_from_json(data.get("history_days")),
+            live_text_size=live_text_size_from_json(data.get("live_text_size")),
         ), True
 
     def save(self, settings: Settings) -> None:
@@ -148,6 +152,10 @@ def backdrop_alpha_from_json(value: object) -> float:
     if isinstance(value, bool) or not isinstance(value, int | float) or float(value) not in BACKDROP_LEVELS:
         return DEFAULT_BACKDROP_ALPHA
     return float(value)
+
+
+def live_text_size_from_json(value: object) -> str:
+    return value if isinstance(value, str) and value in LIVE_TEXT_SIZES else LIVE_TEXT_SIZES[0]
 
 
 def retention_from_json(value: object) -> int:

@@ -347,6 +347,23 @@ class BackdropSettingTests(unittest.TestCase):
                     self.assertEqual(store.load().backdrop_alpha, level)
 
 
+class LiveTextSizeTests(unittest.TestCase):
+    def test_text_size_defaults_to_standard_and_rejects_unknown_values(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = SettingsStore(Path(directory))
+            self.assertEqual(store.load().live_text_size, "standard")
+            for content in ('{"model_id":"gpt-6-luna"}', '{"live_text_size":"huge"}', '{"live_text_size":1}',
+                            '{"live_text_size":["large"]}'):
+                with self.subTest(content=content):
+                    store.path.write_text(content, encoding="utf-8")
+                    self.assertEqual(store.load().live_text_size, "standard")
+
+    def test_text_size_round_trips(self):
+        with tempfile.TemporaryDirectory() as directory:
+            SettingsStore(Path(directory)).save(Settings(live_text_size="large"))
+            self.assertEqual(SettingsStore(Path(directory)).load().live_text_size, "large")
+
+
 class DailyTokenLimitTests(unittest.TestCase):
     def test_no_limit_by_default_and_for_bad_values(self):
         contents = ('{"model_id":"gpt-6-luna"}', '{"daily_token_limit":"5000"}', '{"daily_token_limit":true}',

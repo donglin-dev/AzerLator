@@ -9,13 +9,12 @@ from azerlator.panel_jobs import TranslationJobs
 from azerlator.panel_saved_settings import SavedSettings
 from azerlator.panel_text import text
 from azerlator.panel_widgets import (
-    OutsidePressWatch,
+    ChoiceMenu,
     heading,
     label,
     note,
-    popup,
 )
-from azerlator.settings import BACKDROP_LEVELS, DEFAULT_BACKDROP_ALPHA
+from azerlator.settings import BACKDROP_LEVELS, DEFAULT_BACKDROP_ALPHA, LIVE_TEXT_SIZES
 from azerlator.theme import PARCHMENT
 from azerlator.wow_capture import BlockReading
 
@@ -30,6 +29,7 @@ class SettingsPage:
         open_main_window: Callable[[], None],
         render_transcript: Callable[..., None],
         set_backdrop_alpha: Callable[[float], None],
+        set_text_size: Callable[[str], None],
         notify: Callable[[str, float], None],
         update_controls: Callable[[], None],
     ) -> None:
@@ -44,6 +44,7 @@ class SettingsPage:
         self._open_main_window = open_main_window
         self._render_transcript = render_transcript
         self._set_backdrop_alpha = set_backdrop_alpha
+        self._set_text_size = set_text_size
         self._notify = notify
         self._update_controls = update_controls
         self._addon_version_seen: tuple[int, int, int] | None = None
@@ -72,10 +73,23 @@ class SettingsPage:
         backdrop_row = tk.Frame(page, bg=PARCHMENT)
         backdrop_row.pack(fill="x", pady=(6, 0))
         label(backdrop_row, text.BACKDROP_LABEL).pack(side="left", padx=(0, 8))
-        self.backdrop_button = ttk.Button(backdrop_row, command=self._toggle_backdrop_menu)
+        backdrop = self._backdrop = ChoiceMenu(self._root, backdrop_row, text.BACKDROP_MENU_TITLE,
+                                               [backdrop_label(level) for level in BACKDROP_LEVELS],
+                                               self._choose_backdrop)
+        self.backdrop_button, self.backdrop_menu, self.backdrop_items = backdrop.button, backdrop.menu, backdrop.items
         self.backdrop_button.pack(side="left")
+        self._show_backdrop_level()
         note(page, text.BACKDROP_NOTE).pack(fill="x", pady=(2, 0))
-        self._build_backdrop_menu()
+        size_row = tk.Frame(page, bg=PARCHMENT)
+        size_row.pack(fill="x", pady=(6, 0))
+        label(size_row, text.TEXT_SIZE_LABEL).pack(side="left", padx=(0, 8))
+        size = self._text_size = ChoiceMenu(self._root, size_row, text.TEXT_SIZE_MENU_TITLE,
+                                            [text_size_label(name) for name in LIVE_TEXT_SIZES],
+                                            self._choose_text_size)
+        self.text_size_button, self.text_size_menu, self.text_size_items = size.button, size.menu, size.items
+        self.text_size_button.pack(side="left")
+        self._show_text_size()
+        note(page, text.TEXT_SIZE_NOTE).pack(fill="x", pady=(2, 0))
         clear_row = tk.Frame(page, bg=PARCHMENT)
         clear_row.pack(fill="x", pady=(6, 0))
         ttk.Button(clear_row, text=text.CLEAR_BUTTON, command=self.clear_live).pack(side="right")
@@ -123,50 +137,32 @@ class SettingsPage:
         self.addon_version_text.set(text.ADDON_VERSION_LINE.format(described))
 
     def close_popups(self) -> None:
-        self._close_backdrop_menu()
-
-    def _build_backdrop_menu(self) -> None:
-        menu, content = popup(self._root, text.BACKDROP_MENU_TITLE)
-        self.backdrop_menu = menu
-        self._backdrop_level = tk.IntVar(menu)
-        self.backdrop_items = [ttk.Radiobutton(content, text=backdrop_label(level), value=index,
-                                               variable=self._backdrop_level, command=self._choose_backdrop)
-                               for index, level in enumerate(BACKDROP_LEVELS)]
-        for item in self.backdrop_items:
-            item.pack(anchor="w")
-        self._backdrop_watch = OutsidePressWatch(self._root, (menu, self.backdrop_button), self._close_backdrop_menu)
-        self._show_backdrop_level()
+        self._backdrop.close()
+        self._text_size.close()
 
     def _show_backdrop_level(self) -> None:
-        level = self._state.settings.backdrop_alpha
-        self._backdrop_level.set(BACKDROP_LEVELS.index(level))
-        self.backdrop_button.configure(text=f"{backdrop_label(level)} ▾")
+        self._backdrop.show(BACKDROP_LEVELS.index(self._state.settings.backdrop_alpha))
 
-    def _toggle_backdrop_menu(self) -> None:
-        menu = self.backdrop_menu
-        if menu.state() != "withdrawn":
-            self._close_backdrop_menu()
-            return
-        button = self.backdrop_button
-        menu.geometry(f"+{button.winfo_rootx()}+{button.winfo_rooty() + button.winfo_height()}")
-        menu.deiconify()
-        menu.lift()
-        self._backdrop_watch.start()
-
-    def _close_backdrop_menu(self) -> None:
-        self._backdrop_watch.stop()
-        if self.backdrop_menu.state() != "withdrawn":
-            self.backdrop_menu.withdraw()
-
-    def _choose_backdrop(self) -> None:
-        level = BACKDROP_LEVELS[self._backdrop_level.get()]
-        self._close_backdrop_menu()
+    def _choose_backdrop(self, index: int) -> None:
+        level = BACKDROP_LEVELS[index]
         saved = self._saved.persist(backdrop_alpha=level)
         self._show_backdrop_level()
-        if not saved:
+        if saved:
+            self._set_backdrop_alpha(level)
+        else:
             self._update_controls()
-            return
-        self._set_backdrop_alpha(level)
+
+    def _show_text_size(self) -> None:
+        self._text_size.show(LIVE_TEXT_SIZES.index(self._state.settings.live_text_size))
+
+    def _choose_text_size(self, index: int) -> None:
+        size = LIVE_TEXT_SIZES[index]
+        saved = self._saved.persist(live_text_size=size)
+        self._show_text_size()
+        if saved:
+            self._set_text_size(size)
+        else:
+            self._update_controls()
 
     def toggle_original(self) -> None:
         if not self._saved.persist(show_original=self.original.get()):
@@ -196,6 +192,10 @@ class SettingsPage:
         self.live_on.set(self._state.live_enabled)
         self.live_button.state(["!disabled" if ready and not self._state.pause_reason
                                 and self._jobs.model_job is None else "disabled"])
+
+
+def text_size_label(size: str) -> str:
+    return getattr(text, "TEXT_SIZE_" + size.upper())
 
 
 def backdrop_label(level: float) -> str:

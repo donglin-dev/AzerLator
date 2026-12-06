@@ -367,6 +367,29 @@ class PanelLivePageTests(PanelCase):
             change()
             self.wait_until(lambda: changes)
 
+    def test_text_size_change_keeps_the_reading_position(self):
+        transcript = self.show_rows(*(TranslationRow(order, "say", "Alpha", "收到。", "Hello", None)
+                                      for order in range(1, 61)))
+        family, pixels = transcript.cget("font").rsplit(" ", 1)
+        larger = (family.strip("{}"), int(pixels) - 6)
+        for top in ("41.0", None):
+            if top is None:
+                transcript.yview("end")
+            else:
+                transcript.yview(top)
+            self.root.update()
+            changes = []
+            self.panel.live_page.on_layout_changed = lambda seen=changes: seen.append(1)
+            self.panel.live_page.set_message_font(larger)
+            self.root.update()
+            with self.subTest(top=top):
+                if top is None:
+                    self.assertEqual(transcript.yview()[1], 1)
+                else:
+                    self.assertEqual(transcript.index("@0,0"), top)
+                self.assertTrue(changes)
+            larger = (larger[0], larger[1] - 4)
+
     def test_dragging_and_double_clicking_do_not_select_text(self):
         transcript = self.show_rows(TranslationRow(1, "say", "Alpha", "收到。", None, None))
         self.drag(transcript, 60, 0)

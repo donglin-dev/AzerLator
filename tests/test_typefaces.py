@@ -8,6 +8,7 @@ from azerlator.languages import TargetLanguage, UILanguage
 from azerlator.typefaces import (
     FONT_FILE,
     LIVE_FAMILY,
+    LIVE_TEXT_POINTS,
     kai_family,
     live_font,
     register_private_font,
@@ -61,6 +62,15 @@ class TypefaceTests(TkCase):
         for target, font in expected.items():
             with self.subTest(target=target.value), patch.object(typefaces.font, "families", return_value=installed):
                 self.assertEqual(live_font(self.root, registered=True, target=target), font)
+
+    def test_live_font_scales_with_points(self):
+        pixels = -round(13.0 * float(self.root.tk.call("tk", "scaling")))
+        self.assertEqual(LIVE_TEXT_POINTS, {"standard": 10.5, "large": 13.0})
+        self.assertEqual(live_font(self.root, registered=True, points=13.0), (LIVE_FAMILY, pixels))
+        with patch.object(typefaces.font, "families", return_value=("Microsoft JhengHei UI",)):
+            self.assertEqual(live_font(self.root, registered=True, target=TargetLanguage.ZH_HANT, points=13.0),
+                             ("Microsoft JhengHei UI", pixels, "bold"))
+            self.assertEqual(live_font(self.root, registered=False, points=13.0), ("Microsoft YaHei UI", 12))
 
     def test_live_font_without_the_system_family_uses_the_bundled_one(self):
         scaling = float(self.root.tk.call("tk", "scaling"))

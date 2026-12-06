@@ -1,6 +1,6 @@
 import tkinter as tk
 from collections.abc import Iterator
-from tkinter import font, ttk
+from tkinter import ttk
 
 from azerlator.game_chat_open import CLICKABLE_CHANNELS
 from azerlator.overlay_mouse import ClickTarget, LinkKind, wheel_lines
@@ -23,16 +23,20 @@ from azerlator.window_placement import WindowBounds
 
 SCROLL_REVEAL_DISTANCE = 24
 
+type LiveFont = tuple[str, int] | tuple[str, int, str]
+
 
 def ignore_layout_change() -> None:
     return None
 
 
 class LivePage:
-    def __init__(self, root: tk.Tk, state: PanelState, live_font: font.Font) -> None:
+    def __init__(self, root: tk.Tk, state: PanelState, message_font: LiveFont,
+                 detail_font: LiveFont) -> None:
         self._root = root
         self._state = state
-        self._live_font = live_font
+        self._message_font = message_font
+        self._detail_font = detail_font
         self._row_starts: list[tuple[int, str]] = []
         self._links: list[tuple[str, str, int, LinkKind]] = []
         self._pending_wheel = 0
@@ -64,12 +68,12 @@ class LivePage:
         scrollbar.configure(command=self.transcript.yview)
         scrollbar.bind("<ButtonPress-1>", lambda _event: self._set_scrollbar_dragging(True))
         scrollbar.bind("<ButtonRelease-1>", lambda _event: self._set_scrollbar_dragging(False))
-        self.transcript.configure(font=self._live_font)
+        self.transcript.configure(font=self._detail_font)
         for channel, color in CHANNEL_COLORS.items():
             self.transcript.tag_configure(f"channel:{channel}", foreground=color, wrap="char")
         self.transcript.tag_configure("waiting", foreground=LIVE_WAITING, wrap="char")
         self.transcript.tag_configure("detail", foreground=LIVE_DETAIL)
-        self.transcript.tag_configure("message", spacing1=4)
+        self.transcript.tag_configure("message", spacing1=4, font=self._message_font)
 
     def _view_moved(self, first: str, last: str) -> None:
         self._scrollbar.set(first, last)
@@ -187,9 +191,24 @@ class LivePage:
         else:
             self.transcript.yview(f"{row[1]} + {offset if row[0] == order else 0} chars")
 
+    def _position(self) -> tuple[int, int] | None:
+        return None if self.transcript.yview()[1] == 1 else self._reading_anchor()
+
+    def _return_to(self, position: tuple[int, int] | None) -> None:
+        if position is None:
+            self.transcript.see("end")
+        else:
+            self._restore_anchor(position)
+
+    def set_message_font(self, message_font: LiveFont) -> None:
+        position = self._position()
+        self.transcript.tag_configure("message", font=message_font)
+        self._return_to(position)
+        self.on_layout_changed()
+
     def render(self, *, follow_latest: bool = False) -> None:
         output = self.transcript
-        anchor = None if follow_latest or output.yview()[1] == 1 else self._reading_anchor()
+        position = None if follow_latest else self._position()
         output.configure(state="normal")
         output.delete("1.0", "end")
         self._row_starts = []
@@ -205,10 +224,7 @@ class LivePage:
                 if detail:
                     output.insert("end", "\n", ())
                     output.insert("end", detail, "detail")
-        if anchor is None:
-            output.see("end")
-        else:
-            self._restore_anchor(anchor)
+        self._return_to(position)
         output.configure(state="disabled")
         self.sync_backdrop()
         self.on_layout_changed()

@@ -1,5 +1,5 @@
 import tkinter as tk
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from tkinter import ttk
 
 from azerlator.theme import (
@@ -188,3 +188,40 @@ class OutsidePressWatch:
         return any(widget.winfo_rootx() <= x < widget.winfo_rootx() + widget.winfo_width()
                    and widget.winfo_rooty() <= y < widget.winfo_rooty() + widget.winfo_height()
                    for widget in self._windows)
+
+
+class ChoiceMenu:
+    def __init__(self, root: tk.Tk, parent: tk.Misc, title: str, labels: Sequence[str],
+                 on_choose: Callable[[int], None]) -> None:
+        self._on_choose = on_choose
+        self.button = ttk.Button(parent, command=self.toggle)
+        self.menu, content = popup(root, title)
+        self._chosen = tk.IntVar(self.menu)
+        self.items = [ttk.Radiobutton(content, text=name, value=index, variable=self._chosen, command=self._choose)
+                      for index, name in enumerate(labels)]
+        for item in self.items:
+            item.pack(anchor="w")
+        self._watch = OutsidePressWatch(root, (self.menu, self.button), self.close)
+
+    def show(self, index: int) -> None:
+        self._chosen.set(index)
+        self.button.configure(text=f"{self.items[index].cget('text')} ▾")
+
+    def toggle(self) -> None:
+        if self.menu.state() != "withdrawn":
+            self.close()
+            return
+        button = self.button
+        self.menu.geometry(f"+{button.winfo_rootx()}+{button.winfo_rooty() + button.winfo_height()}")
+        self.menu.deiconify()
+        self.menu.lift()
+        self._watch.start()
+
+    def close(self) -> None:
+        self._watch.stop()
+        if self.menu.state() != "withdrawn":
+            self.menu.withdraw()
+
+    def _choose(self) -> None:
+        self.close()
+        self._on_choose(self._chosen.get())

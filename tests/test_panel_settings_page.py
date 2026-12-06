@@ -119,6 +119,65 @@ class PanelSettingsPageTests(PanelCase):
         self.assertEqual(order[order.index(row) + 1].cget("text"),
                          "在实时翻译的文字后面垫一层半透明黑底，游戏画面较亮时文字更容易看清。")
 
+    def choose_text_size(self, label):
+        self.panel._show_view(View.SETTINGS)
+        self.root.deiconify()
+        self.root.update()
+        page = self.panel.settings_page
+        page.text_size_button.invoke()
+        self.root.update()
+        self.assertTrue(page.text_size_menu.winfo_ismapped())
+        item, = (item for item in page.text_size_items if item.cget("text") == label)
+        item.invoke()
+        self.root.update()
+        self.assertFalse(page.text_size_menu.winfo_ismapped())
+
+    def font_pixels(self, index):
+        transcript = self.panel.live_page.transcript
+        fonts = [transcript.tag_cget(tag, "font") for tag in transcript.tag_names(index)]
+        chosen = next((str(value) for value in reversed(fonts) if str(value)), transcript.cget("font"))
+        return int(self.root.tk.splitlist(chosen)[1])
+
+    def message_pixels(self):
+        return int(self.root.tk.splitlist(self.panel.live_page.transcript.tag_cget("message", "font"))[1])
+
+    def pixels(self, points):
+        return -round(points * float(self.root.tk.call("tk", "scaling")))
+
+    def test_text_size_picker_lists_two_sizes_after_backdrop(self):
+        page = self.panel.settings_page
+        self.assertEqual([item.cget("text") for item in page.text_size_items], ["标准", "大"])
+        self.assertEqual(page.text_size_button.cget("text"), "标准 ▾")
+        row = page.text_size_button.master
+        self.assertIn("字号", self.texts(row.winfo_children()))
+        order = row.master.pack_slaves()
+        self.assertEqual(order.index(row), order.index(page.backdrop_button.master) + 2)
+        self.assertEqual(order[order.index(row) + 1].cget("text"),
+                         "「大」放大频道、名字和译文，原文和术语解释保持原来的大小。")
+
+    def test_choosing_large_enlarges_first_lines_only_and_is_saved(self):
+        self.show_live_rows(list(self.sample_rows()))
+        self.assertEqual([self.font_pixels(f"{line}.0") for line in (1, 2, 3)], [self.pixels(10.5)] * 3)
+        self.choose_text_size("大")
+        self.assertEqual(self.saved_settings()["live_text_size"], "large")
+        self.assertEqual(self.panel.settings_page.text_size_button.cget("text"), "大 ▾")
+        self.assertEqual([self.font_pixels(index) for index in ("1.0", "1.end-1c", "2.0", "3.0", "4.0", "4.end-1c", "5.0")],
+                         [self.pixels(points) for points in (13, 13, 10.5, 10.5, 13, 13, 10.5)])
+        self.choose_text_size("标准")
+        self.assertEqual(self.font_pixels("1.0"), self.pixels(10.5))
+
+    def test_text_size_that_cannot_be_saved_is_not_applied(self):
+        with patch.object(SettingsStore, "save", side_effect=OSError):
+            self.choose_text_size("大")
+        self.assertEqual(self.panel.settings_page.text_size_button.cget("text"), "标准 ▾")
+        self.assertEqual(self.message_pixels(), self.pixels(10.5))
+
+    def test_saved_text_size_is_used_after_restart(self):
+        self.choose_text_size("大")
+        self.reopen()
+        self.assertEqual(self.panel.settings_page.text_size_button.cget("text"), "大 ▾")
+        self.assertEqual(self.message_pixels(), self.pixels(13))
+
     def test_opening_the_backdrop_picker_does_not_take_the_keyboard(self):
         forced = self.enterContext(patch.object(tk.Misc, "focus_force", autospec=True))
         self.panel._show_view(View.SETTINGS)

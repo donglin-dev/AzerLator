@@ -6,6 +6,7 @@ HEADER_TITLE = Text("AzerLator 页签", "AzerLator 頁籤", "AzerLator タブ", 
 BACKDROP_MENU_TITLE = Text(
     "AzerLator 文字暗底", "AzerLator 文字暗底", "AzerLator 文字の背景", "AzerLator text backdrop",
 )
+TEXT_SIZE_MENU_TITLE = Text("AzerLator 字号", "AzerLator 字型大小", "AzerLator 文字サイズ", "AzerLator text size")
 CHANNEL_MENU_TITLE = Text("AzerLator 频道", "AzerLator 頻道", "AzerLator チャンネル", "AzerLator channels")
 
 VIEW_LIVE = Text("实时翻译", "即時翻譯", "リアルタイム翻訳", "Live")
@@ -304,6 +305,15 @@ BACKDROP_NOTE = Text(
 )
 BACKDROP_OFF = Text("关闭", "關閉", "オフ", "Off")
 BACKDROP_DEFAULT_LEVEL = Text("{:.2f}（默认）", "{:.2f}（預設）", "{:.2f}（既定）", "{:.2f} (default)")
+TEXT_SIZE_LABEL = Text("字号", "字型大小", "文字サイズ", "Text size")
+TEXT_SIZE_STANDARD = Text("标准", "標準", "標準", "Standard")
+TEXT_SIZE_LARGE = Text("大", "大", "大", "Large")
+TEXT_SIZE_NOTE = Text(
+    "「大」放大频道、名字和译文，原文和术语解释保持原来的大小。",
+    "「大」會放大頻道、名字和譯文，原文和術語解釋維持原來的大小。",
+    "「大」にすると、チャンネル、名前、訳文が大きくなります。原文と用語の説明の大きさは変わりません。",
+    "“Large” enlarges the channel, name and translation. The original text and term explanations keep their size.",
+)
 CLEAR_BUTTON = Text(
     "清空实时翻译记录", "清空即時翻譯記錄", "リアルタイム翻訳の記録を消去", "Clear live translations",
 )

@@ -2,7 +2,7 @@ import logging
 import tkinter as tk
 from collections.abc import Callable
 from time import monotonic
-from tkinter import font, ttk
+from tkinter import ttk
 
 import httpx
 
@@ -20,7 +20,7 @@ from azerlator.panel_channel_menu import ChannelMenu
 from azerlator.panel_chat_open import ChatOpening
 from azerlator.panel_header import Header
 from azerlator.panel_jobs import TranslationJobs
-from azerlator.panel_live_page import LivePage
+from azerlator.panel_live_page import LiveFont, LivePage
 from azerlator.panel_mouse import OverlayMouse
 from azerlator.panel_placement import (
     MIN_HEIGHT,
@@ -37,7 +37,7 @@ from azerlator.panel_style import StyleControl
 from azerlator.panel_text import text
 from azerlator.panel_usage import UsageControl
 from azerlator.panel_widgets import corner, ignore_close_request, scrolling_form
-from azerlator.settings import SettingsStore
+from azerlator.settings import LIVE_TEXT_SIZES, SettingsStore
 from azerlator.single_instance import InstanceLock
 from azerlator.theme import (
     ALERT,
@@ -51,7 +51,13 @@ from azerlator.theme import (
     UI_FONT,
     ensure_styles,
 )
-from azerlator.typefaces import FONT_FILE, kai_family, live_font, register_private_font
+from azerlator.typefaces import (
+    FONT_FILE,
+    LIVE_TEXT_POINTS,
+    kai_family,
+    live_font,
+    register_private_font,
+)
 from azerlator.usage import UsageLedger, UsageStore
 from azerlator.window_activation import (
     foreground_window,
@@ -118,13 +124,12 @@ class Panel:
             hide_companions=self._hide_companions,
             menu_bounds=lambda: self.channel_menu.bounds(),
         )
+        self._font_target = self.state.target_language
         self._status = tk.StringVar(root)
         self._whispers = tk.BooleanVar(root)
-        transcript_font = live_font(
-            root, registered=register_private_font(FONT_FILE), target=self.state.target_language,
-        )
+        self._font_registered = register_private_font(FONT_FILE)
         self._configure_window()
-        self._build(transcript_font, game_window_factory)
+        self._build(game_window_factory)
         self.chat_opening = ChatOpening(
             self.state, self.reply_page.paste_executor,
             game_window_factory=game_window_factory,
@@ -157,6 +162,10 @@ class Panel:
     def choose_target_language(self, language: TargetLanguage) -> bool:
         return self._saved.persist(target_language=language.value)
 
+    def _live_font(self, size: str) -> LiveFont:
+        return live_font(self.root, registered=self._font_registered, target=self._font_target,
+                         points=LIVE_TEXT_POINTS[size])
+
     def _configure_window(self) -> None:
         root = self.root
         if self._block_reader is not None:
@@ -175,9 +184,10 @@ class Panel:
         self._kai = kai_family(root)
         self._images = ensure_styles(root, kai=self._kai)
 
-    def _build(self, transcript_font: font.Font, game_window_factory: Callable[[], GameWindow] | None) -> None:
+    def _build(self, game_window_factory: Callable[[], GameWindow] | None) -> None:
         root = self.root
-        self.live_page = LivePage(root, self.state, transcript_font)
+        self.live_page = LivePage(root, self.state, self._live_font(self.state.settings.live_text_size),
+                                  self._live_font(LIVE_TEXT_SIZES[0]))
         self.header = Header(root, self.state, bind_drag=self.placement.bind_drag, show_view=self._show_view,
                              toggle_live=self._toggle_live_from_header)
         root.bind("<Map>", self._sync_header)
@@ -215,6 +225,7 @@ class Panel:
             open_main_window=self._open_main_window,
             render_transcript=self.live_page.render,
             set_backdrop_alpha=self.live_page.set_backdrop_alpha,
+            set_text_size=lambda size: self.live_page.set_message_font(self._live_font(size)),
             notify=self._notify,
             update_controls=self._update_controls,
         )
