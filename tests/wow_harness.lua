@@ -1,4 +1,5 @@
 SECRET = {}
+printedLines = {}
 UIParent = {}
 GENERAL_CHAT_DOCK = {}
 CHAT_FRAMES = {"ChatFrame1", "ChatFrame2"}
@@ -7,13 +8,31 @@ local function chatFrame(id)
     return {
         GetID = function() return id end,
         IsVisible = function() return true end,
-        AddMessage = function() end,
+        AddMessage = function(_, text) table.insert(printedLines, text) end,
     }
 end
 
 ChatFrame1 = chatFrame(1)
 ChatFrame2 = chatFrame(2)
 activeTab = ChatFrame1
+DEFAULT_CHAT_FRAME = ChatFrame1
+
+timers, tellCalls, bnetTellCalls, openChatCalls = {}, {}, {}, {}
+friendAccounts, joinedChannels = {}, {}
+C_Timer = {After = function(_, callback) table.insert(timers, callback) end}
+ChatFrameUtil = {
+    SendTell = function(name) table.insert(tellCalls, name) end,
+    SendBNetTell = function(name) table.insert(bnetTellCalls, name) end,
+    OpenChat = function(text) table.insert(openChatCalls, text) end,
+}
+function runTimers()
+    local due = timers
+    timers = {}
+    for _, callback in ipairs(due) do callback() end
+end
+function BNIsFriend(account) return friendAccounts[account] == true end
+function BNGetDisplayName(account) return "Display-" .. account end
+function GetChannelName(index) return joinedChannels[index] or 0 end
 
 local eventHandler
 local updater
@@ -70,7 +89,7 @@ function GetServerTime() return 1700000000 end
 function GetTime() return now end
 function FCFDock_GetSelectedWindow() return activeTab end
 function issecretvalue(value) return value == SECRET end
-function SafeUnpack(values) return unpack(values, 1, 12) end
+function SafeUnpack(values) return unpack(values, 1, 13) end
 function UnitGUID(unit) if unit == "player" then return "Player-1-0001" end end
 C_ChatInfo = {
     IsChatLineCensored = function(id) return id == 13 end,
@@ -196,9 +215,9 @@ function advance(seconds)
     updater(nil, seconds)
 end
 
-function addChat(tab, event, body, sender, id, zoneChannelID, channelIndex, channelBaseName, guid)
+function addChat(tab, event, body, sender, id, zoneChannelID, channelIndex, channelBaseName, guid, account)
     _G["ChatFrame" .. tab]:AddMessage("Rendered", 1, 1, 1, 1, 1, 1, event,
-        {body, sender, nil, nil, nil, nil, zoneChannelID, channelIndex, channelBaseName, nil, id, guid})
+        {body, sender, nil, nil, nil, nil, zoneChannelID, channelIndex, channelBaseName, nil, id, guid, account})
 end
 
 function visibleDigits()

@@ -1,6 +1,7 @@
 import math
 import re
 import unittest
+import zlib
 from pathlib import Path
 
 from lupa.lua51 import LuaRuntime
@@ -783,3 +784,110 @@ class GameWindowTests(AddonCase):
         self.advance(0.2)
         self.open("CharacterFrame")
         self.assertEqual(self.advance(0.2).game_windows, (WindowBounds(40, 40, 676, 848),))
+
+
+OPEN_MISSING = {
+    UILanguage.ZH_HANS: "AzerLator：找不到这条消息，可能是重载界面前的记录，没有打开聊天框。",
+    UILanguage.ZH_HANT: "AzerLator：找不到這則訊息，可能是重新載入介面前的記錄，沒有打開聊天框。",
+    UILanguage.JA: "AzerLator：このメッセージが見つかりません。UI を再読み込みする前の記録の可能性があります。チャット欄は開いていません。",
+    UILanguage.EN: "AzerLator: This message was not found. It may be from before the UI was reloaded. "
+                   "The chat box was not opened.",
+}
+OPEN_UNAVAILABLE = "AzerLator：这条消息没有可以打开的聊天框。"
+
+
+class OpenCommandTests(AddonCase):
+    def chat(self, event, sender, line=101, zone=None, index=None, account=None, lua=None):
+        (lua or self.lua).eval(b"addChat")(1, event.encode(), b"hi", sender.encode(), line, zone, index, None, None, account)
+
+    def run_open(self, sequence, sender, kind, session=None, lua=None):
+        lua = lua or self.lua
+        session = self.update(lua).tab.session if session is None else session
+        command = f"open {session:016x} {sequence} {zlib.adler32(sender.encode()):08x} {kind}"
+        lua.eval(b"SlashCmdList.AZERLATOR")(command.encode())
+
+    def calls(self, name, lua=None):
+        return [value.decode() for value in (lua or self.lua).eval(name.encode()).values()]
+
+    def opened(self):
+        self.lua.eval(b"runTimers")()
+        return [self.calls(name) for name in ("tellCalls", "bnetTellCalls", "openChatCalls")]
+
+    def test_open_command_whispers_the_sender_on_the_next_frame(self):
+        self.chat("CHAT_MSG_WHISPER", "Éowyn-Area52")
+        self.run_open(1, "Éowyn-Area52", "name")
+        self.assertEqual(self.calls("tellCalls"), [])
+        self.assertEqual(self.opened(), [["Éowyn-Area52"], [], []])
+        self.assertIsNone(self.lua.eval(b"openedCategory"))
+
+    def test_check_matches_for_chinese_names(self):
+        self.chat("CHAT_MSG_SAY", "小明-燃烧之刃")
+        self.run_open(1, "小明-燃烧之刃", "name")
+        self.assertEqual(self.opened(), [["小明-燃烧之刃"], [], []])
+
+    def test_battle_net_friends_get_a_battle_net_whisper(self):
+        self.lua.execute(b"friendAccounts[7] = true")
+        for line, account, expected in ((101, 7, "|Kq7|k"), (102, 8, "Display-8"), (103, None, "|Kq9|k")):
+            sender = f"|Kq{account or 9}|k"
+            self.chat("CHAT_MSG_BN_WHISPER", sender, line, account=account)
+            self.run_open(line - 100, sender, "name")
+            with self.subTest(account=account):
+                self.assertEqual(self.opened()[1][-1], expected)
+        self.assertEqual(self.calls("tellCalls"), [])
+
+    def test_restricted_account_is_not_used(self):
+        self.chat("CHAT_MSG_BN_WHISPER", "|Kq7|k", account=self.lua.eval(b"SECRET"))
+        self.run_open(1, "|Kq7|k", "name")
+        self.assertEqual(self.opened()[1], ["|Kq7|k"])
+
+    def test_numbered_channels_open_by_local_index_only_while_joined(self):
+        self.chat("CHAT_MSG_CHANNEL", "Seller", zone=2, index=2)
+        self.run_open(1, "Seller", "channel")
+        self.assertEqual(self.opened(), [[], [], []])
+        self.lua.execute(b"joinedChannels[2] = 2")
+        self.run_open(1, "Seller", "channel")
+        self.assertEqual(self.opened(), [[], [], ["/2"]])
+
+    def test_group_channels_open_by_type(self):
+        types = ("PARTY", "RAID", "INSTANCE_CHAT", "GUILD", "OFFICER")
+        for number, name in enumerate(types, 1):
+            self.chat(f"CHAT_MSG_{name}", "Healer", 100 + number)
+            self.run_open(number, "Healer", "channel")
+        self.assertEqual(self.opened(), [[], [], [f"/{name}" for name in types]])
+
+    def test_channels_without_a_chat_box_say_so(self):
+        self.chat("CHAT_MSG_SAY", "Walker")
+        self.run_open(1, "Walker", "channel")
+        self.assertEqual(self.opened(), [[], [], []])
+        self.assertEqual(self.calls("printedLines")[-1], OPEN_UNAVAILABLE)
+
+    def test_stale_session_unknown_sequence_and_wrong_check_open_nothing(self):
+        self.chat("CHAT_MSG_WHISPER", "Friend")
+        session = self.update().tab.session
+        for sequence, sender, stale in ((1, "Friend", session + 1), (2, "Friend", session), (1, "Stranger", session)):
+            with self.subTest(sequence=sequence, sender=sender):
+                self.lua.execute(b"printedLines = {}")
+                self.run_open(sequence, sender, "name", stale)
+                self.assertEqual(self.opened(), [[], [], []])
+                self.assertEqual(self.calls("printedLines"), [OPEN_MISSING[UILanguage.ZH_HANS]])
+
+    def test_refusal_follows_the_language_file(self):
+        for language, expected in OPEN_MISSING.items():
+            with self.subTest(language=language.value):
+                lua = self.start(b"", language_file_content(language))
+                self.run_open(1, "Nobody", "name", lua=lua)
+                self.assertEqual(self.calls("printedLines", lua)[-1], expected)
+
+    def test_older_clients_use_the_global_chat_functions(self):
+        self.lua.execute(b"ChatFrameUtil = nil function ChatFrame_SendTell(name) table.insert(tellCalls, name) end")
+        self.chat("CHAT_MSG_WHISPER", "Friend")
+        self.run_open(1, "Friend", "name")
+        self.assertEqual(self.opened(), [["Friend"], [], []])
+
+    def test_only_the_latest_512_messages_can_be_opened(self):
+        for number in range(1, 514):
+            self.chat("CHAT_MSG_SAY", "Walker", 1000 + number)
+        self.run_open(1, "Walker", "name")
+        self.assertEqual(self.opened()[0], [])
+        self.run_open(2, "Walker", "name")
+        self.assertEqual(self.opened()[0], ["Walker"])

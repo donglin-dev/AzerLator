@@ -24,6 +24,7 @@ local unknownInputState = 255
 local tooManyWindows = 255
 local maxGameWindows = 8
 local maxTabs = 16
+local targetLimit = 512
 local wideColumns, columnStep, cellSize, inset, border = 96, 8, 2, 8, 3
 local pageArrowLeftOfCenter = 623
 local sizes = {
@@ -56,10 +57,11 @@ local function isRestricted(value)
     return issecretvalue and issecretvalue(value)
 end
 
-local session, activeFrame, tabID = nil, nil, 0
+local session, sessionHex, activeFrame, tabID = nil, nil, nil, 0
 local epoch, epochStart, sequence = 0, 0, 0
 local messages, messageBytes = {}, 0
 local recentLines, seenLines = {}, {}
+local targets = {}
 local tiles, visibleTiles = {}, 0
 local chosenSize, size, position = sizes.medium, sizes.medium, "bottomleft"
 local narrow, columns = false, wideColumns
@@ -306,13 +308,22 @@ local function encodeRecord(channel, sender, body)
     return string.char(channel, #sender) .. uint16(#body) .. sender .. body
 end
 
+local function hexadecimal(data)
+    return (data:gsub(".", function(character) return string.format("%02x", string.byte(character)) end))
+end
+
+local function readableNumber(value)
+    return isReadableNumber(value) and value or nil
+end
+
 local function afterAddMessage(chatFrame, display, _, _, _, _, _, _, event, args)
     if not isReadableString(event) or not isReadableString(display) or isRestricted(args) then return end
     local channel = channels[event]
     if (not channel and event ~= "CHAT_MSG_CHANNEL") or type(args) ~= "table" then return end
     updateActiveFrame()
     if chatFrame ~= activeFrame then return end
-    local body, sender, _, _, _, _, zoneChannelID, channelIndex, channelName, _, lineID, guid = SafeUnpack(args)
+    local body, sender, _, _, _, _, zoneChannelID, channelIndex, channelName, _, lineID, guid, account =
+        SafeUnpack(args)
     if event == "CHAT_MSG_CHANNEL" then
         channel = numberedChannel(zoneChannelID, channelIndex)
         if not channel then return end
@@ -322,6 +333,7 @@ local function afterAddMessage(chatFrame, display, _, _, _, _, _, _, event, args
         local playerGUID = UnitGUID("player")
         if isReadableString(playerGUID) and guid == playerGUID then return end
     end
+    local name = sender
     if (event == "CHAT_MSG_CHANNEL" or event == "CHAT_MSG_COMMUNITIES_CHANNEL")
         and isReadableString(channelName) then
         sender = sender .. "\000" .. channelName
@@ -329,6 +341,9 @@ local function afterAddMessage(chatFrame, display, _, _, _, _, _, _, event, args
     body = visibleText(body)
     if body == "" or not newLine(lineID) then return end
     sequence = sequence + 1
+    targets[sequence] = {channel = channel % officialChannel, name = name, check = hexadecimal(checksum(name)),
+        index = readableNumber(channelIndex), account = readableNumber(account)}
+    targets[sequence - targetLimit] = nil
     local data = encodeRecord(channel, sender, body)
     table.insert(messages, {data = data, addedAt = GetTime()})
     messageBytes = messageBytes + #data
@@ -432,6 +447,8 @@ local labels = {
         largeNarrowReason = "画面较窄，角落里放不下「大」，色块按「中」显示。",
         position = "色块位置", positionTooltip = "色块所在的画面角落。",
         bottomright = "右下角", bottomleft = "左下角",
+        openMissing = "AzerLator：找不到这条消息，可能是重载界面前的记录，没有打开聊天框。",
+        openUnavailable = "AzerLator：这条消息没有可以打开的聊天框。",
     },
     ["zh-Hant"] = {
         size = "色塊大小", sizeTooltip = "色塊越小越不顯眼，但更容易漏掉訊息。",
@@ -440,6 +457,8 @@ local labels = {
         largeNarrowReason = "畫面較窄，角落裡放不下「大」，色塊以「中」顯示。",
         position = "色塊位置", positionTooltip = "色塊所在的畫面角落。",
         bottomright = "右下角", bottomleft = "左下角",
+        openMissing = "AzerLator：找不到這則訊息，可能是重新載入介面前的記錄，沒有打開聊天框。",
+        openUnavailable = "AzerLator：這則訊息沒有可以打開的聊天框。",
     },
     ja = {
         size = "カラーブロックの大きさ", sizeTooltip = "小さいほど目立ちませんが、メッセージを取りこぼしやすくなります。",
@@ -448,6 +467,8 @@ local labels = {
         largeNarrowReason = "画面が狭く、隅に「大」が収まらないため、「中」で表示しています。",
         position = "カラーブロックの位置", positionTooltip = "カラーブロックを置く画面の隅です。",
         bottomright = "右下", bottomleft = "左下",
+        openMissing = "AzerLator：このメッセージが見つかりません。UI を再読み込みする前の記録の可能性があります。チャット欄は開いていません。",
+        openUnavailable = "AzerLator：このメッセージには開けるチャット欄がありません。",
     },
     en = {
         size = "Color block size", sizeTooltip = "Smaller blocks are less noticeable but more likely to miss messages.",
@@ -456,6 +477,9 @@ local labels = {
         largeNarrowReason = "The screen is too narrow to fit Large in the corner, so the block is shown as Medium.",
         position = "Color block position", positionTooltip = "Screen corner for the color block.",
         bottomright = "Bottom right", bottomleft = "Bottom left",
+        openMissing = "AzerLator: This message was not found. It may be from before the UI was reloaded. "
+            .. "The chat box was not opened.",
+        openUnavailable = "AzerLator: This message has no chat box to open.",
     },
 }
 
@@ -499,8 +523,53 @@ local function registerSettings()
     categoryID = category:GetID()
 end
 
+local channelTypes = {[3] = "/PARTY", [4] = "/RAID", [5] = "/INSTANCE_CHAT", [9] = "/GUILD", [10] = "/OFFICER"}
+local numberedChannels = {[7] = true, [8] = true, [12] = true, [15] = true}
+local battleNetWhisper = 14
+
+local function say(line)
+    DEFAULT_CHAT_FRAME:AddMessage(line)
+end
+
+local function chatFunction(name)
+    return ChatFrameUtil and ChatFrameUtil[name] or _G["ChatFrame_" .. name]
+end
+
+local function openName(target)
+    if target.channel ~= battleNetWhisper then
+        chatFunction("SendTell")(target.name)
+    elseif not target.account or BNIsFriend(target.account) then
+        chatFunction("SendBNetTell")(target.name)
+    else
+        chatFunction("SendBNetTell")(BNGetDisplayName(target.account))
+    end
+end
+
+local function openChannel(target)
+    if channelTypes[target.channel] then
+        chatFunction("OpenChat")(channelTypes[target.channel])
+    elseif not numberedChannels[target.channel] or not target.index then
+        say(chosenLabels().openUnavailable)
+    elseif GetChannelName(target.index) ~= 0 then
+        chatFunction("OpenChat")("/" .. target.index)
+    end
+end
+
+local openers = {name = openName, channel = openChannel}
+
+local function openTarget(from, number, check, kind)
+    local target = from == sessionHex and targets[number]
+    if not target or target.check ~= check or not openers[kind] then
+        say(chosenLabels().openMissing)
+        return
+    end
+    C_Timer.After(0, function() openers[kind](target) end)
+end
+
 SLASH_AZERLATOR1 = "/azerlator"
-SlashCmdList.AZERLATOR = function()
+SlashCmdList.AZERLATOR = function(message)
+    local from, number, check, kind = message:match("^open (%x+) (%d+) (%x+) (%a+)$")
+    if from then return openTarget(from, tonumber(number), check, kind) end
     if categoryID then Settings.OpenToCategory(categoryID) end
 end
 
@@ -517,6 +586,7 @@ frame:SetScript("OnEvent", function(_, event, name)
     end
     if not (FCFDock_GetSelectedWindow and SafeUnpack and C_ChatInfo and C_ChatInfo.IsChatLineCensored) then return end
     session = uint32(GetServerTime()) .. uint32(math.random(0, 2147483646))
+    sessionHex = hexadecimal(session)
     for _, chatFrameName in ipairs(CHAT_FRAMES or {}) do hookFrame(_G[chatFrameName]) end
     frame:SetScript("OnUpdate", function(_, elapsed)
         elapsedSincePaint = elapsedSincePaint + elapsed
