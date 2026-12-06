@@ -285,22 +285,23 @@ class TermExplanationSettingTests(unittest.TestCase):
             store.save(Settings(yield_to_game_windows=False))
             self.assertFalse(SettingsStore(Path(directory)).load().yield_to_game_windows)
 
-    def test_paste_to_game_chat_defaults_off(self):
-        contents = ('{"model_id":"gpt-6-luna"}', '{"paste_to_game_chat":"yes"}', '{"paste_to_game_chat":1}',
-                    '{"auto_paste_to_game":true}')
+    def test_automate_game_chat_defaults_off(self):
+        contents = ('{"model_id":"gpt-6-luna"}', '{"automate_game_chat":"yes"}', '{"automate_game_chat":1}',
+                    '{"auto_paste_to_game":true}', '{"paste_to_game_chat":true}')
         with tempfile.TemporaryDirectory() as directory:
             store = SettingsStore(Path(directory))
-            self.assertFalse(store.load().paste_to_game_chat)
+            self.assertFalse(store.load().automate_game_chat)
             for content in contents:
                 with self.subTest(content=content):
                     store.path.write_text(content, encoding="utf-8")
-                    self.assertFalse(store.load().paste_to_game_chat)
+                    self.assertFalse(store.load().automate_game_chat)
 
-    def test_paste_to_game_chat_round_trip(self):
+    def test_automate_game_chat_round_trip(self):
         with tempfile.TemporaryDirectory() as directory:
-            SettingsStore(Path(directory)).save(Settings(paste_to_game_chat=True))
-            self.assertTrue(SettingsStore(Path(directory)).load().paste_to_game_chat)
+            SettingsStore(Path(directory)).save(Settings(automate_game_chat=True))
+            self.assertTrue(SettingsStore(Path(directory)).load().automate_game_chat)
             self.assertFalse(hasattr(Settings(), "auto_paste_to_game"))
+            self.assertFalse(hasattr(Settings(), "paste_to_game_chat"))
 
     def test_term_explanation_round_trip(self):
         with tempfile.TemporaryDirectory() as directory:

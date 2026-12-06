@@ -41,7 +41,7 @@ class Settings:
     backdrop_alpha: float = DEFAULT_BACKDROP_ALPHA
     api_base_url: str = ""
     yield_to_game_windows: bool = True
-    paste_to_game_chat: bool = False
+    automate_game_chat: bool = False
     ui_language: str = ""
     target_language: str = ""
     daily_token_limit: int = 0

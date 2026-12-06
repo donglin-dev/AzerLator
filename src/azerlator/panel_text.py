@@ -126,11 +126,8 @@ VOICE_NOTE = Text(
     "音声入力：下書き欄をクリックして Win + H",
     "Voice typing: click the draft box, then press Win + H",
 )
-AUTO_PASTE_LABEL = Text(
-    "复制后自动粘贴到游戏聊天框",
-    "複製後自動貼到遊戲聊天框",
-    "コピー後、ゲームのチャット欄に自動で貼り付ける",
-    "Paste into the game chat box after copying",
+GAME_CHAT_SWITCH_LABEL = Text(
+    "自动操作游戏聊天框", "自動操作遊戲聊天框", "ゲームのチャット欄を自動で操作する", "Operate the game chat box automatically",
 )
 COPY_AND_PASTE_NOTE = Text(
     "复制并粘贴到游戏聊天框，按回车发送",
@@ -144,16 +141,18 @@ COPY_ONLY_NOTE = Text(
     "コピー後、ゲームのチャット欄に貼り付けてください",
     "After copying, paste it into the game chat box",
 )
-PASTE_SWITCH_NOTE = Text(
-    "开启后，点「复制英文」会切回游戏、打开聊天框并粘贴英文，不会替你发送。"
-    "这是模拟按键，可能属于暴雪不允许的自动操作，有一定风险。",
-    "開啟後，點「複製英文」會切回遊戲、打開聊天框並貼上英文，不會替你送出。"
-    "這是模擬按鍵，可能屬於暴雪不允許的自動操作，有一定風險。",
-    "オンにすると、「英語をコピー」を押したときにゲームへ戻り、チャット欄を開いて英語を貼り付けます。送信はしません。"
+GAME_CHAT_SWITCH_NOTE = Text(
+    "开启后，点「复制英文」会切回游戏、打开聊天框并粘贴英文；在实时翻译里点名字或频道，会打开对应的游戏聊天框。"
+    "两处都不会替你发送。这是模拟按键，可能属于暴雪不允许的自动操作，有一定风险。",
+    "開啟後，點「複製英文」會切回遊戲、打開聊天框並貼上英文；在即時翻譯裡點名字或頻道，會打開對應的遊戲聊天框。"
+    "兩處都不會替你送出。這是模擬按鍵，可能屬於暴雪不允許的自動操作，有一定風險。",
+    "オンにすると、「英語をコピー」を押したときにゲームへ戻り、チャット欄を開いて英語を貼り付けます。"
+    "リアルタイム翻訳で名前やチャンネルをクリックすると、対応するゲームのチャット欄を開きます。どちらもメッセージは送信しません。"
     "キー入力を自動で送る仕組みのため、Blizzard が認めていない自動操作にあたる可能性があり、リスクがあります。",
     "When this is on, clicking “Copy English” switches back to the game, opens the chat box and pastes the "
-    "English text. It does not send the message. This works by simulating key presses, which Blizzard may "
-    "treat as prohibited automation, so use it at your own risk.",
+    "English text, and clicking a name or channel in the live translation opens the matching game chat box. "
+    "Neither sends a message for you. This works by simulating key presses, which Blizzard may treat as "
+    "prohibited automation, so use it at your own risk.",
 )
 
 PASTE_PASTED = Text(

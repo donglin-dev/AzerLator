@@ -50,7 +50,7 @@ class ReplyPage:
         self.paste_job: Future[PasteOutcome] | None = None
         self.paste_executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="azerlator-paste")
         self._copied = False
-        self._auto_paste = tk.BooleanVar(root, value=self._state.settings.paste_to_game_chat)
+        self._auto_paste = tk.BooleanVar(root, value=self._state.settings.automate_game_chat)
 
     def build(self, page: tk.Frame) -> None:
         heading(page, text.DRAFT_HEADING, self._kai).pack(fill="x", pady=(0, 4))
@@ -77,17 +77,17 @@ class ReplyPage:
         self.copy.pack(side="right")
         self.copy_note = label(copy_row, self._copy_note_text(), color=NOTE, face=NOTE_FONT)
         self.copy_note.pack(side="right", padx=(0, 8))
-        self.paste_switch = ttk.Checkbutton(page, text=text.AUTO_PASTE_LABEL, variable=self._auto_paste,
+        self.paste_switch = ttk.Checkbutton(page, text=text.GAME_CHAT_SWITCH_LABEL, variable=self._auto_paste,
                                             command=self._toggle_auto_paste)
         self.paste_switch.pack(anchor="w", pady=(6, 0))
-        note(page, text.PASTE_SWITCH_NOTE).pack(fill="x", pady=(2, 0))
+        note(page, text.GAME_CHAT_SWITCH_NOTE).pack(fill="x", pady=(2, 0))
 
     def _copy_note_text(self) -> str:
-        return text.COPY_AND_PASTE_NOTE if self._state.settings.paste_to_game_chat else text.COPY_ONLY_NOTE
+        return text.COPY_AND_PASTE_NOTE if self._state.settings.automate_game_chat else text.COPY_ONLY_NOTE
 
     def _toggle_auto_paste(self) -> None:
-        if not self._saved.persist(paste_to_game_chat=self._auto_paste.get()):
-            self._auto_paste.set(self._state.settings.paste_to_game_chat)
+        if not self._saved.persist(automate_game_chat=self._auto_paste.get()):
+            self._auto_paste.set(self._state.settings.automate_game_chat)
         self.copy_note.configure(text=self._copy_note_text())
 
     def _sync_draft(self, _event: tk.Event) -> None:
@@ -119,7 +119,7 @@ class ReplyPage:
         self._copied = True
         if len(reply) > MAX_CHAT_LENGTH:
             self._show_paste_outcome(PasteOutcome.TOO_LONG)
-        elif not self._state.settings.paste_to_game_chat:
+        elif not self._state.settings.automate_game_chat:
             self._show_paste_outcome(PasteOutcome.AUTO_PASTE_OFF)
         elif self.game_window_factory is not None:
             factory = self.game_window_factory

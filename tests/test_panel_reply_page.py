@@ -135,22 +135,23 @@ class PanelReplyPageTests(PanelCase):
     def test_auto_paste_switch_sits_below_copy_button(self):
         page = self.panel._pages[View.REPLY]
         switch = self.panel.reply_page.paste_switch
-        self.assertEqual(switch.cget("text"), "复制后自动粘贴到游戏聊天框")
+        self.assertEqual(switch.cget("text"), "自动操作游戏聊天框")
         self.root.deiconify()
         self.panel._show_view(View.REPLY)
         self.root.update()
         self.assertGreater(switch.winfo_rooty(), self.panel.reply_page.copy.winfo_rooty() + self.panel.reply_page.copy.winfo_height() - 1)
         texts = self.texts(self.descendants(page))
-        self.assertIn("开启后，点「复制英文」会切回游戏、打开聊天框并粘贴英文，不会替你发送。"
+        self.assertIn("开启后，点「复制英文」会切回游戏、打开聊天框并粘贴英文；在实时翻译里点名字或频道，"
+                      "会打开对应的游戏聊天框。两处都不会替你发送。"
                       "这是模拟按键，可能属于暴雪不允许的自动操作，有一定风险。", texts)
         self.assertIn("语音输入：点一下草稿框，再按 Win + H", texts)
-        self.assertFalse(any(isinstance(widget, ttk.Checkbutton) and widget.cget("text") == "复制后自动粘贴到游戏聊天框"
+        self.assertFalse(any(isinstance(widget, ttk.Checkbutton) and widget.cget("text") == "自动操作游戏聊天框"
                              for widget in self.descendants(self.panel._pages[View.SETTINGS])))
 
     def test_auto_paste_is_off_by_default_and_only_copies(self):
         self.use_game()
         self.panel.reply_page.paste_switch.invoke()
-        self.assertFalse(self.stored_settings().paste_to_game_chat)
+        self.assertFalse(self.stored_settings().automate_game_chat)
         self.assertEqual(self.panel.reply_page.copy_note.cget("text"), "复制后到游戏聊天框粘贴")
         self.preview_reply()
         self.panel.reply_page.copy.invoke()
@@ -159,9 +160,9 @@ class PanelReplyPageTests(PanelCase):
         self.assertEqual(self.panel._status.get(), "已复制英文，请回到游戏按回车后 Ctrl+V 粘贴")
 
     def test_auto_paste_switch_turns_pasting_on(self):
-        self.assertFalse(self.panel.state.settings.paste_to_game_chat)
+        self.assertFalse(self.panel.state.settings.automate_game_chat)
         self.use_game()
-        self.assertTrue(self.stored_settings().paste_to_game_chat)
+        self.assertTrue(self.stored_settings().automate_game_chat)
         self.assertEqual(self.panel.reply_page.copy_note.cget("text"), "复制并粘贴到游戏聊天框，按回车发送")
         self.preview_reply()
         self.copy_and_wait()
