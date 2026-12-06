@@ -27,6 +27,10 @@ class ParseTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             parse(["--foo"])
 
+    def test_mouse_helper_option_is_not_for_the_program_itself(self):
+        with self.assertRaises(ValueError):
+            parse(["--mouse-helper"])
+
     def test_positional_argument_rejected(self):
         with self.assertRaises(ValueError):
             parse(["C:\\x"])

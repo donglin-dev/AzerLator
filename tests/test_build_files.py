@@ -6,6 +6,8 @@ import tomllib
 import unittest
 from pathlib import Path
 
+from azerlator.mouse_process import HELPER_ARGUMENT
+
 ROOT = Path(__file__).resolve().parents[1]
 PACKAGING = ROOT / "packaging"
 FORBIDDEN_PACKAGES = ("pillow", "resvg", "lupa", "ruff", "pip-tools", "pip-audit")
@@ -122,9 +124,10 @@ class SpecTests(unittest.TestCase):
         self.assertEqual(collect_block.count("upx=False"), 1)
         self.assertEqual(self.text.count("upx="), 2)
 
-    def test_launch_script_only_calls_main(self):
+    def test_launch_script_imports_the_program_or_the_mouse_helper(self):
         text = (PACKAGING / "launch.py").read_text(encoding="utf-8")
         self.assertIn("from azerlator.__main__ import main", text)
+        self.assertIn("from azerlator.mouse_helper import main", text)
         self.assertNotIn("#", text)
 
 
@@ -160,6 +163,16 @@ class LaunchScriptTests(unittest.TestCase):
         self.assertIsInstance(inner.func, ast.Name)
         self.assertEqual(inner.func.id, "main")
         self.assertEqual((inner.args, inner.keywords), ([], []))
+
+    def test_mouse_helper_argument_runs_the_helper_without_the_program(self):
+        program = "; ".join((
+            "import runpy, sys, azerlator.mouse_helper as helper",
+            f"sys.argv = ['AzerLator.exe', {HELPER_ARGUMENT!r}]",
+            "helper.main = lambda: 7 if 'tkinter' not in sys.modules else 8",
+            f"runpy.run_path({str(self.path)!r}, run_name='__main__')",
+        ))
+        finished = subprocess.run([sys.executable, "-c", program], check=False, timeout=60)
+        self.assertEqual(finished.returncode, 7)
 
     def test_running_the_script_with_an_unknown_argument_exits_with_two(self):
         program = (
