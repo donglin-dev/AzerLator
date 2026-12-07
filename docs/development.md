@@ -72,7 +72,7 @@ Tests that need a window inherit from `TkCase` (panel tests inherit from `PanelC
 
 What a screenshot shows cannot be checked automatically. Before you put a screenshot into the repository or paste it into an issue, make sure it shows no character names, guild names, realm names, other players' chat, desktop wallpaper or windows of other programs.
 
-`tools/desktop_window_screenshots.py` and `tools/history_screenshots.py` take screenshots of the main window with fake data. `tools/settings_screenshots.py` uses a temporary data directory and a fake API to take screenshots of the “Translation style” and “Token usage” sections of the main window and of the overlay's settings page (`--language=<zh-Hans|zh-Hant|ja|en>` selects the interface language, `--work-height=<pixels>` simulates a shorter screen work area). They are there for checking the interface. All three scripts need `--output=<directory>` to say where the screenshots go. Point it to a directory outside the repository.
+`tools/desktop_window_screenshots.py` and `tools/history_screenshots.py` take screenshots of the main window with fake data. `tools/settings_screenshots.py` uses a temporary data directory and a fake API to take screenshots of the “Translation style” and “Token usage” sections of the main window and of the overlay's settings page (`--language=<zh-Hans|zh-Hant|ja|en>` selects the interface language, `--work-height=<pixels>` simulates a shorter screen work area, `--service=<none|microsoft|google|openai>` selects the translation service). They are there for checking the interface. All three scripts need `--output=<directory>` to say where the screenshots go. Point it to a directory outside the repository.
 
 ## Checks before pushing
 

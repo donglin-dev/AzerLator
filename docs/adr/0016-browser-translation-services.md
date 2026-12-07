@@ -1,0 +1,46 @@
+# ADR 0016: Microsoft and Google translation without an API key
+
+**Status** Implemented on 2026-12-07. Use in the game over one or two hours has not been tried yet. Adds to [ADR 0002](0002-chatgpt-authorization-and-translation.md).
+
+## Context
+
+Until now a player had to get an API key before anything was translated. Players should be able to translate right after installing, without an account and without a key.
+
+## Options considered
+
+| Option | Trade-off |
+| --- | --- |
+| Call the endpoints that browsers use, for both Microsoft and Google (chosen) | Nothing to sign up for. It goes against the terms of both companies, can stop working at any time, and Microsoft keeps the text. |
+| Microsoft only | One option less that often fails, the same drawbacks otherwise. |
+| The official Azure Translator | Within the terms, the text is not kept, and there is a free monthly allowance. Every player would need an Azure account with a payment card. |
+
+## Decision
+
+1. **The player chooses.** The main window offers Microsoft, Google, and OpenAI or a compatible endpoint. None is selected in advance, so chat never goes to a company the player did not choose. Until then AzerLator connects to no translation service. A player who already has a saved key or model, or runs from source with `OPENAI_API_KEY`, keeps OpenAI. This guess is written to the settings file only when the file could be read completely.
+2. **Endpoints.** Microsoft is `edge.microsoft.com/translate/translatetext`, Google is `translate.googleapis.com/translate_a/single` with `client=gtx`. Neither is documented for other programs.
+3. **No way around a refusal.** Requests carry `AzerLator/<version>` as the user agent. AzerLator does not pose as a browser or as a Google extension, does not borrow keys, sends no cookies, does not follow redirects and does not solve captchas. After 401, 403, 429 or a redirect, translation pauses until the player retries. Another 4xx status or an unreadable answer means that the endpoint has changed and pauses too. A server error, a timeout or a lost connection skips one message. Nothing is repeated and no other service is used automatically.
+4. **What is sent.** The text of the current message or the reply draft, without earlier messages and without the translation style. Whispers still need the whisper switch. Google receives the text in the address of the request, so addresses are never logged.
+5. **Pace.** One request at a time, with at least 1 second between two starts. Neither company publishes a limit, so the 1 second is an estimate. The wait for an answer is 5 seconds instead of 15, because a slow answer holds up every message behind it.
+6. **Busy channels wait.** General, Trade and the other numbered channels are translated after everything else. A message from them that has waited 15 seconds is shown as written, because by then the conversation has moved on.
+7. **Game shorthand is spelled out.** These services do not know the game: they turned `omw` into an exclamation and `Deadmines` into land mines. `game_shorthand.py` replaces shorthand with a clear meaning before a live message is sent. Words with two meanings are replaced only where the words around them settle it, or not at all. Item names in brackets and messages with Chinese, Japanese or Korean characters are left alone.
+8. **Messages without letters are not sent.** Google turned `666` into “Chapter 666”.
+9. **Usage.** These requests have no tokens. They are not counted, and the daily limit does not stop them.
+
+## Terms and privacy
+
+- The Microsoft Services Agreement (effective 2026-09-30) forbids using a service in an unauthorized way and getting around access restrictions.
+- The Google Terms of Service (effective 2026-07-30) forbid automated access that goes against `robots.txt`, and the `robots.txt` of `translate.googleapis.com` disallows `/translate_a/`.
+- No report was found of a player losing an account over this. The known consequence is that a network address is limited for a while.
+- Microsoft states that text from page translation in Edge is kept, without identifying information, to improve the service. No such statement was found for Google, so the interface says that either company may keep the text.
+
+The main window shows this risk above the choice fields at all times, before anything is chosen.
+
+## Trial on 2026-12-07
+
+Made-up sentences were sent to the real services, one per second. All 38 to Google succeeded. Of 40 to Microsoft, 37 succeeded. The other 3 were the first connection of a new client each time, and the connection was reset before anything was sent. The cause is not known yet. Neither company answered with a refusal. “Looking for 1 more tank” became a vehicle at both, and “tank player” did not, so that phrase is spelled out too.
+
+## Consequences
+
+- Either service can fail on any day, and then needs a new version or another choice.
+- Translations of game talk are worse than with a language model. Styles and term explanations are not available.
+- Tests use stand-ins and never connect to Microsoft or Google.

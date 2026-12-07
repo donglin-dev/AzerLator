@@ -28,25 +28,25 @@ ORDERED_ITEM = re.compile(r"^\s*\d+\. ", re.MULTILINE)
 BULLET_ITEM = re.compile(r"^\s*- ", re.MULTILINE)
 README_TOPICS = {
     "zh-Hans": (
-        "Releases", "SHA256", "Get-FileHash", "API Key", "免费翻译", "色块", "小窗", "主窗口",
+        "Releases", "SHA256", "Get-FileHash", "API Key", "微软翻译、谷歌翻译", "色块", "小窗", "主窗口",
         "韩文、西班牙文和葡萄牙文", "没有懂这些语言的人核对",
         "简体中文、繁體中文、日本語、English", "한국어、Español、Português (Brasil)",
         "SECURITY.md", "LICENSE", "THIRD-PARTY-NOTICES",
     ),
     "zh-Hant": (
-        "Releases", "SHA256", "Get-FileHash", "API Key", "免費翻譯", "色塊", "小視窗", "主視窗",
+        "Releases", "SHA256", "Get-FileHash", "API Key", "微軟翻譯、Google 翻譯", "色塊", "小視窗", "主視窗",
         "韓文、西班牙文和葡萄牙文", "沒有懂這些語言的人核對",
         "简体中文、繁體中文、日本語、English", "한국어、Español、Português (Brasil)",
         "SECURITY.md", "LICENSE", "THIRD-PARTY-NOTICES",
     ),
     "ja": (
-        "Releases", "SHA256", "Get-FileHash", "APIキー", "無料の翻訳", "カラーブロック", "オーバーレイ", "メインウィンドウ",
+        "Releases", "SHA256", "Get-FileHash", "APIキー", "Microsoft 翻訳、Google 翻訳", "カラーブロック", "オーバーレイ", "メインウィンドウ",
         "韓国語、スペイン語、ポルトガル語", "確認していません",
         "简体中文、繁體中文、日本語、English", "한국어、Español、Português (Brasil)",
         "SECURITY.md", "LICENSE", "THIRD-PARTY-NOTICES",
     ),
     "en": (
-        "Releases", "SHA256", "Get-FileHash", "API key", "free translation", "color block", "overlay", "main window",
+        "Releases", "SHA256", "Get-FileHash", "API key", "Microsoft Translator and Google Translate", "color block", "overlay", "main window",
         "Korean, Spanish and Portuguese", "has not been checked",
         "简体中文, 繁體中文, 日本語, English", "한국어, Español, Português (Brasil)",
         "SECURITY.md", "LICENSE", "THIRD-PARTY-NOTICES",
