@@ -20,7 +20,7 @@ from azerlator.live_translation import (
     RateLimitHold,
 )
 from azerlator.openai_client import OpenAIClient
-from azerlator.translation import Direction, TranslationService
+from azerlator.translation import Direction, TranslationResult, TranslationService
 
 
 class RecordingClient:
@@ -489,6 +489,45 @@ class AbbreviationTests(unittest.TestCase):
         self.live.receive(self.tab, [self.message("ty")])
         self.live.receive(ChatTab(9, 1, 1), [])
         self.assertEqual(self.live.take_local(), ())
+
+
+class PlayerLanguageTests(unittest.TestCase):
+    setUp = LiveTranslationTests.setUp
+    policy = LiveTranslationTests.policy
+    message = LiveTranslationTests.message
+
+    def test_message_in_the_players_language_is_shown_without_a_request(self):
+        self.live.receive(self.tab, [self.message("谢谢老板")])
+        self.assertEqual(pending_messages(self.live), ())
+        [result] = self.live.take_local()
+        self.assertEqual(result.translation, TranslationResult("谢谢老板"))
+        self.assertEqual(self.client.requests, [])
+
+    def test_uncertain_message_is_still_sent(self):
+        self.live.receive(self.tab, [self.message("大丈夫")])
+        self.assertEqual(self.live.take_local(), ())
+        self.assertEqual([m.text for m in pending_messages(self.live)], ["大丈夫"])
+
+    def test_message_in_the_players_language_stays_in_the_context(self):
+        self.live.receive(self.tab, [self.message("谢谢老板"), self.message("Pull the next pack")])
+        submit_ready(self.live)
+        self.assertEqual(self.client.requests[-1][1]["previous_messages"], ["谢谢老板"])
+
+    def test_changing_the_target_changes_the_decision(self):
+        self.live.configure(replace(self.policy(), target=TargetLanguage.JA))
+        self.live.receive(self.tab, [self.message("谢谢老板"), self.message("了解です")])
+        self.assertEqual([r.message.text for r in self.live.take_local()], ["了解です"])
+
+    def test_players_language_follows_channel_and_whisper_permissions(self):
+        self.live.configure(self.policy(whispers=False, channels=frozenset({"party"})))
+        self.live.receive(self.tab, [self.message("谢谢老板", "say"), self.message("谢谢老板", "whisper")])
+        self.assertEqual(self.live.take_local(), ())
+
+    def test_own_message_in_the_players_language_is_shown_once(self):
+        self.live.receive(self.tab, [replace(self.message("谢谢老板"), own=True), self.message("Pull the next pack")])
+        self.assertEqual([r.message.text for r in self.live.take_local()], ["谢谢老板"])
+        submit_ready(self.live)
+        self.assertEqual(self.client.requests[-1][1]["previous_messages"], [])
 
 
 class RateLimitHoldTests(unittest.TestCase):

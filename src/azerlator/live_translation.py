@@ -15,6 +15,7 @@ from azerlator.chat_source import (
     ChatTab,
 )
 from azerlator.languages import TargetLanguage
+from azerlator.message_language import needs_no_translation
 from azerlator.translation import (
     Direction,
     TranslationRequest,
@@ -211,6 +212,8 @@ class LiveTranslation:
                     continue
                 context = self._remember(message)
                 translation = lookup(message.text, self._policy.target)
+                if translation is None and needs_no_translation(message.text, self._policy.target):
+                    translation = TranslationResult(message.text)
                 if translation is not None:
                     self._local.append(LiveTranslationResult(tab, message, translation, order))
                     continue
