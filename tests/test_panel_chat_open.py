@@ -99,7 +99,9 @@ class ChatOpeningTests(MousePanelCase):
 
     def test_old_color_block_gets_an_update_hint(self):
         self.turn_on()
-        for version in ((0, 0, 0), None):
+        for version in ((0, 6, 0), (0, 0, 0), None):
+            self.panel._notice = ("", 0)
+            self.wait_for_status("")
             with patch.object(self.panel.settings_page, "_addon_version_seen", version):
                 self.click()
                 self.wait_for_status("游戏里的色块版本较旧，请在主窗口更新色块后再点名字")

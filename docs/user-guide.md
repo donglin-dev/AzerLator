@@ -6,7 +6,7 @@ This guide supplements the [README](../README.md) and covers each feature in det
 
 ## Install
 
-Download the installer from the [Releases page](../../../releases) of this project. The file is named like `AzerLator-<version>-setup.exe`, for example `AzerLator-0.6.0-setup.exe`. To check that the installer is intact, verify the SHA256 checksum as described under “Download and verify the checksum” below before you run it.
+Download the installer from the [Releases page](../../../releases) of this project. The file is named like `AzerLator-<version>-setup.exe`, for example `AzerLator-0.7.0-setup.exe`. To check that the installer is intact, verify the SHA256 checksum as described under “Download and verify the checksum” below before you run it.
 
 ### Download and verify the checksum
 
@@ -106,7 +106,7 @@ When you dictate a draft with Win + H, the language recognized is the current Wi
 - Dragging the overlay across the color block does not hide it. The overlay and the channel menu keep clear of the color block areas in the two bottom corners by themselves. If the overlay covers the color block when you release the mouse, it moves to just above the color block.
 - When a game window such as a vendor, the bank, the bags, the character window or the map overlaps the overlay, the whole overlay hides and comes back after you close that window. Meanwhile the color block is read as usual and live translation is not interrupted. If you do not want this, untick “Hide the overlay when a game window covers it” in the “Color block in the game” group of the settings. Tooltips do not count as game windows. The tab buttons at the bottom of windows such as the auction house, the character window and a vendor count as part of the window.
 - When the color block in the game is an old version, the overlay shows and says “The color block in the game is an old version. Update it in the AzerLator window” at the bottom, and does not translate. Go to the main window and click “Update color block”. See “Updating the color block” below. When the color block is newer than this program, the message is “The color block in the game is newer than this program. Run the latest AzerLator installer”, and again nothing is translated.
-- The “Version” group at the very bottom of the settings page has two lines: “AzerLator 0.6.0” is the version of this program, and “Color block in the game 0.6.0” is the version of the color block the game has actually loaded. Until the color block has been read, the color block line shows “not detected”.
+- The “Version” group at the very bottom of the settings page has two lines: “AzerLator 0.7.0” is the version of this program, and “Color block in the game 0.7.0” is the version of the color block the game has actually loaded. Until the color block has been read, the color block line shows “not detected”.
 - Only one AzerLator runs at a time. If you start it from the Start menu again, the AzerLator that is already running shows its main window and the newly started one quits by itself.
 - For quitting AzerLator, see “Quit and uninstall” above. The overlay offers no way to close just the overlay.
 
