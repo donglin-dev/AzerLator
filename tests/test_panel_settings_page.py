@@ -54,8 +54,7 @@ class PanelSettingsPageTests(PanelCase):
                 self.root.geometry(f"{width}x{height}")
                 self.panel._show_view(View.SETTINGS)
                 self.root.update()
-                button = next(widget for widget in self.descendants(self.root)
-                              if isinstance(widget, ttk.Button) and widget.cget("text") == words.OPEN_MAIN_WINDOW)
+                button = self.button(words.OPEN_MAIN_WINDOW)
                 row = button.master
                 label = next(widget for widget in row.winfo_children() if isinstance(widget, tk.Label))
                 self.assertEqual(label.cget("text"), words.MORE_LABEL)
@@ -267,7 +266,7 @@ class PanelSettingsPageTests(PanelCase):
         self.assertFalse([text for text in texts if "日志" in text])
 
     def button(self, text):
-        return next(widget for widget in self.descendants(self.root)
+        return next(widget for widget in self.descendants(self.panel._pages[View.SETTINGS])
                     if isinstance(widget, ttk.Button) and widget.cget("text") == text)
 
     def checkbox(self, text):

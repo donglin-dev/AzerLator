@@ -60,7 +60,7 @@ class RunStatusTests(unittest.TestCase):
         self.assertEqual(status.title, "正在等待游戏里的色块")
         self.assertEqual(
             status.note,
-            "进入游戏后，小窗会自动出现在游戏画面上。第一次使用时，请在下面的「翻译服务」一栏填写 API Key。",
+            "进入游戏后，小窗会自动出现在游戏画面上。第一次使用时，请在下面的「翻译服务」一栏选一个。",
         )
 
     def test_shown(self):

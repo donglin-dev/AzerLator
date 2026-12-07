@@ -47,7 +47,6 @@ class TranslationJobs:
     def __init__(
         self, http: httpx.Client, credentials: CredentialStore, state: PanelState,
         persist: Callable[..., bool], *,
-        on_service_changed: Callable[[str], None],
         on_reply_completed: Callable[[], None],
         usage: UsageLedger,
         history: HistoryRecorder | None = None,
@@ -57,7 +56,6 @@ class TranslationJobs:
         self._http = http
         self._credentials = credentials
         self._persist = persist
-        self._on_service_changed = on_service_changed
         self._on_reply_completed = on_reply_completed
         self.usage = usage
         self._history = history
@@ -169,7 +167,6 @@ class TranslationJobs:
         models = models or []
         self.models = {model_label(option): option for option in models}
         selected = self.state.settings.model_id if self.typed_model else self.state.settings.available_model(models)
-        self._on_service_changed(client.provider)
         self._connect(TranslationService(client))
         self.state.resume()
         if self.typed_model:

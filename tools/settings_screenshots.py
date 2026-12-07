@@ -11,7 +11,7 @@ import httpx
 from PIL import ImageGrab
 
 from azerlator import __version__, desktop_window, interface_text
-from azerlator.chat_source import ChatSnapshot, ChatSource, ChatTab
+from azerlator.chat_source import ChatRecord, ChatSnapshot, ChatSource, ChatTab
 from azerlator.credentials import CredentialStore
 from azerlator.desktop_history import HistoryAccess
 from azerlator.desktop_state import BlockSection, BlockView, LanguageChoices
@@ -21,12 +21,19 @@ from azerlator.languages import UILanguage
 from azerlator.panel import Panel
 from azerlator.panel_state import View
 from azerlator.settings import Settings, SettingsStore
+from azerlator.translation_provider import (
+    BROWSER_PROVIDERS,
+    TranslationProvider,
+    provider_from,
+)
 from azerlator.usage import DayUsage, UsageLedger, UsageStore
 
 ROOT = Path(__file__).resolve().parents[1]
 OUTPUT_FLAG = "--output="
 LANGUAGE_FLAG = "--language="
 WORK_HEIGHT_FLAG = "--work-height="
+SERVICE_FLAG = "--service="
+NO_SERVICE = "none"
 ICON = ROOT / "assets" / "icon" / "azerlator.ico"
 GAME = Path(r"C:\Program Files (x86)\World of Warcraft")
 EXECUTABLE = Path(r"C:\Users\Player\AppData\Local\Programs\AzerLator\AzerLator.exe")
@@ -35,6 +42,10 @@ DEMO_KEY = "demo-key-for-screenshots"
 SETTLE_SECONDS = 0.5
 BACKDROP_COLOR = "#2A2A2A"
 PANEL_PLACE = "500x390+80+120"
+NARROW_PANEL_PLACE = "320x200+80+120"
+CHAT_TAB = ChatTab(11, 1, 1)
+EMPTY_CHAT = ChatSnapshot(CHAT_TAB, 0, 0, ())
+PAUSED_STATUSES = {"refused": 429, "changed": 404}
 STYLE_SAMPLES = {
     UILanguage.ZH_HANS: "用口语，短句。游戏术语保留英文缩写。",
     UILanguage.ZH_HANT: "用口語，短句。遊戲術語保留英文縮寫。",
@@ -68,15 +79,27 @@ class StillController:
 def respond(request: httpx.Request) -> httpx.Response:
     if request.url.path.endswith("/models"):
         return httpx.Response(200, json={"data": [{"id": MODEL}]})
+    for message, status in PAUSED_STATUSES.items():
+        if message in request.url.params.values() or message.encode() in request.content:
+            return httpx.Response(status)
     return httpx.Response(503, json={"error": {"message": "screenshots send no translations"}})
 
 
 class Shooter:
-    def __init__(self, output: Path, data: Path, http: httpx.Client, work_height: int | None) -> None:
+    def __init__(
+        self, output: Path, data: Path, http: httpx.Client, work_height: int | None,
+        provider: TranslationProvider | None,
+    ) -> None:
         self.output = output
-        os.environ["OPENAI_API_KEY"] = DEMO_KEY
+        self.provider = provider
+        self.snapshot = EMPTY_CHAT
         store = SettingsStore(data)
-        store.save(Settings(model_id=MODEL))
+        if provider is None:
+            os.environ.pop("OPENAI_API_KEY", None)
+            store.save(Settings())
+        else:
+            os.environ["OPENAI_API_KEY"] = DEMO_KEY
+            store.save(Settings(model_id=MODEL, translation_service=provider.value))
         today = date.today()
         UsageStore(data).save({today - timedelta(days=back): usage for back, usage in enumerate(WEEK)})
         root = self.root = tk.Tk()
@@ -86,13 +109,13 @@ class Shooter:
         backdrop.geometry(f"{root.winfo_screenwidth()}x{root.winfo_screenheight()}+0+0")
         backdrop.attributes("-topmost", True)
         backdrop.update()
-        snapshot = ChatSnapshot(ChatTab(11, 1, 1), 0, 0, ())
         history = HistoryStore(data)
         panel = self.panel = Panel(
-            root, http, CredentialStore(data), store, ChatSource(lambda: snapshot),
+            root, http, CredentialStore(data), store, ChatSource(lambda: self.snapshot),
             usage=UsageLedger(UsageStore(data)), history_store=history,
         )
-        self.wait(panel.jobs.ready)
+        if provider is not None:
+            self.wait(panel.jobs.ready)
         root.withdraw()
         self.settle()
         if work_height is not None:
@@ -156,8 +179,9 @@ class Shooter:
         viewport = window._viewport
         self.shoot_main("main-1-top")
         section = window.style_section
-        section.box.insert("1.0", STYLE_SAMPLES[interface_text.current()])
-        section.save_button.invoke()
+        if self.provider is TranslationProvider.OPENAI:
+            section.box.insert("1.0", STYLE_SAMPLES[interface_text.current()])
+            section.save_button.invoke()
         usage = window.usage_section
         usage.limit.insert(0, "200000")
         usage.limit_save.invoke()
@@ -192,6 +216,31 @@ class Shooter:
         self.shoot_panel("panel-settings-1-top")
         viewport.yview_moveto(1)
         self.shoot_panel("panel-settings-2-bottom")
+        if self.provider is TranslationProvider.OPENAI:
+            self.limit_reached()
+            return
+        panel._show_view(View.LIVE)
+        if self.provider is None:
+            self.shoot_panel("panel-no-service")
+            return
+        for number, reason in enumerate(PAUSED_STATUSES, 1):
+            self.pause(number, reason)
+
+    def pause(self, number: int, reason: str) -> None:
+        panel = self.panel
+        self.root.geometry(PANEL_PLACE)
+        panel.state.retry()
+        panel.state.live_enabled = True
+        panel.jobs.apply_policy()
+        self.settle()
+        self.snapshot = ChatSnapshot(CHAT_TAB, number - 1, number, (ChatRecord(number, 1, "Thrall", reason),))
+        self.wait(lambda: bool(panel.state.pause_reason))
+        self.shoot_panel(f"panel-{reason}")
+        self.root.geometry(NARROW_PANEL_PLACE)
+        self.shoot_panel(f"panel-{reason}-narrow")
+
+    def limit_reached(self) -> None:
+        panel = self.panel
         panel.usage.save_limit("1000")
         panel.state.live_enabled = True
         panel.jobs.apply_policy()
@@ -220,11 +269,17 @@ def main() -> None:
     folder = output_folder(arguments)
     language = UILanguage(flag(arguments, LANGUAGE_FLAG) or UILanguage.ZH_HANS.value)
     height = flag(arguments, WORK_HEIGHT_FLAG)
+    service = flag(arguments, SERVICE_FLAG) or TranslationProvider.OPENAI.value
+    provider = provider_from(service)
+    if provider is None and service != NO_SERVICE:
+        raise SystemExit(f"{SERVICE_FLAG} 只接受 {NO_SERVICE}、{'、'.join(TranslationProvider)}")
     interface_text.use(language)
     output = folder / language.value
+    if provider in BROWSER_PROVIDERS or provider is None:
+        output /= service
     output.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory() as directory, httpx.Client(transport=httpx.MockTransport(respond)) as http:
-        shooter = Shooter(output, Path(directory), http, int(height) if height else None)
+        shooter = Shooter(output, Path(directory), http, int(height) if height else None, provider)
         try:
             measured = shooter.main_window()
             shooter.panel_pages()

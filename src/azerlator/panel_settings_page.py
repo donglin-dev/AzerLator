@@ -7,6 +7,7 @@ from azerlator.block_presence import Presence
 from azerlator.openai_client import provider_label
 from azerlator.panel_jobs import TranslationJobs
 from azerlator.panel_saved_settings import SavedSettings
+from azerlator.panel_state import PanelState
 from azerlator.panel_text import text
 from azerlator.panel_widgets import (
     ChoiceMenu,
@@ -16,6 +17,7 @@ from azerlator.panel_widgets import (
 )
 from azerlator.settings import BACKDROP_LEVELS, DEFAULT_BACKDROP_ALPHA, LIVE_TEXT_SIZES
 from azerlator.theme import PARCHMENT
+from azerlator.translation_provider import BROWSER_PROVIDERS, company_name
 from azerlator.wow_capture import BlockReading
 
 NOTICE_SECONDS = 3
@@ -61,12 +63,14 @@ class SettingsPage:
         self.live_button = ttk.Checkbutton(live, style="Switch.TCheckbutton", text=text.LIVE_SWITCH, variable=self.live_on,
                                            command=self._toggle_live)
         self.live_button.grid(row=0, column=0, sticky="w")
-        self.privacy_note = note(live, text.PRIVACY_NOTE.format(provider_label(self._state.settings.api_base_url)))
+        self.privacy_note = note(live, privacy_text(self._state))
         self.privacy_note.grid(row=0, column=1, sticky="ew", padx=(8, 0))
         ttk.Checkbutton(page, text=text.SHOW_ORIGINAL, variable=self.original,
                         command=self.toggle_original).pack(anchor="w", pady=(4, 0))
-        ttk.Checkbutton(page, text=text.SHOW_EXPLANATION, variable=self._explanation,
-                        command=self._toggle_explanation).pack(anchor="w")
+        self.explanation_switch = ttk.Checkbutton(page, text=text.SHOW_EXPLANATION, variable=self._explanation,
+                                                  command=self._toggle_explanation)
+        self.explanation_switch.pack(anchor="w")
+        self._explanation_note = note(page, text.EXPLANATION_UNSUPPORTED)
         ttk.Checkbutton(page, text=text.TRANSLATE_WHISPERS, variable=self._whispers,
                         command=self._toggle_whispers).pack(anchor="w")
         note(page, text.CHANNEL_NOTE).pack(fill="x", pady=(2, 0))
@@ -185,13 +189,30 @@ class SettingsPage:
         self._notify(text.CLEARED_NOTICE, NOTICE_SECONDS)
         self._update_controls()
 
-    def show_provider(self, provider: str) -> None:
-        self.privacy_note.configure(text=text.PRIVACY_NOTE.format(provider))
-
     def update_controls(self, *, ready: bool) -> None:
         self.live_on.set(self._state.live_enabled)
         self.live_button.state(["!disabled" if ready and not self._state.pause_reason
                                 and self._jobs.model_job is None else "disabled"])
+        privacy = privacy_text(self._state)
+        if self.privacy_note.cget("text") != privacy:
+            self.privacy_note.configure(text=privacy)
+        unsupported = self._state.uses_browser
+        self.explanation_switch.state(["disabled" if unsupported else "!disabled"])
+        if unsupported == bool(self._explanation_note.winfo_manager()):
+            return
+        if unsupported:
+            self._explanation_note.pack(fill="x", pady=(0, 2), after=self.explanation_switch)
+        else:
+            self._explanation_note.pack_forget()
+
+
+def privacy_text(state: PanelState) -> str:
+    provider = state.provider
+    if provider is None:
+        return text.CHOOSE_SERVICE
+    if provider in BROWSER_PROVIDERS:
+        return text.BROWSER_PRIVACY_NOTE.format(company_name(provider))
+    return text.PRIVACY_NOTE.format(provider_label(state.settings.api_base_url))
 
 
 def text_size_label(size: str) -> str:

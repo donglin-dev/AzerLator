@@ -95,7 +95,7 @@ class Header:
         drag_area.pack(side="left", fill="both", expand=True)
 
     def fit(self) -> None:
-        live = self._state.live_enabled and not self._state.limit_reached
+        live = self._state.live_enabled and not self._state.limited
         texts = (text.CHANNEL_BUTTON, text.LIVE_RUNNING if live else text.LIVE_PAUSED)
         measure = font.Font(root=self._root, font=UI_FONT).measure
         widths = [self.tabs.winfo_reqwidth(), self.settings_button.winfo_reqwidth(), DRAG_MIN_WIDTH]

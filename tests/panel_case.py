@@ -32,6 +32,7 @@ WS_EX_NOACTIVATE = 0x08000000
 WS_EX_LAYERED = 0x00080000
 WS_EX_TRANSPARENT = 0x00000020
 GW_HWNDNEXT = 2
+BROWSER_HOSTS = frozenset({"edge.microsoft.com", "translate.googleapis.com"})
 
 
 class PanelCase(TkCase):
@@ -53,6 +54,8 @@ class PanelCase(TkCase):
         self.outcomes = {}
         self.translations = {}
         self.explanations = {}
+        self.browser_statuses = {}
+        self.detected = {}
         self.read_failures = 0
         self.mouse_down = [False]
         for module in ("panel_channel_menu", "panel_widgets"):
@@ -80,7 +83,23 @@ class PanelCase(TkCase):
             raise RuntimeError
         return self.snapshot
 
+    def respond_browser(self, request):
+        microsoft = request.url.host == "edge.microsoft.com"
+        text = json.loads(request.content)[0] if microsoft else request.url.params["q"]
+        self.sent.append(text)
+        status = self.browser_statuses.pop(text, 200)
+        if status != 200:
+            return httpx.Response(status)
+        translated, language = self.translations.get(text, "收到。"), self.detected.get(text, "en")
+        if microsoft:
+            return httpx.Response(200, json=[{
+                "detectedLanguage": {"language": language}, "translations": [{"text": translated}],
+            }])
+        return httpx.Response(200, json=[[[translated, text]], None, language])
+
     def respond(self, request):
+        if request.url.host in BROWSER_HOSTS:
+            return self.respond_browser(request)
         if request.url.host != "api.openai.com":
             return self.respond_compatible(request)
         if request.url.path == "/v1/models":

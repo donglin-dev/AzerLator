@@ -7,6 +7,7 @@ from tkinter import ttk
 import httpx
 
 from azerlator import interface_text
+from azerlator.api_errors import BROWSER_PAUSES
 from azerlator.block_presence import Presence
 from azerlator.chat_source import ChatSource
 from azerlator.credentials import CredentialStore
@@ -69,6 +70,9 @@ from azerlator.wow_capture import BlockReading, Corner
 
 TICK_MS = 140
 STATUS_GAP = 38
+BUTTON_GAP = 6
+STATUS_PAD = 8
+NARROW_STATUS = 240
 
 logger = logging.getLogger(__name__)
 
@@ -110,7 +114,6 @@ class Panel:
             self._history.prune()
         self.jobs = TranslationJobs(
             http, credentials, self.state, self._saved.persist,
-            on_service_changed=lambda provider: self.settings_page.show_provider(provider),
             on_reply_completed=lambda: self.reply_page.show_completed_reply(),
             usage=usage if usage is not None else UsageLedger(UsageStore(settings_store.path.parent)),
             history=self._history,
@@ -209,6 +212,7 @@ class Panel:
                                       fg=ALERT, justify="left", anchor="w", padx=5)
         footer.bind("<Configure>", lambda _event: self._wrap_status())
         self._resume_button = ttk.Button(footer, text=text.RETRY, command=self._resume, width=-6)
+        self._main_window_button = ttk.Button(footer, text=text.OPEN_MAIN_WINDOW, command=self._open_service, width=-6)
 
         body = tk.Frame(shell, bg=CLEAR)
         body.pack(fill="both", expand=True)
@@ -333,7 +337,7 @@ class Panel:
             self._on_show_request()
 
     def _limited(self) -> bool:
-        return self.state.limit_reached and self.state.live_enabled
+        return self.state.limited and self.state.live_enabled
 
     def _blocked(self) -> bool:
         return bool(self.state.pause_reason) or (not self.jobs.ready() and self.jobs.model_job is None)
@@ -353,6 +357,9 @@ class Panel:
             self._open_usage()
         elif self.service.needs_setup():
             self._open_service()
+        elif self.state.uses_browser:
+            self.state.retry()
+            self.jobs.apply_policy()
         elif self.jobs.ready() and isinstance(self.state.pause_error, QuotaExceeded):
             self.state.resume()
             self.jobs.apply_policy()
@@ -416,7 +423,28 @@ class Panel:
     def _wrap_status(self) -> None:
         footer = self._status_label.master
         reserved = self._resume_button.winfo_reqwidth() + STATUS_GAP
+        if self._main_window_button.winfo_manager():
+            reserved += self._main_window_button.winfo_reqwidth() + BUTTON_GAP
+        if self._status_above_buttons():
+            reserved = 3 * STATUS_PAD
         self._status_label.configure(wraplength=max(1, footer.winfo_width() - reserved))
+
+    def _status_above_buttons(self) -> bool:
+        if not self._main_window_button.winfo_manager():
+            return False
+        buttons = self._resume_button.winfo_reqwidth() + self._main_window_button.winfo_reqwidth() + BUTTON_GAP
+        return self._footer.winfo_width() - buttons - STATUS_GAP < NARROW_STATUS
+
+    def _place_status(self) -> None:
+        label = self._status_label
+        side = "top" if self._status_above_buttons() else "left"
+        if label.winfo_manager() and label.pack_info()["side"] == side:
+            return
+        label.pack_forget()
+        if side == "top":
+            label.pack(side=side, anchor="w", padx=(STATUS_PAD, 0), pady=2, before=self._grip)
+        else:
+            label.pack(side=side, padx=(STATUS_PAD, 0), pady=2)
 
     def _update_controls(self) -> None:
         jobs = self.jobs
@@ -430,13 +458,19 @@ class Panel:
         self.settings_page.update_controls(ready=ready)
         self.reply_page.update_controls(ready=ready, busy=busy)
         limited = self._limited()
+        browser_paused = isinstance(self.state.pause_error, BROWSER_PAUSES)
+        if not browser_paused:
+            self._main_window_button.pack_forget()
+        elif not self._main_window_button.winfo_manager():
+            self._resume_button.pack_forget()
+            self._main_window_button.pack(side="right", padx=(BUTTON_GAP, 0))
         if paused or unusable:
             self._resume_button.configure(text=text.OPEN_SERVICE if self.service.needs_setup() else text.RETRY)
-            self._resume_button.pack(side="right", padx=(6, 0))
+            self._resume_button.pack(side="right", padx=(BUTTON_GAP, 0))
             self._resume_button.state(["disabled" if busy else "!disabled"])
         elif limited:
             self._resume_button.configure(text=text.OPEN_USAGE)
-            self._resume_button.pack(side="right", padx=(6, 0))
+            self._resume_button.pack(side="right", padx=(BUTTON_GAP, 0))
             self._resume_button.state(["!disabled"])
         else:
             self._resume_button.pack_forget()
@@ -444,7 +478,7 @@ class Panel:
 
         incompatible = incompatible_note(self.placement.presence.state)
         if paused:
-            status = text.PAUSED_STATUS.format(paused)
+            status = paused if browser_paused else text.PAUSED_STATUS.format(paused)
         elif incompatible:
             status = incompatible
         elif self.state.error:
@@ -465,11 +499,13 @@ class Panel:
         self._status_label.configure(fg=ALERT if paused or incompatible or self.state.error or limited else NOTE)
         self._paint_footer(self.state.view != View.LIVE or bool(status) or bool(paused))
         if status:
-            self._status_label.pack(side="left", padx=(8, 0), pady=2)
+            self._place_status()
         else:
             self._status_label.pack_forget()
 
     def _unusable_status(self) -> str:
+        if self.state.provider is None:
+            return text.CHOOSE_SERVICE
         if self.jobs.service is None:
             return text.SERVICE_NOT_CONNECTED
         return text.TYPED_MODEL_NOTE if self.jobs.typed_model else text.CHOOSE_MODEL

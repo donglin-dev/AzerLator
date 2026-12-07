@@ -41,6 +41,12 @@ LOADING_MODELS = Text(
 )
 TRANSLATING_DRAFT = Text("正在翻译草稿…", "正在翻譯草稿…", "下書きを翻訳しています…", "Translating your draft…")
 OPEN_SERVICE = Text("在主窗口设置", "在主視窗設定", "メインウィンドウで設定", "Set up in main window")
+CHOOSE_SERVICE = Text(
+    "请在 AzerLator 主窗口选择翻译服务。",
+    "請在 AzerLator 主視窗選擇翻譯服務。",
+    "AzerLator のメインウィンドウで翻訳サービスを選んでください。",
+    "Choose a translation service in the AzerLator main window.",
+)
 CHOOSE_MODEL = Text(
     "请在 AzerLator 主窗口的「翻译服务」一栏选择模型。",
     "請在 AzerLator 主視窗的「翻譯服務」一欄選擇模型。",
@@ -290,6 +296,18 @@ PRIVACY_NOTE = Text(
     "Chat messages and earlier messages from the same channel are sent to {}.",
 )
 SHOW_ORIGINAL = Text("显示原文", "顯示原文", "原文を表示", "Show original text")
+BROWSER_PRIVACY_NOTE = Text(
+    "聊天正文会发送给{}，对方可能保存这些文字。",
+    "聊天內容會傳送給{}，對方可能保存這些文字。",
+    "チャットの本文は {} に送信され、保存される可能性があります。",
+    "Chat messages are sent to {}, which may keep the text.",
+)
+EXPLANATION_UNSUPPORTED = Text(
+    "微软和谷歌翻译不支持术语解释",
+    "微軟和 Google 翻譯不支援術語解釋",
+    "Microsoft 翻訳と Google 翻訳は用語の説明に対応していません",
+    "Microsoft and Google do not support term explanations",
+)
 SHOW_EXPLANATION = Text("显示术语解释", "顯示術語解釋", "用語の説明を表示", "Show term explanations")
 TRANSLATE_WHISPERS = Text(
     "翻译角色和战网密语（仅本次启动）",

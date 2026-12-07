@@ -73,7 +73,7 @@ class BrowserServiceCase(unittest.TestCase):
         self.ledger = UsageLedger(UsageStore(self.profile), today=self.calendar)
         self.jobs = TranslationJobs(
             self.http, self.credentials, self.state, self.saved.persist,
-            on_service_changed=lambda provider: None, on_reply_completed=lambda: None, usage=self.ledger,
+            on_reply_completed=lambda: None, usage=self.ledger,
             clock=lambda: self.now,
         )
         self.addCleanup(self.jobs.shutdown)

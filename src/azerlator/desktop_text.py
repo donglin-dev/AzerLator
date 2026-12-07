@@ -119,11 +119,11 @@ WAITING_TITLE = Text(
     "Waiting for the color block in the game",
 )
 WAITING_NOTE = Text(
-    "进入游戏后，小窗会自动出现在游戏画面上。第一次使用时，请在下面的「翻译服务」一栏填写 API Key。",
-    "進入遊戲後，小視窗會自動出現在遊戲畫面上。第一次使用時，請在下面的「翻譯服務」一欄填寫 API Key。",
-    "ゲームに入ると、オーバーレイがゲーム画面の上に自動で表示されます。初めて使うときは、下の「翻訳サービス」で APIキーを入力してください。",
-    "Once you enter the game, the overlay appears over the game screen by itself. On first use, enter your API "
-    "key under “Translation service” below.",
+    "进入游戏后，小窗会自动出现在游戏画面上。第一次使用时，请在下面的「翻译服务」一栏选一个。",
+    "進入遊戲後，小視窗會自動出現在遊戲畫面上。第一次使用時，請在下面的「翻譯服務」一欄選一個。",
+    "ゲームに入ると、オーバーレイがゲーム画面の上に自動で表示されます。初めて使うときは、下の「翻訳サービス」から一つ選んでください。",
+    "Once you enter the game, the overlay appears over the game screen by itself. On first use, choose one "
+    "under “Translation service” below.",
 )
 SHOWN_TITLE = Text(
     "已读到游戏里的色块，小窗正在游戏画面上显示",

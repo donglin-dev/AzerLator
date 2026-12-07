@@ -596,7 +596,7 @@ class ServiceTextTests(unittest.TestCase):
         interface_text.use(UILanguage.ZH_HANS)
 
     def test_first_use_note_points_to_the_section_below(self):
-        self.assertIn("请在下面的「翻译服务」一栏填写 API Key", words.WAITING_NOTE)
+        self.assertIn("请在下面的「翻译服务」一栏选一个", words.WAITING_NOTE)
         for language in UILanguage:
             interface_text.use(language)
             self.assertIn(words.SERVICE_HEADING, words.WAITING_NOTE)

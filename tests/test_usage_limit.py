@@ -57,7 +57,7 @@ class UsageLimitTests(unittest.TestCase):
         http = self.enterContext(httpx.Client(transport=httpx.MockTransport(self.respond)))
         self.jobs = TranslationJobs(
             http, CredentialStore(self.profile), self.state, self.saved.persist,
-            on_service_changed=lambda provider: None, on_reply_completed=lambda: None, usage=self.ledger,
+            on_reply_completed=lambda: None, usage=self.ledger,
         )
         self.addCleanup(self.jobs.shutdown)
         self.jobs.request_models("", "sk-usage-test")
