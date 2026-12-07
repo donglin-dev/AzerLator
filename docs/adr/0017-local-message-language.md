@@ -26,7 +26,7 @@ For Chinese, CLD3 found 392 with 131 wrong, and langid found 26 with none wrong.
 
 1. `message_language.py` gives a message 0, 50 or 100 points for the player's language. Only 100 points keep it on the computer.
 2. **Chinese** needs a character that no Japanese encoding has, or two weaker hints. **Japanese** needs two kana, or a character that the Chinese encodings lack. **Korean** needs Hangul only. Latin words other than game terms give 0 points.
-3. **Spanish and Portuguese** are compared with word lists, without accents, because players often leave them out. A word that only this language has gives 50 points, and so does a letter or sign such as `ñ` or `ã`. A word that only English or the other of the two languages has gives 0 points, and so does a message with fewer than six in ten known words.
+3. **Spanish and Portuguese** are compared with word lists, without accents, because players often leave them out. A word that only this language has gives 50 points, and so does a letter or sign such as `ñ` or `ã`. A word that only English or the other of the two languages has gives 0 points, and so does a message with fewer than six in ten known words or with two unknown words in a row.
 4. A message without letters is shown as written, unless it has two digits in a row. `39` and `666` are slang in some languages. Microsoft and Google cannot translate such slang, so for them [ADR 0016](0016-browser-translation-services.md) applies.
 5. Simplified and Traditional Chinese count as one language.
 6. The order is: own messages, earlier messages, abbreviation dictionary, language check, queue. A message shown this way is still kept as an earlier message for later ones in the same channel, as dictionary entries are.
@@ -41,6 +41,6 @@ For Chinese, CLD3 found 392 with 131 wrong, and langid found 26 with none wrong.
 
 ## Consequences
 
-- With the final rules, four sets with 3583 sentences gave one mistake: a Galician sentence was taken for Portuguese. 62% of the Chinese messages were recognized, 52% of the Japanese, 94% of the Korean, 41% of the Spanish and 49% of the Portuguese. The rest is sent as before. All sentences were made up, so real chat will differ.
+- With the final rules, four sets with 3583 sentences gave no mistake. 62% of the Chinese messages were recognized, 52% of the Japanese, 94% of the Korean, 34% of the Spanish and 41% of the Portuguese. The rest is sent as before. All sentences were made up, so real chat will differ.
 - The word lists were written by an AI and have not been checked by native speakers. They include swear words, because players use them.
 - When a message is recognized wrongly, the player sees the original and has no way to ask for a translation.
