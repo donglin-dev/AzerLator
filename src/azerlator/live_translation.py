@@ -5,6 +5,7 @@ from dataclasses import dataclass, replace
 from itertools import count
 from threading import Lock
 from time import monotonic
+from typing import Protocol
 
 from azerlator.abbreviations import lookup
 from azerlator.chat_source import (
@@ -20,7 +21,6 @@ from azerlator.translation import (
     Direction,
     TranslationRequest,
     TranslationResult,
-    TranslationService,
 )
 
 MAX_ATTEMPTS = 3
@@ -28,6 +28,8 @@ QUEUE_LIMIT = 128
 LONGEST_REQUESTED_WAIT = 60.0
 BACKOFF_STEPS = (1.0, 2.0, 4.0, 8.0, 16.0, 30.0)
 CONTEXT_FREE_CHANNELS = frozenset({"bnet_whisper", "community", "trade"})
+BUSY_CHANNELS = frozenset({"general", "trade", "channel"})
+BUSY_CHANNEL_WAIT = 15.0
 
 type ChannelKey = tuple[str, str | None]
 
@@ -46,6 +48,7 @@ class LiveTranslationPolicy:
     channel_names: frozenset[tuple[str, str]] = frozenset()
     explain_terms: bool = True
     target: TargetLanguage = TargetLanguage.ZH_HANS
+    urgent_first: bool = False
 
     def allows_channel(self, channel: str, scope: str | None = None) -> bool:
         return self.enabled and bool(self.model_id.strip()) and self._selects(channel, scope)
@@ -80,6 +83,7 @@ class PendingTranslation:
     message: ChatMessage
     context: tuple[str, ...]
     attempts: int = 0
+    received_at: float = 0.0
 
 
 @dataclass(frozen=True)
@@ -93,6 +97,12 @@ class LiveTask:
     @property
     def message(self) -> ChatMessage:
         return self.item.message
+
+
+class ChatTranslator(Protocol):
+    def translate(
+        self, request: TranslationRequest, *, before_submit: Callable[[], None] | None = None,
+    ) -> TranslationResult: ...
 
 
 class SubmissionCancelled(Exception):
@@ -128,8 +138,12 @@ class RateLimitHold:
 
 
 class LiveTranslation:
-    def __init__(self, service: TranslationService, *, sequence: Iterator[int] | None = None):
+    def __init__(
+        self, service: ChatTranslator, *, sequence: Iterator[int] | None = None,
+        clock: Callable[[], float] = monotonic,
+    ):
         self._service = service
+        self._clock = clock
         self._sequence = sequence if sequence is not None else count(1)
         self._lock = Lock()
         self._policy = LiveTranslationPolicy()
@@ -219,13 +233,38 @@ class LiveTranslation:
                     continue
                 if len(self._pending) == QUEUE_LIMIT:
                     self._overflow += 1
-                self._pending.append(PendingTranslation(order, message, context))
+                self._pending.append(PendingTranslation(order, message, context, received_at=self._clock()))
 
     def take_local(self) -> tuple[LiveTranslationResult, ...]:
         with self._lock:
+            self._show_late_messages_as_written()
             results = tuple(self._local)
             self._local.clear()
             return results
+
+    def _show_late_messages_as_written(self) -> None:
+        late = [item for item in self._pending if self._waited_too_long(item)]
+        if not late or self._last_tab is None:
+            return
+        for item in late:
+            self._pending.remove(item)
+            self._local.append(LiveTranslationResult(
+                self._last_tab, item.message, TranslationResult(item.message.text), item.order,
+            ))
+
+    def _waited_too_long(self, item: PendingTranslation) -> bool:
+        return (self._policy.urgent_first and item.message.channel in BUSY_CHANNELS
+                and self._clock() - item.received_at >= BUSY_CHANNEL_WAIT)
+
+    def _next_pending(self) -> PendingTranslation | None:
+        waiting = [item for item in self._pending if not self._waited_too_long(item)]
+        if not waiting:
+            return None
+        item = waiting[0]
+        if self._policy.urgent_first:
+            item = next((other for other in waiting if other.message.channel not in BUSY_CHANNELS), item)
+        self._pending.remove(item)
+        return item
 
     def _remember(self, message: ChatMessage) -> tuple[str, ...]:
         if message.channel in CONTEXT_FREE_CHANNELS:
@@ -247,8 +286,7 @@ class LiveTranslation:
             policy = self._policy
             if tab is None or (expected_model_id is not None and policy.model_id != expected_model_id):
                 return None
-            while self._pending:
-                item = self._pending.popleft()
+            while (item := self._next_pending()) is not None:
                 if policy.allows(item.message):
                     self._running[item.order] = item
                     self._reserved.add(item.order)

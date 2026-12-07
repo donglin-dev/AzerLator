@@ -530,6 +530,86 @@ class PlayerLanguageTests(unittest.TestCase):
         self.assertEqual(self.client.requests[-1][1]["previous_messages"], [])
 
 
+class UrgentFirstTests(unittest.TestCase):
+    message = LiveTranslationTests.message
+
+    def setUp(self):
+        self.now = 100.0
+        self.tab = ChatTab(8, 1, 1)
+        self.live = LiveTranslation(TranslationService(RecordingClient()), clock=lambda: self.now)
+        self.use(urgent_first=True)
+        self.live.receive(self.tab, [])
+
+    def use(self, **changes):
+        self.live.configure(LiveTranslationPolicy(**{
+            "enabled": True, "whispers": True, "model_id": "microsoft", **changes,
+        }))
+
+    def receive(self, *messages):
+        self.live.receive(self.tab, [self.message(body, channel) for channel, body in messages])
+
+    def taken(self):
+        texts = []
+        while (task := self.live.take()) is not None:
+            texts.append(task.message.text)
+            self.live.finish(task)
+        return texts
+
+    def test_urgent_channels_are_taken_before_busy_ones(self):
+        arrived = (("trade", "Ore A"), ("party", "Pull B"), ("general", "Where C"), ("channel", "World D"),
+                   ("whisper", "Hello E"), ("yell", "Dragon F"))
+        self.receive(*arrived)
+        self.assertEqual(self.taken(), ["Pull B", "Hello E", "Dragon F", "Ore A", "Where C", "World D"])
+        self.use()
+        self.live.receive(self.tab, [])
+        self.receive(*arrived)
+        self.assertEqual(self.taken(), ["Ore A", "Pull B", "Where C", "World D", "Hello E", "Dragon F"])
+
+    def test_a_busy_message_that_waited_too_long_is_shown_as_written(self):
+        self.receive(("trade", "Ore A"))
+        self.now += 14.9
+        self.assertEqual(self.live.take_local(), ())
+        self.assertEqual(self.taken(), ["Ore A"])
+        self.receive(("trade", "Ore B"), ("say", "Behind you"))
+        order = self.live.pending_items()[0].order
+        self.now += 15
+        self.assertEqual(self.taken(), ["Behind you"])
+        self.assertIsNone(self.live.take())
+        [result] = self.live.take_local()
+        self.assertEqual((result.tab, result.order, result.message.text, result.translation),
+                         (self.tab, order, "Ore B", TranslationResult("Ore B")))
+        self.assertEqual(self.live.pending_items(), ())
+        self.assertEqual(self.live.take_local(), ())
+
+    def test_a_message_already_taken_waits_for_its_answer(self):
+        self.receive(("trade", "Ore A"))
+        task = self.live.take()
+        self.now += 60
+        self.assertEqual(self.live.take_local(), ())
+        self.assertEqual(self.live.translate(task).message.text, "Ore A")
+
+    def test_urgent_messages_never_expire(self):
+        self.receive(("party", "Pull B"))
+        self.now += 60
+        self.assertEqual(self.live.take_local(), ())
+        self.assertEqual(self.taken(), ["Pull B"])
+
+    def test_nothing_expires_without_urgent_first(self):
+        self.use()
+        self.live.receive(self.tab, [])
+        self.receive(("trade", "Ore A"))
+        self.now += 60
+        self.assertEqual(self.live.take_local(), ())
+        self.assertEqual(self.taken(), ["Ore A"])
+
+    def test_switched_off_channels_drop_expired_messages(self):
+        self.receive(("trade", "Ore A"))
+        self.now += 15
+        self.assertIsNone(self.live.take())
+        self.use(urgent_first=True, channels=frozenset({"party"}))
+        self.assertEqual(self.live.take_local(), ())
+
+
 class RateLimitHoldTests(unittest.TestCase):
     def setUp(self):
         self.now = 100.0
