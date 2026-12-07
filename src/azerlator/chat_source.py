@@ -1,7 +1,7 @@
 import re
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from enum import IntEnum
 from math import ceil
 from struct import Struct
@@ -276,15 +276,15 @@ class ChatSource:
         self.missed_messages += snapshot.watermark - last_seen - len(records)
         received_at = datetime.now(UTC)
         messages = []
-        for record in records:
+        for index, record in enumerate(records):
             channel = CHANNEL_CODES.get(record.channel_code)
             if channel is None:
                 continue
             text = single_line(CHAT_DECORATION.sub("", CHAT_LINK.sub(r"\1", record.text)))
             if text:
                 scope = single_line(record.channel_scope or "") or None
-                messages.append(ChatMessage(channel, single_line(record.sender), text, received_at, scope,
-                                            record.official, MessageOrigin(
-                                                snapshot.tab.session, record.sequence,
-                                                adler32(record.sender.encode("utf-8"))), record.own))
+                origin = MessageOrigin(snapshot.tab.session, record.sequence, adler32(record.sender.encode("utf-8")))
+                messages.append(ChatMessage(channel, single_line(record.sender), text,
+                                            received_at + timedelta(microseconds=index), scope, record.official,
+                                            origin, record.own))
         return messages

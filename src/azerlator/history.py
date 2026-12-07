@@ -60,7 +60,7 @@ def day_of_file(name: str) -> date | None:
 
 
 def encode(record: HistoryRecord) -> bytes:
-    fields = {"time": record.time.astimezone().isoformat(timespec="seconds")}
+    fields = {"time": record.time.astimezone().isoformat(timespec="microseconds")}
     fields.update((name, getattr(record, name)) for name in TEXT_FIELDS)
     return base64.b64encode(protect(json.dumps(fields, ensure_ascii=False).encode("utf-8")))
 

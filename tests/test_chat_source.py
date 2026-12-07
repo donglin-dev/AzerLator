@@ -83,6 +83,15 @@ class ChatSourceTests(unittest.TestCase):
     def test_a_mark_without_a_channel_is_rejected(self):
         self.assertIsNone(decode_snapshot(packet(1, 1, record(0, "Moon", "hi", own=True))))
 
+    def test_messages_read_together_have_increasing_times(self):
+        captures = iter([packet(1, 0), packet(1, 3, record(3, "Tank", "Which side?"), record(3, "Moon", "left", own=True),
+                                              record(3, "Tank", "Going in"))])
+        source = ChatSource(lambda: decode_snapshot(next(captures)))
+        source.read_available()
+        first, second, third = (message.received_at for message in source.read_available())
+        self.assertLess(first, second)
+        self.assertLess(second, third)
+
     def test_delivers_area_general_as_its_own_channel(self):
         captures = iter([packet(1, 0), packet(1, 1, record(7, "Moon", "Where is the inn?", official=True))])
         source = ChatSource(lambda: decode_snapshot(next(captures)))

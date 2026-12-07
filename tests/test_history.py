@@ -206,6 +206,14 @@ class HistoryRecorderTests(HistoryCase):
         self.assertEqual([(r.sender, r.original, r.translation) for r in self.records()],
                          [("发给 Jaina", "thanks", "thanks"), ("Moon", "left first", "left first")])
 
+    def test_an_answer_saved_before_the_translated_question_stays_after_it(self):
+        question = self.message("party", "Which side?", "Tank")
+        answer = replace(self.message("party", "left first", "Moon"), own=True,
+                         received_at=question.received_at + timedelta(microseconds=1))
+        self.recorder.record_chat(answer, "left first")
+        self.recorder.record_chat(question, "哪边？")
+        self.assertEqual([r.original for r in self.records()], ["Which side?", "left first"])
+
     def test_reply_is_saved_at_the_current_time(self):
         self.recorder.record_reply("好的，我跟着你", "ok, following you")
         self.assertEqual(self.records(), (HistoryRecord(
