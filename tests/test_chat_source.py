@@ -19,9 +19,10 @@ from azerlator.chat_source import (
 from azerlator.window_placement import WindowBounds
 
 
-def record(channel, sender, body, official=False):
+def record(channel, sender, body, official=False, own=False):
     sender, body = sender.encode(), body.encode()
-    return struct.pack(">BBH", channel | (0x80 if official else 0), len(sender), len(body)) + sender + body
+    code = channel | (0x80 if official else 0) | (0x40 if own else 0)
+    return struct.pack(">BBH", code, len(sender), len(body)) + sender + body
 
 
 def skipped():
@@ -67,6 +68,20 @@ class ChatSourceTests(unittest.TestCase):
         source.read_available()
         message, = source.read_available()
         self.assertEqual(message.origin, MessageOrigin(session, 5, zlib.adler32("Éowyn-Area52".encode())))
+
+    def test_own_messages_are_marked(self):
+        captures = iter([packet(1, 0), packet(1, 4, record(3, "Moon", "left first", own=True),
+                                              record(8, "Moon", "WTS ore", official=True, own=True),
+                                              record(6, "Jaina", "thanks", own=True), record(6, "Jaina", "np"))])
+        source = ChatSource(lambda: decode_snapshot(next(captures)))
+        source.read_available()
+        self.assertEqual([(m.channel, m.sender, m.official, m.own, m.outgoing_whisper)
+                          for m in source.read_available()],
+                         [("party", "Moon", False, True, False), ("trade", "Moon", True, True, False),
+                          ("whisper", "Jaina", False, True, True), ("whisper", "Jaina", False, False, False)])
+
+    def test_a_mark_without_a_channel_is_rejected(self):
+        self.assertIsNone(decode_snapshot(packet(1, 1, record(0, "Moon", "hi", own=True))))
 
     def test_delivers_area_general_as_its_own_channel(self):
         captures = iter([packet(1, 0), packet(1, 1, record(7, "Moon", "Where is the inn?", official=True))])
