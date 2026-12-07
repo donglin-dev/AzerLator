@@ -233,10 +233,11 @@ class LivePage:
         before, between, after = text.MESSAGE_PREFIX.split("{}")
         channel = f"{before}{row.channel_name or channel_label(row.channel)}{between.rstrip()}"
         gap = between[len(between.rstrip()):]
+        before_name, after_name = (text.WHISPER_TO if row.outgoing_whisper else "{}").split("{}")
         channel_start = self._insert(channel, tags)
-        channel_end = self._insert(gap, tags)
+        channel_end = self._insert(gap + before_name, tags)
         name_start = self._insert(row.sender, tags)
-        name_end = self._insert(after, tags)
+        name_end = self._insert(after_name + after, tags)
         if row.channel in CLICKABLE_CHANNELS:
             self._links.append((channel_start, channel_end, row.order, LinkKind.CHANNEL))
         self._links.append((name_start, name_end, row.order, LinkKind.NAME))
