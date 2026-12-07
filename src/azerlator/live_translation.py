@@ -201,12 +201,15 @@ class LiveTranslation:
 
     def clear(self) -> None:
         with self._lock:
-            self._pending.clear()
-            self._local.clear()
-            self._history.clear()
-            self._running.clear()
-            self._reserved.clear()
-            self._clears += 1
+            self._forget_messages()
+
+    def _forget_messages(self) -> None:
+        self._pending.clear()
+        self._local.clear()
+        self._history.clear()
+        self._running.clear()
+        self._reserved.clear()
+        self._clears += 1
 
     def successor(self, service: ChatTranslator | None) -> LiveTranslation:
         following = LiveTranslation(service, sequence=self._sequence, clock=self._clock)
@@ -220,7 +223,7 @@ class LiveTranslation:
             following._history = OrderedDict((key, deque(kept, kept.maxlen)) for key, kept in self._history.items())
             unanswered = sorted((*self._running.values(), *self._pending), key=lambda item: item.order)
             following._pending.extend(replace(item, attempts=0) for item in unanswered)
-        self.clear()
+            self._forget_messages()
         return following
 
     def receive(self, tab: ChatTab | None, messages: list[ChatMessage]) -> None:

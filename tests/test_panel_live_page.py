@@ -3,7 +3,7 @@ from ctypes import windll, wintypes
 from datetime import UTC, datetime
 from threading import Event
 from tkinter import ttk
-from unittest.mock import patch
+from unittest.mock import DEFAULT, patch
 
 import httpx
 from panel_case import (
@@ -187,7 +187,7 @@ class PanelLivePageTests(PanelCase):
         self.root.deiconify()
         self.wait_until(self.text_fills_its_space)
 
-    def test_live_text_returns_above_the_panel_and_its_backdrop(self):
+    def test_live_text_returns_between_the_panel_and_its_backdrop(self):
         self.show_live_rows(list(self.sample_rows()))
         self.wait_until(self.backdrop_covers_transcript)
         page = self.panel.live_page
@@ -195,12 +195,29 @@ class PanelLivePageTests(PanelCase):
                                         for window in (page.window, self.root, page.backdrop))
 
         def in_order():
-            return window_below(text_window) == panel and window_below(panel) == backdrop
+            return window_below(panel) == text_window and window_below(text_window) == backdrop
 
         self.wait_until(in_order)
         for window in (self.root, page.backdrop):
             window.lift()
             self.wait_until(in_order)
+
+    def test_a_hidden_window_of_the_panel_does_not_cause_endless_restacking(self):
+        self.show_live_rows(list(self.sample_rows()))
+        self.wait_until(self.text_fills_its_space)
+        hidden = tk.Toplevel(self.root)
+        hidden.transient(self.root)
+        self.root.update()
+        hidden.withdraw()
+        page = self.panel.live_page
+        with patch.object(page, "sync_windows", wraps=page.sync_windows) as syncs:
+            syncs.side_effect = lambda: None if syncs.call_count > 40 else DEFAULT
+            self.panel._show_view(View.REPLY)
+            self.panel._show_view(View.LIVE)
+            self.root.lift()
+            self.settle(1)
+            self.assertLess(syncs.call_count, 30)
+        self.assertTrue(self.text_fills_its_space())
 
     def test_live_text_styles_have_no_background(self):
         transcript = self.render_rows(*self.sample_rows())
@@ -511,7 +528,7 @@ class PanelLivePageTests(PanelCase):
 
     def test_overflow_scrollbar_reveals_near_right_edge_and_hides_without_reflow(self):
         self.root.deiconify()
-        self.root.update()
+        self.wait_until(self.text_fills_its_space)
         transcript = self.panel.live_page.transcript
         scrollbar = next(widget for widget in self.panel.live_page.space.master.winfo_children() if isinstance(widget, ttk.Scrollbar))
         right = self.panel.live_page.space.master.winfo_rootx() + self.panel.live_page.space.master.winfo_width()

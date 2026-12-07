@@ -64,7 +64,7 @@ class BrowserServiceCase(unittest.TestCase):
         self.requests.append((service, text))
         if text in self.gates:
             self.gates[text].wait(5)
-        outcome = self.outcomes.pop(text, None)
+        outcome = self.outcomes.pop((service, text), None) or self.outcomes.pop(text, None)
         if isinstance(outcome, Exception):
             raise outcome
         return reply if outcome is None else httpx.Response(outcome)
@@ -532,8 +532,8 @@ class SwitchingTests(BrowserServiceCase):
     def test_a_late_failure_of_the_old_service_is_ignored(self):
         self.start_with(OPENAI)
         self.hold("Line 1", "Line 2", "等我一下")
-        self.outcomes["Line 1"] = 401
-        self.outcomes["等我一下"] = 401
+        self.outcomes["openai", "Line 1"] = 401
+        self.outcomes["openai", "等我一下"] = 401
         self.receive("Line 1", "Line 2")
         self.run_until(lambda: sorted(self.sent()) == ["Line 1", "Line 2"])
         self.write_reply("等我一下")

@@ -12,6 +12,8 @@ WS_EX_NOACTIVATE = 0x08000000
 WS_EX_LAYERED = 0x00080000
 WS_EX_TRANSPARENT = 0x00000020
 SW_SHOWNOACTIVATE = 4
+SWP_NOSIZE, SWP_NOMOVE, SWP_NOACTIVATE, SWP_NOOWNERZORDER = 0x0001, 0x0002, 0x0010, 0x0200
+ONLY_THE_ORDER = SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE | SWP_NOOWNERZORDER
 
 _user = ct.WinDLL("user32")
 _get_style = _user.GetWindowLongPtrW
@@ -26,6 +28,12 @@ _next_window.restype = wt.HWND
 _show_window = _user.ShowWindow
 _show_window.argtypes = [wt.HWND, ct.c_int]
 _show_window.restype = wt.BOOL
+_is_visible = _user.IsWindowVisible
+_is_visible.argtypes = [wt.HWND]
+_is_visible.restype = wt.BOOL
+_set_position = _user.SetWindowPos
+_set_position.argtypes = [wt.HWND, wt.HWND, ct.c_int, ct.c_int, ct.c_int, ct.c_int, wt.UINT]
+_set_position.restype = wt.BOOL
 _foreground = _user.GetForegroundWindow
 _foreground.restype = wt.HWND
 _set_foreground = _user.SetForegroundWindow
@@ -85,7 +93,15 @@ def _add_extended_style(owner: tk.Misc, path: str, flags: int) -> None:
 
 
 def window_below(handle: int) -> int:
-    return _next_window(handle, GW_HWNDNEXT) or 0
+    below = _next_window(handle, GW_HWNDNEXT)
+    while below and not _is_visible(below):
+        below = _next_window(below, GW_HWNDNEXT)
+    return below or 0
+
+
+def keep_below(handle: int, above: int) -> None:
+    if window_below(above) != handle:
+        _set_position(handle, above, 0, 0, 0, 0, ONLY_THE_ORDER)
 
 
 def mouse_pressed() -> bool:

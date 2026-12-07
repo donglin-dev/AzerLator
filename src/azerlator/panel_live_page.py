@@ -15,9 +15,9 @@ from azerlator.theme import (
     LIVE_WAITING,
 )
 from azerlator.window_activation import (
+    keep_below,
     let_clicks_through,
     show_without_activation,
-    window_below,
 )
 from azerlator.window_placement import WindowBounds
 
@@ -153,22 +153,19 @@ class LivePage:
         elif space.winfo_ismapped():
             show_at(self.window, WindowBounds(space.winfo_rootx(), space.winfo_rooty(),
                                               space.winfo_width(), space.winfo_height()))
-            if not self._directly_below(self.window, self._root):
-                self.window.lift(self._root)
+            keep_below(self._handle(self.window), self._handle(self._root))
         if not (on_screen and self._state.settings.backdrop_alpha > 0 and self.has_messages()):
             withdraw(self.backdrop)
             return
         show_at(self.backdrop, self.text_area())
-        if not self._directly_below(self._root, self.backdrop):
-            self.backdrop.lower(self._root)
+        keep_below(self._handle(self.backdrop), self._handle(self.window))
 
     def hide(self) -> None:
         self.window.withdraw()
         self.backdrop.withdraw()
 
-    def _directly_below(self, above: tk.Tk | tk.Toplevel, below: tk.Tk | tk.Toplevel) -> bool:
-        upper, lower = (int(self._root.tk.call("wm", "frame", str(window)), 0) for window in (above, below))
-        return window_below(upper) == lower
+    def _handle(self, window: tk.Tk | tk.Toplevel) -> int:
+        return int(self._root.tk.call("wm", "frame", str(window)), 0)
 
     def set_backdrop_alpha(self, level: float) -> None:
         self.backdrop.attributes("-alpha", level)
