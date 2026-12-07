@@ -98,6 +98,13 @@ class LiveTask:
     def message(self) -> ChatMessage:
         return self.item.message
 
+    def as_written(self) -> LiveTranslationResult:
+        return shown_as_written(self.tab, self.item.message, self.item.order)
+
+
+def shown_as_written(tab: ChatTab, message: ChatMessage, order: int) -> LiveTranslationResult:
+    return LiveTranslationResult(tab, message, TranslationResult(message.text), order)
+
 
 class ChatTranslator(Protocol):
     def translate(
@@ -252,9 +259,7 @@ class LiveTranslation:
             return
         for item in late:
             self._pending.remove(item)
-            self._local.append(LiveTranslationResult(
-                self._last_tab, item.message, TranslationResult(item.message.text), item.order,
-            ))
+            self._local.append(shown_as_written(self._last_tab, item.message, item.order))
 
     def _waited_too_long(self, item: PendingTranslation) -> bool:
         return (self._policy.urgent_first and item.message.channel in BUSY_CHANNELS

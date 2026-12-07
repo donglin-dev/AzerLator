@@ -91,7 +91,7 @@ class PanelBrowserTests(PanelCase):
         self.settle(0.3)
         self.assertEqual((self.buttons(), self.status(), self.switch_text()), ([], "", "翻译中"))
         self.add_messages(("A", "Line 1"), ("B", "Line 2"))
-        self.wait_until(lambda: self.lines() == ["[附近] B：收到。", "Line 2"])
+        self.wait_until(lambda: self.lines() == ["[附近] A：Line 1", "[附近] B：收到。", "Line 2"])
         self.assertEqual(self.sent, ["Line 1", "Line 2"])
 
     def test_a_changed_endpoint_is_named(self):

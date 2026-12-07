@@ -329,7 +329,7 @@ class PauseTests(BrowserServiceCase):
         self.assertEqual((self.state.error, self.state.pause_reason), ("", ""))
         self.receive()
         self.receive("Line 4")
-        self.run_until(lambda: self.rows() == [("微软译文", "Line 4")])
+        self.run_until(lambda: self.rows() == [("Line 1", None), ("微软译文", "Line 4")])
         self.assertEqual(self.sent(), ["Line 1", "Line 4"])
 
     def test_retry_restores_the_switch_as_it_was(self):
@@ -351,8 +351,9 @@ class PauseTests(BrowserServiceCase):
         self.receive("Line 1", "Line 2")
         self.run_until(lambda: self.state.error == "等待 微软 翻译响应超时。")
         self.assertTrue(self.state.live_enabled)
+        self.assertEqual(self.rows()[0], ("Line 1", None))
         self.now += BROWSER_INTERVAL
-        self.run_until(lambda: self.rows() == [("微软译文", "Line 2")])
+        self.run_until(lambda: self.rows() == [("Line 1", None), ("微软译文", "Line 2")])
 
     def test_choosing_another_service_ends_the_pause(self):
         self.start_with(MICROSOFT)
@@ -386,6 +387,39 @@ class SwitchingTests(BrowserServiceCase):
         self.assertEqual((self.state.error, self.state.pause_error, self.state.copy_text), ("", None, None))
         self.assertTrue(self.state.live_enabled)
         self.assertEqual(self.rows(), [("微软译文", "Line 3")])
+
+    def test_a_failed_message_is_not_shown_once_its_channel_is_off(self):
+        self.start_with(MICROSOFT)
+        self.hold("Line 1")
+        self.outcomes["Line 1"] = 503
+        self.receive("Line 1")
+        self.run_until(lambda: self.sent() == ["Line 1"])
+        self.saved.persist(live_channels=("say",))
+        self.gates["Line 1"].set()
+        self.run_until(lambda: not self.jobs.live_jobs)
+        self.assertEqual(self.rows(), [])
+
+    def test_a_failed_openai_message_is_still_dropped(self):
+        self.start_with(OPENAI)
+        self.outcomes["Line 1"] = 503
+        self.receive("Line 1")
+        self.run_until(lambda: self.state.error and not self.jobs.live_jobs)
+        self.assertEqual(self.rows(), [])
+
+    def test_a_draft_waiting_for_a_worker_is_not_sent_after_switching(self):
+        self.start_with(MICROSOFT)
+        gate = Event()
+        self.addCleanup(gate.set)
+        blockers = [self.jobs.executor.submit(gate.wait, 5) for _ in range(4)]
+        self.write_reply("等我一下")
+        self.tick()
+        self.assertIsNotNone(self.jobs.reply_job)
+        self.service.choose_service(GOOGLE)
+        gate.set()
+        for blocker in blockers:
+            blocker.result(5)
+        self.jobs.executor.submit(int).result(5)
+        self.assertEqual(self.sent(), [])
 
     def test_waiting_messages_are_not_sent_after_switching(self):
         self.start_with(MICROSOFT)

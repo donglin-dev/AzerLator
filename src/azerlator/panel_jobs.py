@@ -111,6 +111,8 @@ class TranslationJobs:
 
     def disconnect(self) -> None:
         self.clear_live()
+        if self.reply_job is not None:
+            self.reply_job[0].cancel()
         self.live = None
         self.service = None
         self.live_jobs.clear()
@@ -220,9 +222,12 @@ class TranslationJobs:
             result = self.get_result(job, model_id=task.policy.model_id, sent_at=sent_at,
                                      channel=channel_label(task.message.channel, task.message.channel_scope,
                                                            task.message.official))
+            failed = result is None and task.policy.urgent_first and job.exception() is not None
+            if failed:
+                result = task.as_written()
             if result is not None and live is self.live and live.is_current(task):
                 self._record_chat(result)
-                transcript_changed = self.state.add_live_result(result) or transcript_changed
+                transcript_changed = self.state.add_live_result(result, local=failed) or transcript_changed
         if self.reply_job is not None and self.reply_job[0].done():
             (job, request, sent_at), self.reply_job = self.reply_job, None
             result = self.get_result(job, model_id=request.model_id, sent_at=sent_at)

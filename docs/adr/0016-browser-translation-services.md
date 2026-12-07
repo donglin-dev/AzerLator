@@ -18,11 +18,11 @@ Until now a player had to get an API key before anything was translated. Players
 
 1. **The player chooses.** The main window offers Microsoft, Google, and OpenAI or a compatible endpoint. None is selected in advance, so chat never goes to a company the player did not choose. Until then AzerLator connects to no translation service. A player who already has a saved key or model, or runs from source with `OPENAI_API_KEY`, keeps OpenAI. This guess is written to the settings file only when the file could be read completely.
 2. **Endpoints.** Microsoft is `edge.microsoft.com/translate/translatetext`, Google is `translate.googleapis.com/translate_a/single` with `client=gtx`. Neither is documented for other programs.
-3. **No way around a refusal.** Requests carry `AzerLator/<version>` as the user agent. AzerLator does not pose as a browser or as a Google extension, does not borrow keys, sends no cookies, does not follow redirects and does not solve captchas. After 401, 403, 429 or a redirect, translation pauses until the player retries. Another 4xx status or an unreadable answer means that the endpoint has changed and pauses too. A server error, a timeout or a lost connection skips one message. Nothing is repeated and no other service is used automatically.
+3. **No way around a refusal.** Requests carry `AzerLator/<version>` as the user agent. AzerLator does not pose as a browser or as a Google extension, does not borrow keys, sends no cookies, does not follow redirects and does not solve captchas. After 401, 403, 429 or a redirect, translation pauses until the player retries. Another 4xx status or an unreadable answer means that the endpoint has changed and pauses too. After a server error, a timeout or a lost connection, that one message is shown as written and the next one is sent. Nothing is repeated and no other service is used automatically.
 4. **What is sent.** The text of the current message or the reply draft, without earlier messages and without the translation style. Whispers still need the whisper switch. Google receives the text in the address of the request, so addresses are never logged.
 5. **Pace.** One request at a time, with at least 1 second between two starts. Neither company publishes a limit, so the 1 second is an estimate. The wait for an answer is 5 seconds instead of 15, because a slow answer holds up every message behind it.
 6. **Busy channels wait.** General, Trade and the other numbered channels are translated after everything else. A message from them that has waited 15 seconds is shown as written, because by then the conversation has moved on.
-7. **Game shorthand is spelled out.** These services do not know the game: they turned `omw` into an exclamation and `Deadmines` into land mines. `game_shorthand.py` replaces shorthand with a clear meaning before a live message is sent. Words with two meanings are replaced only where the words around them settle it, or not at all. Item names in brackets and messages with Chinese, Japanese or Korean characters are left alone.
+7. **Game shorthand is spelled out.** These services do not know the game: they turned `omw` into an exclamation and `Deadmines` into land mines. `game_shorthand.py` replaces shorthand with a clear meaning before a live message is sent. Words with two meanings are replaced only where the rest of the message settles it, or not at all: `pst` is a time zone unless the message is about trading or a group, and `5 dps` can be a weapon. Item names in brackets, web addresses and messages with Chinese, Japanese or Korean characters are left alone.
 8. **Messages without letters are not sent.** Google turned `666` into “Chapter 666”.
 9. **Usage.** These requests have no tokens. They are not counted, and the daily limit does not stop them.
 
@@ -33,7 +33,7 @@ Until now a player had to get an API key before anything was translated. Players
 - No report was found of a player losing an account over this. The known consequence is that a network address is limited for a while.
 - Microsoft states that text from page translation in Edge is kept, without identifying information, to improve the service. No such statement was found for Google, so the interface says that either company may keep the text.
 
-The main window shows this risk above the choice fields at all times, before anything is chosen.
+The main window always shows this risk below the three choices, also before anything is chosen.
 
 ## Trial on 2026-12-07
 
