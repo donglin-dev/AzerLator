@@ -83,3 +83,42 @@ jobs:
           if ($setup.Count -ne 1) { throw "应当正好有一个安装程序，实际有 $($setup.Count) 个" }
           gh release create "$env:GITHUB_REF_NAME" $setup[0].FullName dist-installer/SHA256SUMS.txt --title "AzerLator $env:GITHUB_REF_NAME"
           if ($LASTEXITCODE -ne 0) { throw "gh release create 失败，退出码 $LASTEXITCODE" }
+
+  curseforge:
+    needs: release
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version-file: packaging/python-version.txt
+      - run: python tools/publish_color_block.py --pack dist-color-block
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: azerlator-color-block
+          if-no-files-found: error
+          overwrite: true
+          path: dist-color-block/*.zip
+      - name: 上传到 CurseForge
+        env:
+          CURSEFORGE_API_TOKEN: ${{ secrets.CURSEFORGE_API_TOKEN }}
+        run: python tools/publish_color_block.py --upload curseforge
+
+  wago:
+    needs: release
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version-file: packaging/python-version.txt
+      - name: 上传到 Wago
+        env:
+          WAGO_API_TOKEN: ${{ secrets.WAGO_API_TOKEN }}
+        run: python tools/publish_color_block.py --upload wago

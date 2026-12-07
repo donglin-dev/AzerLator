@@ -1,0 +1,7 @@
+# Color block changelog
+
+What changed in the part of AzerLator that runs inside the game. The release workflow sends the section of the current version to CurseForge and Wago.
+
+## 0.7.0
+
+- Click a name or a channel in the overlay to open the matching chat box in the game. This needs the AzerLator program 0.7.0 and the switch "Operate the game chat box automatically", which is off by default.
