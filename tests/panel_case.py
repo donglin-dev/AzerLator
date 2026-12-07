@@ -177,6 +177,12 @@ class PanelCase(TkCase):
         ) == (root.winfo_rootx(), top, root.winfo_width(), root.winfo_rooty() + root.winfo_height() - top) and (
             header.winfo_rootx(), header.winfo_width()) == (backdrop.winfo_rootx(), backdrop.winfo_width())
 
+    def text_fills_its_space(self):
+        page = self.panel.live_page
+        return page.window.state() == "normal" and all(
+            getattr(page.transcript, measure)() == getattr(page.space, measure)()
+            for measure in ("winfo_rootx", "winfo_rooty", "winfo_width", "winfo_height"))
+
     def start_live(self):
         self.panel.settings_page.live_button.invoke()
         self.wait_until(lambda: self.panel._capture_available)
@@ -316,7 +322,8 @@ class PanelCase(TkCase):
 
     def panel_hidden(self):
         return all(window.state() == "withdrawn" for window in (
-            self.root, self.panel.header.window, self.panel.live_page.backdrop, self.panel.channel_menu.window))
+            self.root, self.panel.header.window, self.panel.live_page.window, self.panel.live_page.backdrop,
+            self.panel.channel_menu.window))
 
     def save_window(self, bounds, **settings):
         SettingsStore(self.profile).save(Settings(model_id="gpt-6-luna", window=bounds, **settings))

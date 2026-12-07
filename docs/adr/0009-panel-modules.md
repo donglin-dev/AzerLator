@@ -19,7 +19,7 @@
 | `panel_jobs.py` | `TranslationJobs`: thread pool, model lookup, sending and collecting live translation and reply requests, rate limiting, failure logging. Does not depend on Tkinter |
 | `panel_placement.py` | `Placement`: dragging and resizing, saving the position, showing or hiding along with the color block, keeping clear of the color block, hiding when a game window covers the overlay |
 | `panel_header.py` | `Header`: the tab bar window, tabs, channel button, live translation switch, settings button |
-| `panel_live_page.py` | `LivePage`: drawing the list of translations, reading position, scrollbar, text backdrop window |
+| `panel_live_page.py` | `LivePage`: drawing the list of translations, reading position, scrollbar, text window and text backdrop window |
 | `panel_reply_page.py` | `ReplyPage`: Chinese draft, English preview, copying and pasting |
 | `panel_settings_page.py` | `SettingsPage`: the settings page, text backdrop menu, the “Open main window” button, version lines |
 | `panel_service.py` | `ServiceControl`: saves the endpoint URL and the key, looks up models, selects or accepts a typed model, called by the main window; `ServiceView` is a read-only state for the main window to display. Does not depend on Tkinter |

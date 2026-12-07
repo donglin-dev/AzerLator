@@ -81,7 +81,7 @@ class PanelChannelMenuTests(PanelCase):
         self.panel.channel_menu.type_buttons["say"].event_generate("<ButtonPress-1>", x=3, y=3)
         self.root.update()
         self.assertTrue(menu.winfo_ismapped())
-        self.panel.live_page.transcript.event_generate("<ButtonPress-1>", x=5, y=5)
+        self.panel._footer.event_generate("<ButtonPress-1>", x=5, y=5)
         self.root.update()
         self.assertFalse(menu.winfo_ismapped())
 

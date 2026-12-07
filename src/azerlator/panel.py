@@ -276,13 +276,13 @@ class Panel:
         if not root.winfo_ismapped():
             self.header.window.withdraw()
             self.settings_page.close_popups()
-            self.live_page.sync_backdrop()
+            self.live_page.sync_windows()
             self.overlay_mouse.sync()
             return
         keep_inactive_on_click(root, str(root))
         self.placement.remember_bounds()
         self.header.follow_root()
-        self.live_page.sync_backdrop()
+        self.live_page.sync_windows()
         self.overlay_mouse.sync()
         self.overlay_mouse.layout_changed()
 
@@ -292,7 +292,7 @@ class Panel:
 
     def _hide_companions(self) -> None:
         self.header.window.withdraw()
-        self.live_page.backdrop.withdraw()
+        self.live_page.hide()
 
     def _show_view(self, view: View) -> None:
         self.settings_page.close_popups()
@@ -306,7 +306,7 @@ class Panel:
         if view == View.REPLY:
             self.reply_page.draft.focus_set()
         self._update_controls()
-        self.live_page.sync_backdrop()
+        self.live_page.sync_windows()
         self.overlay_mouse.sync()
 
     def _notify(self, text: str, seconds: float) -> None:
@@ -422,7 +422,7 @@ class Panel:
         self._update_controls()
         self.live_page.update_scrollbar()
         self.channel_menu.watch()
-        self.live_page.sync_backdrop()
+        self.live_page.sync_windows()
 
     def _wrap_status(self) -> None:
         footer = self._status_label.master

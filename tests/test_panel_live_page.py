@@ -1,3 +1,4 @@
+import tkinter as tk
 from ctypes import windll, wintypes
 from datetime import UTC, datetime
 from threading import Event
@@ -21,9 +22,12 @@ from azerlator.chat_source import (
 )
 from azerlator.languages import UILanguage
 from azerlator.live_translation import LiveTranslationResult, PendingTranslation
+from azerlator.mouse_hook import reaches_overlay
 from azerlator.overlay_mouse import LinkKind
 from azerlator.panel_state import TranslationRow, View
 from azerlator.translation import TranslationResult
+from azerlator.window_activation import window_below
+from azerlator.window_placement import WindowBounds, screens, to_physical
 
 
 class PanelLivePageTests(PanelCase):
@@ -136,6 +140,67 @@ class PanelLivePageTests(PanelCase):
 
         self.wait_until(backdrop_below_text)
         self.assertTrue(backdrop_below_text())
+
+    def test_the_mouse_over_the_text_belongs_to_the_window_below(self):
+        below = tk.Toplevel(self.root, bg="white")
+        below.overrideredirect(True)
+        below.attributes("-topmost", True)
+        below.geometry("700x500+200+200")
+        below.update()
+        self.show_live_rows(list(self.sample_rows()))
+        self.wait_until(self.backdrop_covers_transcript)
+        self.wait_until(self.text_fills_its_space)
+        transcript = self.panel.live_page.transcript
+        window = int(self.root.tk.call("wm", "frame", str(below)), 0)
+        screen_list = screens()
+        left, top = transcript.winfo_rootx(), transcript.winfo_rooty()
+        points = [to_physical(WindowBounds(left + x, top + y, 1, 1), screen_list)
+                  for y in range(10, 60, 2) for x in range(8, 200, 2)]
+        stopped = [point for point in points if not reaches_overlay(window, window, point.x, point.y)]
+        self.assertEqual(stopped, [])
+
+    def test_live_text_window_never_takes_the_mouse_or_the_foreground(self):
+        self.show_live_rows(list(self.sample_rows()))
+        self.wait_until(self.text_fills_its_space)
+        window = self.panel.live_page.window
+        self.assertEqual(str(window.attributes("-transparentcolor")), window.cget("background"))
+        for geometry in ("420x260+300+300", "500x320+360+340"):
+            self.root.geometry(geometry)
+            self.settle(0.3)
+            style = self.extended_style(str(window))
+            for flag in (WS_EX_TRANSPARENT, WS_EX_LAYERED, WS_EX_NOACTIVATE):
+                with self.subTest(geometry=geometry, flag=hex(flag)):
+                    self.assertTrue(style & flag)
+
+    def test_live_text_follows_the_panel(self):
+        self.show_live_rows(list(self.sample_rows()))
+        self.wait_until(self.text_fills_its_space)
+        self.root.geometry("500x320+360+340")
+        self.wait_until(lambda: self.root.winfo_width() == 500 and self.text_fills_its_space())
+        for view in (View.REPLY, View.SETTINGS):
+            self.panel._show_view(view)
+            self.assertEqual(self.panel.live_page.window.state(), "withdrawn")
+        self.panel._show_view(View.LIVE)
+        self.wait_until(self.text_fills_its_space)
+        self.root.withdraw()
+        self.wait_until(lambda: self.panel.live_page.window.state() == "withdrawn")
+        self.root.deiconify()
+        self.wait_until(self.text_fills_its_space)
+
+    def test_live_text_returns_above_the_panel_and_its_backdrop(self):
+        self.show_live_rows(list(self.sample_rows()))
+        self.wait_until(self.backdrop_covers_transcript)
+        page = self.panel.live_page
+        text_window, panel, backdrop = (int(self.root.tk.call("wm", "frame", str(window)), 0)
+                                        for window in (page.window, self.root, page.backdrop))
+
+        def in_order():
+            return window_below(text_window) == panel and window_below(panel) == backdrop
+
+        self.wait_until(in_order)
+        for window in (self.root, page.backdrop):
+            window.lift()
+            self.wait_until(in_order)
 
     def test_live_text_styles_have_no_background(self):
         transcript = self.render_rows(*self.sample_rows())
@@ -267,13 +332,13 @@ class PanelLivePageTests(PanelCase):
         transcript = self.show_wrapped_transcript()
         width = transcript.winfo_width()
         self.panel._show_view(View.REPLY)
-        self.wait_until(lambda: not transcript.winfo_ismapped())
+        self.wait_until(lambda: not transcript.winfo_viewable())
         self.root.geometry("320x200")
         self.wait_until(lambda: self.root.winfo_width() == 320)
         self.panel.state.set_pending_messages((self.waiting(100, "Newest sample " * 12),))
         self.panel.live_page.render()
         self.panel._show_view(View.LIVE)
-        self.wait_until(lambda: transcript.winfo_ismapped() and transcript.winfo_width() < width)
+        self.wait_until(lambda: transcript.winfo_viewable() and transcript.winfo_width() < width)
         self.wait_until(lambda: transcript.yview()[1] == 1)
         self.assertIsNotNone(transcript.bbox("end-2c"))
 
@@ -295,7 +360,7 @@ class PanelLivePageTests(PanelCase):
         self.root.geometry(geometry)
         self.root.deiconify()
         transcript = self.render_rows(*rows)
-        self.root.update()
+        self.wait_until(self.text_fills_its_space)
         return transcript
 
     def targets(self):
@@ -371,13 +436,13 @@ class PanelLivePageTests(PanelCase):
         self.assertEqual(transcript.index("@0,0"), "18.0")
         self.assertTrue(changes)
 
-    def test_wheel_that_reaches_the_text_itself_scrolls_one_line_per_notch(self):
+    def test_the_wheel_scrolls_one_line_per_notch(self):
         transcript = self.show_rows(*(TranslationRow(order, "say", "Alpha", "收到。", None, None)
                                       for order in range(1, 61)))
         transcript.yview("20.0")
         self.root.update()
         for delta, top in ((-120, "21.0"), (60, "21.0"), (60, "20.0")):
-            transcript.event_generate("<MouseWheel>", delta=delta)
+            self.panel.live_page.turn_wheel(delta)
             self.root.update()
             self.assertEqual(transcript.index("@0,0"), top)
 
@@ -441,16 +506,15 @@ class PanelLivePageTests(PanelCase):
         self.assertEqual(transcript.get("@0,0 linestart", "@0,0 lineend"), top_text)
 
     def test_empty_transcript_has_no_visible_scrollbar(self):
-        transcript = self.panel.live_page.transcript
-        scrollbar = next(widget for widget in transcript.master.winfo_children() if isinstance(widget, ttk.Scrollbar))
+        scrollbar = next(widget for widget in self.panel.live_page.space.master.winfo_children() if isinstance(widget, ttk.Scrollbar))
         self.assertFalse(scrollbar.winfo_manager())
 
     def test_overflow_scrollbar_reveals_near_right_edge_and_hides_without_reflow(self):
         self.root.deiconify()
         self.root.update()
         transcript = self.panel.live_page.transcript
-        scrollbar = next(widget for widget in transcript.master.winfo_children() if isinstance(widget, ttk.Scrollbar))
-        right = transcript.master.winfo_rootx() + transcript.master.winfo_width()
+        scrollbar = next(widget for widget in self.panel.live_page.space.master.winfo_children() if isinstance(widget, ttk.Scrollbar))
+        right = self.panel.live_page.space.master.winfo_rootx() + self.panel.live_page.space.master.winfo_width()
         top = transcript.winfo_rooty()
         pointer = [right - 100, top + 30]
         self.enterContext(patch.object(self.root, "winfo_pointerxy", side_effect=lambda: tuple(pointer)))

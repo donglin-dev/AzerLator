@@ -22,12 +22,36 @@ from azerlator.window_activation import (
 from azerlator.window_placement import WindowBounds
 
 SCROLL_REVEAL_DISTANCE = 24
+MIN_REQUEST = 2
 
 type LiveFont = tuple[str, int] | tuple[str, int, str]
 
 
 def ignore_layout_change() -> None:
     return None
+
+
+def click_through_window(root: tk.Tk, title: str, background: str) -> tk.Toplevel:
+    window = tk.Toplevel(root, bg=background)
+    window.withdraw()
+    window.title(title)
+    window.overrideredirect(True)
+    window.attributes("-topmost", True)
+    window.bind("<Map>", lambda event: let_clicks_through(window, str(window)) if event.widget is window else None)
+    return window
+
+
+def show_at(window: tk.Toplevel, area: WindowBounds) -> None:
+    geometry = f"{area.width}x{area.height}+{area.x}+{area.y}"
+    if window.geometry() != geometry:
+        window.geometry(geometry)
+    if window.state() == "withdrawn":
+        show_without_activation(window, str(window))
+
+
+def withdraw(window: tk.Toplevel) -> None:
+    if window.state() != "withdrawn":
+        window.withdraw()
 
 
 class LivePage:
@@ -42,14 +66,10 @@ class LivePage:
         self._pending_wheel = 0
         self.on_layout_changed = ignore_layout_change
         self._scrollbar_dragging = False
-        backdrop = self.backdrop = tk.Toplevel(root, bg=LIVE_BACKDROP)
-        backdrop.withdraw()
-        backdrop.title(text.BACKDROP_TITLE)
-        backdrop.overrideredirect(True)
-        backdrop.attributes("-topmost", True)
-        backdrop.attributes("-alpha", state.settings.backdrop_alpha)
-        backdrop.bind("<Map>", lambda event: let_clicks_through(backdrop, str(backdrop))
-                      if event.widget is backdrop else None)
+        self.backdrop = click_through_window(root, text.BACKDROP_TITLE, LIVE_BACKDROP)
+        self.backdrop.attributes("-alpha", state.settings.backdrop_alpha)
+        self.window = click_through_window(root, text.LIVE_TEXT_TITLE, CLEAR)
+        self.window.attributes("-transparentcolor", CLEAR)
 
     def build(self, page: tk.Frame) -> None:
         page.configure(bg=CLEAR)
@@ -57,14 +77,17 @@ class LivePage:
         page.rowconfigure(0, weight=1)
         page.columnconfigure(0, weight=1)
         page.columnconfigure(1, minsize=scrollbar.winfo_reqwidth())
-        self.transcript = text_box(page, height=3)
-        self.transcript.grid(row=0, column=0, sticky="nsew")
+        self._page = page
+        self.space = tk.Frame(page, bg=CLEAR, width=MIN_REQUEST, height=MIN_REQUEST)
+        self.space.grid(row=0, column=0, sticky="nsew")
+        for change in ("<Map>", "<Configure>"):
+            self.space.bind(change, lambda _event: self.sync_windows())
+        self.transcript = text_box(self.window, height=3)
+        self.transcript.pack(fill="both", expand=True)
         self.transcript.configure(bg=CLEAR, highlightthickness=0, state="disabled", yscrollcommand=self._view_moved)
         self.transcript.bind("<Configure>", self._follow_transcript_on_resize)
-        self.transcript.bind("<Configure>", lambda _event: self.sync_backdrop(), add="+")
         self.transcript.bind("<Configure>", lambda _event: self.on_layout_changed(), add="+")
         self.transcript.bindtags(tuple(tag for tag in self.transcript.bindtags() if tag != "Text"))
-        self.transcript.bind("<MouseWheel>", lambda event: self.turn_wheel(event.delta))
         scrollbar.configure(command=self.transcript.yview)
         scrollbar.bind("<ButtonPress-1>", lambda _event: self._set_scrollbar_dragging(True))
         scrollbar.bind("<ButtonRelease-1>", lambda _event: self._set_scrollbar_dragging(False))
@@ -83,7 +106,7 @@ class LivePage:
         return bool(self.transcript.compare("end-1c", ">", "1.0"))
 
     def text_area(self) -> WindowBounds:
-        root, top = self._root, self.transcript.winfo_rooty()
+        root, top = self._root, self.space.winfo_rooty()
         return WindowBounds(root.winfo_rootx(), top, root.winfo_width(), root.winfo_rooty() + root.winfo_height() - top)
 
     def turn_wheel(self, delta: int) -> None:
@@ -109,7 +132,7 @@ class LivePage:
 
     def _visible_parts(self, start: str, end: str) -> Iterator[WindowBounds]:
         output = self.transcript
-        left, top = output.winfo_rootx(), output.winfo_rooty()
+        left, top = self.space.winfo_rootx(), self.space.winfo_rooty()
         lines: dict[int, tuple[int, int, int]] = {}
         index = start
         while output.compare(index, "<", end):
@@ -122,30 +145,34 @@ class LivePage:
         for y, (first, last, height) in lines.items():
             yield WindowBounds(left + first, top + y, last - first, height)
 
-    def sync_backdrop(self) -> None:
-        backdrop = self.backdrop
-        shown = (self._root.winfo_ismapped() and self._state.view == View.LIVE
-                 and self._state.settings.backdrop_alpha > 0 and self.has_messages())
-        if not shown:
-            if backdrop.state() != "withdrawn":
-                backdrop.withdraw()
+    def sync_windows(self) -> None:
+        on_screen = bool(self._root.winfo_ismapped()) and self._state.view == View.LIVE
+        space = self.space
+        if not on_screen:
+            withdraw(self.window)
+        elif space.winfo_ismapped():
+            show_at(self.window, WindowBounds(space.winfo_rootx(), space.winfo_rooty(),
+                                              space.winfo_width(), space.winfo_height()))
+            if not self._directly_below(self.window, self._root):
+                self.window.lift(self._root)
+        if not (on_screen and self._state.settings.backdrop_alpha > 0 and self.has_messages()):
+            withdraw(self.backdrop)
             return
-        area = self.text_area()
-        geometry = f"{area.width}x{area.height}+{area.x}+{area.y}"
-        if backdrop.geometry() != geometry:
-            backdrop.geometry(geometry)
-        if backdrop.state() == "withdrawn":
-            show_without_activation(backdrop, str(backdrop))
-        if not self._backdrop_below_text():
-            backdrop.lower(self._root)
+        show_at(self.backdrop, self.text_area())
+        if not self._directly_below(self._root, self.backdrop):
+            self.backdrop.lower(self._root)
 
-    def _backdrop_below_text(self) -> bool:
-        backdrop = int(self._root.tk.call("wm", "frame", str(self.backdrop)), 0)
-        return window_below(int(self._root.tk.call("wm", "frame", str(self._root)), 0)) == backdrop
+    def hide(self) -> None:
+        self.window.withdraw()
+        self.backdrop.withdraw()
+
+    def _directly_below(self, above: tk.Tk | tk.Toplevel, below: tk.Tk | tk.Toplevel) -> bool:
+        upper, lower = (int(self._root.tk.call("wm", "frame", str(window)), 0) for window in (above, below))
+        return window_below(upper) == lower
 
     def set_backdrop_alpha(self, level: float) -> None:
         self.backdrop.attributes("-alpha", level)
-        self.sync_backdrop()
+        self.sync_windows()
 
     def _follow_transcript_on_resize(self, _event: tk.Event) -> None:
         if self._scrollbar.get()[1] == 1:
@@ -162,8 +189,8 @@ class LivePage:
         transcript = self.transcript
         first, last = scrollbar.get()
         overflow = (first > 0 or last < 1) and transcript.compare("end-1c", ">", "1.0")
-        if transcript.winfo_ismapped() and overflow:
-            page = transcript.master
+        if transcript.winfo_viewable() and overflow:
+            page = self._page
             right = page.winfo_rootx() + page.winfo_width()
             top = page.winfo_rooty()
             x, y = self._root.winfo_pointerxy()
@@ -226,7 +253,7 @@ class LivePage:
                     output.insert("end", detail, "detail")
         self._return_to(position)
         output.configure(state="disabled")
-        self.sync_backdrop()
+        self.sync_windows()
         self.on_layout_changed()
 
     def _insert_prefix(self, row: TranslationRow, tags: tuple[str, ...]) -> None:
