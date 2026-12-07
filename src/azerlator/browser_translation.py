@@ -1,4 +1,5 @@
 from collections.abc import Callable
+from unicodedata import normalize
 
 import httpx
 
@@ -64,7 +65,7 @@ class BrowserTranslationService:
         language = self._languages[request.target] if live else ENGLISH
         translated, detected = self._exchange(self._build(sent, language), before_submit)
         text = single_line(translated, MAX_TEXT_LENGTH)
-        if live and (not text or text == sent or _same_language(detected, request.target)):
+        if live and (not text or _reads_the_same(text, sent) or _same_language(detected, request.target)):
             return TranslationResult(request.text)
         if not text:
             raise InvalidTranslation(errors.TRANSLATION_MISSING.format(company_name(self._provider)))
@@ -139,6 +140,10 @@ def _typed[T](value: object, kind: type[T]) -> T:
 
 def _text_or_empty(value: object) -> str:
     return value if isinstance(value, str) else ""
+
+
+def _reads_the_same(first: str, second: str) -> bool:
+    return normalize("NFKC", first).casefold() == normalize("NFKC", second).casefold()
 
 
 def _same_language(detected: str, target: TargetLanguage) -> bool:

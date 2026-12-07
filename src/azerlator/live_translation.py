@@ -226,7 +226,7 @@ class LiveTranslation:
                     continue
                 context = self._remember(message)
                 translation = lookup(message.text, self._policy.target)
-                if translation is None and needs_no_translation(message.text, self._policy.target):
+                if translation is None and self._needs_no_request(message.text):
                     translation = TranslationResult(message.text)
                 if translation is not None:
                     self._local.append(LiveTranslationResult(tab, message, translation, order))
@@ -234,6 +234,10 @@ class LiveTranslation:
                 if len(self._pending) == QUEUE_LIMIT:
                     self._overflow += 1
                 self._pending.append(PendingTranslation(order, message, context, received_at=self._clock()))
+
+    def _needs_no_request(self, text: str) -> bool:
+        wordless = self._policy.urgent_first and not any(character.isalpha() for character in text)
+        return wordless or needs_no_translation(text, self._policy.target)
 
     def take_local(self) -> tuple[LiveTranslationResult, ...]:
         with self._lock:

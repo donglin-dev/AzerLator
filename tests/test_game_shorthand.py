@@ -3,7 +3,10 @@ import unittest
 from azerlator.game_shorthand import expand
 
 CASES = {
-    "LF1M tank for SM then good to go": "looking for 1 more tank for Scarlet Monastery then good to go",
+    "LF1M tank for SM then good to go": "looking for 1 more tank player for Scarlet Monastery then good to go",
+    "LF2M tank and dps": "looking for 2 more tank player and damage dealers",
+    "LF1M tanks": "looking for 1 more tanks",
+    "our tank left the group": "our tank left the group",
     "WTS [SM Key] x20 5s each pst": "want to sell [SM Key] x20 5s each please whisper me",
     "raid 8pm PST": "raid 8pm PST",
     "raid 8:30 pst": "raid 8:30 pst",

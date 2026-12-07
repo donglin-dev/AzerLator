@@ -215,6 +215,7 @@ class BrowserTranslationTests(unittest.TestCase):
         cases = {
             "microsoft empty": (MICROSOFT, microsoft_reply("")),
             "microsoft echo": (MICROSOFT, microsoft_reply("healer is out of mana")),
+            "google other case": (GOOGLE, google_reply("Healer is out of mana")),
             "google empty": (GOOGLE, google_reply("")),
             "google null": (GOOGLE, httpx.Response(200, json=[None, None, "en"])),
             "google echo": (GOOGLE, google_reply("healer is out of mana")),
@@ -223,6 +224,9 @@ class BrowserTranslationTests(unittest.TestCase):
             with self.subTest(case=name):
                 self.assertEqual(self.translate(provider, response, live("healer oom")),
                                  TranslationResult("healer oom", None))
+
+    def test_a_smiley_that_comes_back_full_width_stays_as_written(self):
+        self.assertEqual(self.translate(GOOGLE, google_reply("：D"), live(":D")).text, ":D")
 
     def test_an_empty_reply_is_an_error(self):
         for provider in (MICROSOFT, GOOGLE):

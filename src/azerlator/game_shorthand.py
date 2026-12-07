@@ -24,6 +24,7 @@ RULES = (
     (r"(?<!\d )(?<!\d)(?<!am )(?<!pm )\bpst\b", "please whisper me"),
     (r"\b(need|looking for \d+ more|(?<![\d.])[1-9]) dps\b", r"\1 damage dealers"),
     (r"\b(healer|tank|heals) and dps\b", r"\1 and damage dealers"),
+    (r"\b(looking for \d+ more tank)\b", r"\1 player"),
     (r"\b(i'm|im|i am|we're|were|we are) oom\b", r"\1 out of mana"),
     (r"\b(healer|tank|priest|mage|druid|shaman|paladin|warlock|hunter) oom\b", r"\1 is out of mana"),
     (r"\boom\b", "out of mana"),

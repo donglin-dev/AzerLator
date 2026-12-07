@@ -581,6 +581,16 @@ class UrgentFirstTests(unittest.TestCase):
         self.assertEqual(self.live.pending_items(), ())
         self.assertEqual(self.live.take_local(), ())
 
+    def test_a_message_without_letters_is_shown_as_written(self):
+        self.receive(("party", "666"), ("trade", "39"), ("party", ":)"))
+        self.assertEqual([r.translation.text for r in self.live.take_local()], ["666", "39", ":)"])
+        self.assertEqual(self.taken(), [])
+        self.use()
+        self.live.receive(self.tab, [])
+        self.receive(("party", "666"), ("party", ":)"))
+        self.assertEqual([r.translation.text for r in self.live.take_local()], [":)"])
+        self.assertEqual(self.taken(), ["666"])
+
     def test_a_message_already_taken_waits_for_its_answer(self):
         self.receive(("trade", "Ore A"))
         task = self.live.take()
