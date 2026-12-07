@@ -4,6 +4,7 @@ import importlib.util
 import io
 import json
 import os
+import socket
 import tempfile
 import threading
 import unittest
@@ -171,7 +172,7 @@ class UploadTests(RepositoryTestCase):
         self.assertIn(publish.color_block_zip(self.repository), request.data)
 
     def test_curseforge_upload(self):
-        self.assertIn("987", self.publish("curseforge"))
+        self.assertIn("0.8.0", self.publish("curseforge"))
         self.assertEqual(
             [(request.get_method(), request.full_url) for request in self.site.requests],
             [("GET", CURSEFORGE_VERSIONS), ("POST", CURSEFORGE_UPLOAD)],
@@ -278,6 +279,7 @@ class FailureTests(RepositoryTestCase):
     def test_failed_upload_is_sent_once(self):
         outcomes = (
             TimeoutError("timed out"), urllib.error.URLError("refused"), http.client.IncompleteRead(b""),
+            ValueError("bad answer"),
             publish.Answer(500, b""),
         )
         for site, address in UPLOADS.items():
@@ -304,11 +306,35 @@ class FailureTests(RepositoryTestCase):
                         self.assertEqual(code, 1)
                         self.assertNotIn("token", output.replace("bad token", ""))
 
+    def test_escaped_token_never_reaches_the_output(self):
+        token = "12|ab/cd+ef"
+        for escaped in (
+            r"12|ab\/cd+ef", r"12|ab\\/cd+ef", "12%7Cab%2Fcd%2Bef", "12%7cab/cd%2bef", r"12\u007Cab\u002fcd\u002Bef",
+        ):
+            with self.subTest(escaped=escaped):
+                self.site.answers[WAGO_UPLOAD] = publish.Answer(500, f"bad <{escaped}>".encode())
+                code, output = self.run_main(["--upload", "wago"], {"WAGO_API_TOKEN": token})
+                self.assertEqual(code, 1)
+                self.assertIn("bad <***>", output)
+
+    def test_answer_of_a_successful_upload_is_not_shown(self):
+        for site, (status, address) in {"curseforge": (200, CURSEFORGE_UPLOAD), "wago": (201, WAGO_UPLOAD)}.items():
+            with self.subTest(site=site):
+                self.site.answers[address] = json_answer(status, {"id": 987, "note": "##[error]x"})
+                code, output = self.run_main(["--upload", site], ENVIRONMENTS[site])
+                self.assertEqual(code, 0)
+                self.assertNotIn("note", output)
+
+    def test_deeply_nested_answer_is_a_failure(self):
+        self.site.answers[CURSEFORGE_UPLOAD] = publish.Answer(200, b"[" * 200000)
+        self.assertIn("先到网站上看", self.failure("curseforge"))
+
     def test_failure_shows_a_limited_answer_on_one_line(self):
-        self.site.answers[WAGO_UPLOAD] = publish.Answer(422, b"wrong label\n::error::x\r\n" + b"y" * 5000)
+        self.site.answers[WAGO_UPLOAD] = publish.Answer(422, b"wrong label\n::error::x\r\n##[error]z " + b"y" * 5000)
         code, output = self.run_main(["--upload", "wago"], ENVIRONMENTS["wago"])
         self.assertEqual(code, 1)
         self.assertIn("wrong label ::error::x", output)
+        self.assertNotIn("##[", output)
         self.assertEqual(len(output.splitlines()), 1)
         self.assertLess(output.count("y"), 2001)
 
@@ -327,7 +353,7 @@ class LoginHandler(http.server.BaseHTTPRequestHandler):
             self.send_response(200)
         else:
             self.send_response(302)
-            self.send_header("Location", "/login")
+            self.send_header("Location", "https://[" if self.path == "/malformed" else "/login")
         self.send_header("Content-Length", "0")
         self.end_headers()
 
@@ -347,12 +373,28 @@ class SendTests(unittest.TestCase):
                     for data in (b"x", None):
                         with self.subTest(data=data):
                             self.assertEqual(publish.send(urllib.request.Request(address, data=data)).status, 302)
+                    malformed = publish.send(urllib.request.Request(address.replace("/upload", "/malformed")))
                     login = publish.send(urllib.request.Request(address.replace("/upload", "/login")))
             finally:
                 server.shutdown()
                 thread.join()
+        self.assertEqual(malformed.status, 302)
         self.assertEqual(login, publish.Answer(200, b""))
-        self.assertEqual(server.paths, ["/upload", "/upload", "/login"])
+        self.assertEqual(server.paths, ["/upload", "/upload", "/malformed", "/login"])
+
+    def test_silent_site_times_out_after_one_connection(self):
+        with socket.create_server(("127.0.0.1", 0)) as listener:
+            request = urllib.request.Request(f"http://127.0.0.1:{listener.getsockname()[1]}/upload", data=b"x")
+            with (
+                patch.dict(os.environ, {"no_proxy": "127.0.0.1"}),
+                patch.object(publish, "TIMEOUT_SECONDS", 0.2),
+                self.assertRaises(TimeoutError),
+            ):
+                publish.send(request)
+            listener.settimeout(0.2)
+            listener.accept()[0].close()
+            with self.assertRaises(TimeoutError):
+                listener.accept()
 
 
 class CommandTests(RepositoryTestCase):

@@ -135,7 +135,7 @@ After the installer is released, the jobs `curseforge` and `wago` upload the col
 
 - **Release notes**: every version needs a section in `docs/color-block-changelog.md`, written in English for players. Without it the tests fail and the tag is not built. When the color block did not change, write `No changes in the game part. The version number follows the program.`
 - **Project IDs and tokens**: a site whose project ID (`X-Curse-Project-ID` or `X-Wago-ID`) is missing from `addon/AzerLator/AzerLator.toc` is skipped. The tokens are the repository secrets `CURSEFORGE_API_TOKEN` and `WAGO_API_TOKEN`.
-- **When an upload fails**: the release on GitHub is not affected. First look on the site whether the file has arrived. Only if it has not, use “Re-run failed jobs”. The `curseforge` job keeps the zip as the artifact `azerlator-color-block`, which can also be uploaded by hand.
+- **When an upload fails**: the release on GitHub is not affected. First look on the site whether the file has arrived. Only if it has not, re-run the job of that site with the re-run button next to the job. “Re-run failed jobs” would repeat both uploads if both jobs failed. The `curseforge` job keeps the zip as the artifact `azerlator-color-block`, which can also be uploaded by hand.
 
 To look at the zip locally:
 

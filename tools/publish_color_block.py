@@ -61,8 +61,10 @@ class Site:
 
 
 class KeepRedirects(urllib.request.HTTPRedirectHandler):
-    def redirect_request(self, req, fp, code, msg, headers, newurl):
+    def http_error_302(self, req, fp, code, msg, headers):
         return None
+
+    http_error_301 = http_error_303 = http_error_307 = http_error_308 = http_error_302
 
 
 def toc_field(toc: str, name: str) -> str | None:
@@ -122,7 +124,7 @@ def send(request: urllib.request.Request) -> Answer:
 def parsed_json(body: bytes) -> object:
     try:
         return json.loads(body)
-    except ValueError:
+    except (ValueError, RecursionError):
         return None
 
 
@@ -197,8 +199,19 @@ def usable_token(variable: str, environment: Mapping[str, str]) -> str:
     return token
 
 
+def token_in_any_escaping(token: str) -> re.Pattern[str]:
+    return re.compile(
+        "".join(
+            rf"(?:\\{{0,4}}{re.escape(character)}|%{ord(character):02x}|\\{{1,4}}u{ord(character):04x})"
+            for character in token
+        ),
+        re.IGNORECASE,
+    )
+
+
 def shown(text: str, token: str) -> str:
-    return " ".join(text.replace(token, HIDDEN_TOKEN).split())[:MAXIMUM_SHOWN]
+    hidden = token_in_any_escaping(token).sub(HIDDEN_TOKEN, text)
+    return " ".join(hidden.replace("##[", "## [").split())[:MAXIMUM_SHOWN]
 
 
 def answer_text(answer: Answer, token: str) -> str:
@@ -218,7 +231,7 @@ def upload_form(metadata: Mapping[str, object], file_name: str, content: bytes) 
 def answer_or_error(send: Send, request: urllib.request.Request, problem: str, token: str) -> Answer:
     try:
         return send(request)
-    except (OSError, http.client.HTTPException) as error:
+    except (OSError, ValueError, http.client.HTTPException) as error:
         raise PublishError(f"{problem}：{shown(repr(error), token)}") from None
 
 
@@ -256,7 +269,7 @@ def publish(site: str, repository: Path, environment: Mapping[str, str], send: S
     result = answer_or_error(send, upload, upload_problem, token)
     if not target.accepted(result):
         raise PublishError(f"{upload_problem}。{answer_text(result, token)}")
-    return f"{zip_name(version)} 已上传到 {target.title}。{answer_text(result, token)}"
+    return f"{zip_name(version)} 已上传到 {target.title}"
 
 
 def pack(repository: Path, folder: Path) -> str:

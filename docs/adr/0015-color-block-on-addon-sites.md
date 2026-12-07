@@ -11,7 +11,7 @@ Players look for addons on CurseForge and Wago. The color block is to be listed 
 | Upload | Trade-off |
 | --- | --- |
 | Our own script (chosen) | The uploaded files are byte for byte the ones in the installer. The tokens do not pass through other people's code. The two sites are independent, and one of them can be run again alone. When a site changes its interface, we have to change the script. |
-| BigWigs packager | Used by many addons and maintained when a site changes. By default it converts line endings to the Windows format, and the program, which compares files, would then report a different version. When the CurseForge upload fails, it does not go on to Wago. It would also be the first third-party code in the release workflow, which so far uses only GitHub's own actions. |
+| BigWigs packager | Used by many addons and maintained when a site changes. By default it converts line endings to the Windows format, and the program, which compares files, would then report a different version. When the CurseForge upload fails, it does not go on to Wago. It would also be the first third-party action in the release workflow, which so far uses only GitHub's own. |
 | Uploading by hand | Nothing to develop, but every release means signing in to two sites. |
 
 ## Decision
@@ -22,7 +22,7 @@ Players look for addons on CurseForge and Wago. The color block is to be listed 
 4. **Game version.** It is computed from `Interface` in the `.toc` file and looked up on the site. If the site does not list it, nothing is uploaded. A similar version is never used instead.
 5. **Release notes.** They are written for players in `docs/color-block-changelog.md`, one section per version, and not generated from commits. A test fails when the current version has no section, so such a tag is not built.
 6. **Not ready.** Without the project ID of a site in the `.toc` file, the job says so, skips the site and succeeds. With a project ID but without a token, it fails.
-7. **Failures.** Redirects are not followed, so the token is not sent to another address. An answer that is not the expected upload result is a failure, even with status 200. The log shows at most 2000 characters of the answer, on one line and with the token replaced. An upload is never repeated automatically, because the site may have received the file before the connection broke.
+7. **Failures.** Redirects are not followed, so the token is not sent to another address. An answer that is not the expected upload result is a failure, even with status 200. After a failure the log shows at most 2000 characters of the answer, on one line and with the token replaced, also when the site returns it escaped. An upload is never repeated automatically, because the site may have received the file before the connection broke.
 
 ## Risks
 
