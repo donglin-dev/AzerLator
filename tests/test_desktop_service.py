@@ -18,6 +18,7 @@ from azerlator.desktop_window import DesktopWindow
 from azerlator.languages import UILanguage
 from azerlator.panel_service import ServiceView
 from azerlator.theme import ALERT
+from azerlator.translation_provider import TranslationProvider
 
 ROOT = Path(__file__).resolve().parents[1]
 ICON = ROOT / "assets" / "icon" / "azerlator.ico"
@@ -55,7 +56,7 @@ class StillController:
 class FakeService:
     def __init__(self):
         self.shown = ServiceView(base_url="", key_saved=False, models=(), model="", typed_model=False,
-                                 busy=False, ready=False, error="")
+                                 busy=False, ready=False, error="", provider=TranslationProvider.OPENAI)
         self.saves = []
         self.save_error = ""
         self.chosen = []

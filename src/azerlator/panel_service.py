@@ -1,4 +1,5 @@
-from dataclasses import dataclass
+import os
+from dataclasses import dataclass, replace
 
 from azerlator.auth import APIKeyRejected, APIKeyRequired
 from azerlator.credentials import CredentialStore
@@ -10,6 +11,8 @@ from azerlator.openai_client import (
 from azerlator.panel_jobs import TranslationJobs
 from azerlator.panel_saved_settings import SavedSettings
 from azerlator.panel_text import text
+from azerlator.runtime import is_frozen
+from azerlator.translation_provider import BROWSER_PROVIDERS, TranslationProvider
 
 SETUP_ERRORS = (APIKeyRequired, APIKeyRejected, ModelUnavailable)
 
@@ -24,6 +27,7 @@ class ServiceView:
     busy: bool
     ready: bool
     error: str
+    provider: TranslationProvider | None
 
 
 class ServiceControl:
@@ -46,6 +50,7 @@ class ServiceControl:
             busy=jobs.model_job is not None,
             ready=jobs.ready(),
             error=jobs.model_error or self._state.pause_reason,
+            provider=self._state.provider,
         )
 
     def save(self, base_url: str, new_key: str) -> str:
@@ -61,7 +66,34 @@ class ServiceControl:
         self._jobs.request_models(address, new_key)
         return ""
 
+    def choose_service(self, provider: TranslationProvider) -> bool:
+        if provider is self._state.provider:
+            return True
+        if not self._saved.persist(translation_service=provider.value):
+            return False
+        self._jobs.disconnect()
+        self.reload()
+        return True
+
+    def _recognize_openai_player(self) -> None:
+        uses_openai = self._credentials.saved() or bool(self._state.settings.model_id) or (
+            not is_frozen() and bool(os.getenv("OPENAI_API_KEY", "").strip())
+        )
+        if not uses_openai:
+            return
+        choice = TranslationProvider.OPENAI.value
+        if not (self._saved.intact and self._saved.persist(translation_service=choice)):
+            self._state.settings = replace(self._state.settings, translation_service=choice)
+
     def reload(self) -> None:
+        if self._state.provider is None:
+            self._recognize_openai_player()
+        provider = self._state.provider
+        if provider is None:
+            return
+        if provider in BROWSER_PROVIDERS:
+            self._jobs.use_browser(provider)
+            return
         error = self.save(self._state.settings.api_base_url, "")
         if error:
             self._state.error = error
@@ -69,6 +101,8 @@ class ServiceControl:
     def needs_setup(self) -> bool:
         if self._state.pause_error is not None:
             return isinstance(self._state.pause_error, SETUP_ERRORS)
+        if self._state.provider is None:
+            return True
         return self._jobs.service is not None and not self._jobs.ready()
 
     def choose_model(self, label: str) -> bool:

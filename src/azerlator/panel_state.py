@@ -2,6 +2,7 @@ from bisect import insort
 from dataclasses import dataclass
 from enum import StrEnum
 
+from azerlator.api_errors import BROWSER_PAUSES
 from azerlator.auth import APIKeyRejected, APIKeyRequired
 from azerlator.chat_source import (
     SCOPED_CHANNELS,
@@ -19,8 +20,13 @@ from azerlator.live_translation import (
 from azerlator.openai_client import ModelUnavailable, QuotaExceeded
 from azerlator.settings import Settings
 from azerlator.translation import Direction, TranslationRequest, TranslationResult
+from azerlator.translation_provider import (
+    BROWSER_PROVIDERS,
+    TranslationProvider,
+    provider_from,
+)
 
-PAUSING_ERRORS = (APIKeyRequired, APIKeyRejected, ModelUnavailable, QuotaExceeded)
+PAUSING_ERRORS = (APIKeyRequired, APIKeyRejected, ModelUnavailable, QuotaExceeded, *BROWSER_PAUSES)
 TRANSCRIPT_LIMIT = 80
 
 
@@ -53,6 +59,7 @@ class PanelState:
         self.error = ""
         self.pause_error: Exception | None = None
         self.limit_reached = False
+        self._live_before_pause = False
         self._tab: ChatTab | None = None
         self._results: dict[int, list[LiveTranslationResult]] = {}
         self._pending: tuple[PendingTranslation, ...] = ()
@@ -124,21 +131,38 @@ class PanelState:
     def target_language(self) -> TargetLanguage:
         return target_language_from(self.settings.target_language) or TargetLanguage.ZH_HANS
 
+    @property
+    def provider(self) -> TranslationProvider | None:
+        return provider_from(self.settings.translation_service)
+
+    @property
+    def uses_browser(self) -> bool:
+        return self.provider in BROWSER_PROVIDERS
+
+    @property
+    def active_model_id(self) -> str:
+        return self.settings.translation_service if self.uses_browser else self.settings.model_id
+
+    @property
+    def limited(self) -> bool:
+        return self.limit_reached and not self.uses_browser
+
     def live_policy(self) -> LiveTranslationPolicy:
         return LiveTranslationPolicy(
-            enabled=self.live_enabled and not self.pause_reason and not self.limit_reached,
+            enabled=self.live_enabled and not self.pause_reason and not self.limited,
             whispers=self.whispers_enabled,
-            model_id=self.settings.model_id,
+            model_id=self.active_model_id,
             style_prompt=self.settings.style_prompt,
             channels=frozenset(self.settings.live_channels) | WHISPER_CHANNELS,
             channel_names=frozenset(self.settings.live_channel_names),
             explain_terms=self.settings.show_term_explanation,
             target=self.target_language,
+            urgent_first=self.uses_browser,
         )
 
     def reply_request(self) -> TranslationRequest:
         return TranslationRequest(
-            Direction.REPLY, self.reply_draft.strip(), self.settings.style_prompt, self.settings.model_id,
+            Direction.REPLY, self.reply_draft.strip(), self.settings.style_prompt, self.active_model_id,
             target=self.target_language,
         )
 
@@ -163,6 +187,8 @@ class PanelState:
     def record_error(self, error: Exception) -> None:
         self.error = str(error)
         if isinstance(error, PAUSING_ERRORS):
+            if self.pause_error is None:
+                self._live_before_pause = self.live_enabled
             self.pause_error = error
             self.live_enabled = False
 
@@ -173,6 +199,11 @@ class PanelState:
     def resume(self) -> None:
         self.error = ""
         self.pause_error = None
+
+    def retry(self) -> None:
+        if self.pause_error is not None:
+            self.live_enabled = self._live_before_pause
+        self.resume()
 
     def _record_success(self) -> None:
         if self.pause_error is None:

@@ -8,10 +8,12 @@ from time import monotonic
 import httpx
 
 from azerlator.auth import APIError
+from azerlator.browser_translation import BrowserTranslationService
 from azerlator.credentials import CredentialStore
 from azerlator.diagnostics import channel_label
 from azerlator.history import HistoryRecorder
 from azerlator.live_translation import (
+    ChatTranslator,
     LiveTask,
     LiveTranslation,
     LiveTranslationResult,
@@ -31,9 +33,12 @@ from azerlator.translation import (
     TranslationResult,
     TranslationService,
 )
+from azerlator.translation_provider import TranslationProvider
 from azerlator.usage import UsageLedger
 
 MAX_TRANSLATIONS = 3
+MAX_BROWSER_TRANSLATIONS = 1
+BROWSER_INTERVAL = 1.0
 
 logger = logging.getLogger("azerlator.panel")
 
@@ -46,6 +51,7 @@ class TranslationJobs:
         on_reply_completed: Callable[[], None],
         usage: UsageLedger,
         history: HistoryRecorder | None = None,
+        clock: Callable[[], float] = monotonic,
     ) -> None:
         self.state = state
         self._http = http
@@ -55,9 +61,11 @@ class TranslationJobs:
         self._on_reply_completed = on_reply_completed
         self.usage = usage
         self._history = history
+        self._clock = clock
+        self._next_browser_start = float("-inf")
         self.executor = ThreadPoolExecutor(max_workers=MAX_TRANSLATIONS + 1, thread_name_prefix="azerlator")
         self.live: LiveTranslation | None = None
-        self.service: TranslationService | None = None
+        self.service: ChatTranslator | None = None
         self._sequence = count(1)
         self._hold = RateLimitHold()
         self.live_jobs: dict[Future[LiveTranslationResult | None], tuple[LiveTranslation, LiveTask, float]] = {}
@@ -69,6 +77,8 @@ class TranslationJobs:
         self.model_error = ""
 
     def ready(self) -> bool:
+        if self.state.uses_browser:
+            return self.service is not None
         model_id = self.state.settings.model_id
         return self.service is not None and (
             bool(model_id) if self.typed_model else model_id in {option.id for option in self.models.values()}
@@ -81,7 +91,39 @@ class TranslationJobs:
         return self.pending_reply is not None or self.reply_job is not None
 
     def free_slots(self) -> int:
-        return MAX_TRANSLATIONS - len(self.live_jobs) - (self.reply_job is not None)
+        slots = MAX_BROWSER_TRANSLATIONS if self.state.uses_browser else MAX_TRANSLATIONS
+        return slots - len(self.live_jobs) - (self.reply_job is not None)
+
+    def _may_start(self) -> bool:
+        if self.free_slots() <= 0:
+            return False
+        return self._clock() >= self._next_browser_start if self.state.uses_browser else self._hold.ready()
+
+    def _note_start(self) -> None:
+        if self.state.uses_browser:
+            self._next_browser_start = self._clock() + BROWSER_INTERVAL
+
+    def use_browser(self, provider: TranslationProvider) -> None:
+        self._connect(BrowserTranslationService(self._http, provider))
+
+    def _connect(self, service: ChatTranslator) -> None:
+        self.service = service
+        self.live = LiveTranslation(service, sequence=self._sequence, clock=self._clock)
+        self.apply_policy()
+
+    def disconnect(self) -> None:
+        self.clear_live()
+        self.live = None
+        self.service = None
+        self.live_jobs.clear()
+        self.reply_job = None
+        self.pending_reply = None
+        self.model_job = None
+        self.models = {}
+        self.typed_model = False
+        self.model_error = ""
+        self.state.live_enabled = False
+        self.state.resume()
 
     def apply_policy(self) -> None:
         if self.live is not None:
@@ -128,9 +170,7 @@ class TranslationJobs:
         self.models = {model_label(option): option for option in models}
         selected = self.state.settings.model_id if self.typed_model else self.state.settings.available_model(models)
         self._on_service_changed(client.provider)
-        self.service = TranslationService(client)
-        self.live = LiveTranslation(self.service, sequence=self._sequence)
-        self.apply_policy()
+        self._connect(TranslationService(client))
         self.state.resume()
         if self.typed_model:
             return
@@ -151,11 +191,12 @@ class TranslationJobs:
 
     def start_pending_reply(self) -> None:
         request = self.pending_reply
-        if request is None or self.free_slots() <= 0 or not self._hold.ready():
+        if request is None or not self._may_start():
             return
         self.pending_reply = None
         if self.service is not None and self.ready() and not self.state.pause_reason:
             request = replace(request, style_prompt=self.state.settings.style_prompt)
+            self._note_start()
             self.reply_job = (self.executor.submit(self.service.translate, request), request, monotonic())
 
     def start_live_translations(self, capture_available: bool) -> None:
@@ -163,10 +204,11 @@ class TranslationJobs:
         if (live is None or not self.state.live_enabled or not capture_available
                 or self.model_job is not None or self.pending_reply is not None):
             return
-        while self.free_slots() > 0 and self._hold.ready():
-            task = live.take(expected_model_id=self.state.settings.model_id)
+        while self._may_start():
+            task = live.take(expected_model_id=self.state.active_model_id)
             if task is None:
                 return
+            self._note_start()
             self.live_jobs[self.executor.submit(live.translate, task)] = (live, task, monotonic())
 
     def collect_results(self) -> bool:

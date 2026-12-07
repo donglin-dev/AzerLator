@@ -51,6 +51,7 @@ class Settings:
     history_whispers: bool = False
     history_days: int = DEFAULT_RETENTION
     live_text_size: str = LIVE_TEXT_SIZES[0]
+    translation_service: str = ""
 
     def available_model(self, options: Iterable[ModelOption]) -> str:
         return self.model_id if any(option.id == self.model_id for option in options) else ""

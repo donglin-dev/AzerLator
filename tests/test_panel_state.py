@@ -296,6 +296,7 @@ class PanelStateTests(unittest.TestCase):
         jobs._on_service_changed = Mock()
         jobs.apply_policy = Mock()
         jobs._sequence = count(1)
+        jobs._clock = lambda: 0.0
 
         jobs.accept_models(Mock(base_url="", provider="OpenAI"), [ModelOption("gpt-5-nano", "GPT-5 nano")])
         self.assertIsInstance(self.state.pause_error, ModelUnavailable)
