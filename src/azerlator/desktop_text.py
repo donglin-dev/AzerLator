@@ -246,6 +246,32 @@ LINKED_RESULT = Text(
 )
 
 SERVICE_HEADING = Text("翻译服务", "翻譯服務", "翻訳サービス", "Translation service")
+CHOICE_MICROSOFT = Text(
+    "微软翻译（免费，不用 Key）",
+    "微軟翻譯（免費，不用 Key）",
+    "Microsoft 翻訳（無料、キー不要）",
+    "Microsoft Translator (free, no key)",
+)
+CHOICE_GOOGLE = Text(
+    "谷歌翻译（免费，不用 Key）",
+    "Google 翻譯（免費，不用 Key）",
+    "Google 翻訳（無料、キー不要）",
+    "Google Translate (free, no key)",
+)
+CHOICE_OPENAI = Text(
+    "OpenAI 或兼容接口（要 API Key，更懂游戏用语）",
+    "OpenAI 或相容介面（要 API Key，更懂遊戲用語）",
+    "OpenAI または互換エンドポイント（APIキーが必要、ゲーム用語に強い）",
+    "OpenAI or compatible endpoint (needs an API key, knows game terms better)",
+)
+CHOICE_NOTE = Text(
+    "微软和谷歌用的不是公开接口，可能随时失效或被限制。聊天会发给你选的公司，对方可能保存这些文字。",
+    "微軟和 Google 用的不是公開介面，可能隨時失效或被限制。聊天會傳送給你選的公司，對方可能保存這些文字。",
+    "Microsoft と Google は公開 API ではないため、突然使えなくなったり制限されたりすることがあります。"
+    "チャットは選んだ会社に送信され、保存される可能性があります。",
+    "Microsoft and Google are used through non-public endpoints, which may stop working or be limited at any "
+    "time. Chat is sent to the company you choose, which may keep the text.",
+)
 SERVICE_NOTE = Text(
     "聊天会发送给这里填写的接口来翻译。接口地址留空时使用 OpenAI。API Key 加密保存在这台电脑上。",
     "聊天會傳送給這裡填寫的介面來翻譯。介面位址留空時使用 OpenAI。API Key 會加密儲存在這台電腦上。",
@@ -295,6 +321,12 @@ STYLE_SAVED = Text(
     "翻訳スタイルを保存しました。次のリクエストから反映されます。",
     "Translation style saved. It applies from the next request.",
 )
+STYLE_UNSUPPORTED = Text(
+    "微软和谷歌翻译不支持翻译风格",
+    "微軟和 Google 翻譯不支援翻譯風格",
+    "Microsoft 翻訳と Google 翻訳は翻訳スタイルに対応していません",
+    "Microsoft and Google do not support translation styles",
+)
 STYLE_RESET = Text(
     "下条请求将使用默认翻译风格。",
     "下一次請求將使用預設翻譯風格。",
@@ -323,14 +355,16 @@ LIMIT_LABEL = Text("每日上限（token）", "每日上限（token）", "1 日�
 SAVE_LIMIT = Text("保存上限", "儲存上限", "上限を保存", "Save limit")
 LIMIT_NOTE = Text(
     "输入和输出合计达到上限后，当天暂停实时翻译，第二天自动恢复。留空表示不设上限。"
-    "写英文回复不受限制。不返回用量的接口无法计入上限。",
+    "写英文回复不受限制。不返回用量的接口无法计入上限。微软和谷歌翻译不计入用量和每日上限。",
     "輸入和輸出合計達到上限後，當天暫停即時翻譯，第二天自動恢復。留空表示不設上限。"
-    "寫英文回覆不受限制。不回傳用量的介面無法計入上限。",
+    "寫英文回覆不受限制。不回傳用量的介面無法計入上限。微軟和 Google 翻譯不計入用量和每日上限。",
     "入力と出力の合計が上限に達すると、その日のリアルタイム翻訳を停止し、翌日に自動で再開します。空欄にすると上限なしです。"
-    "英語での返信には上限がかかりません。使用量を返さないエンドポイントは上限に数えられません。",
+    "英語での返信には上限がかかりません。使用量を返さないエンドポイントは上限に数えられません。"
+    "Microsoft 翻訳と Google 翻訳は使用量と 1 日の上限に数えません。",
     "Once input and output together reach the limit, live translation pauses for the rest of the day and "
     "resumes by itself the next day. Leave it empty for no limit. Writing replies in English is not limited. "
-    "Endpoints that do not report usage cannot be counted toward the limit.",
+    "Endpoints that do not report usage cannot be counted toward the limit. Microsoft and Google do not count "
+    "toward usage or the daily limit.",
 )
 LIMIT_INVALID = Text(
     "每日上限请填写整数，留空表示不设上限。",

@@ -13,6 +13,7 @@ NOTE = "#6B5640"
 HEADING = "#5A1A0A"
 RULE = "#8A6A42"
 FIELD = "#F6EFD9"
+FIELD_DISABLED = "#E4DAC0"
 FIELD_EDGE = "#8A6D48"
 BOX_EDGE = "#6B4A28"
 WOOD = "#3C2713"
@@ -178,7 +179,7 @@ def install_styles(root: tk.Tk, *, kai: str) -> list[tk.PhotoImage]:
     style.map("Action.TButton", foreground=[("disabled", "#E6D8B8")])
 
     def box(checked: bool, enabled: bool) -> tk.PhotoImage:
-        return keep(_check_box(root, checked=checked, field=FIELD if enabled else "#E4DAC0",
+        return keep(_check_box(root, checked=checked, field=FIELD if enabled else FIELD_DISABLED,
                                edge=BOX_EDGE if enabled else "#A08A6A", mark=HEADING if enabled else "#9C7E66"))
 
     style.element_create("Parchment.Checkbutton.indicator", "image", box(False, True),
@@ -202,10 +203,16 @@ def install_styles(root: tk.Tk, *, kai: str) -> list[tk.PhotoImage]:
     style.configure("Switch.TCheckbutton", font=UI_FONT, foreground=INK, background=PARCHMENT)
     style.map("Switch.TCheckbutton", background=[("active", PARCHMENT)], foreground=[("disabled", NOTE)])
 
+    style.configure("TRadiobutton", font=UI_FONT, foreground=INK, background=PARCHMENT, focuscolor=RULE,
+                    indicatorbackground=FIELD, indicatorforeground=HEADING, upperbordercolor=BOX_EDGE,
+                    lowerbordercolor=BOX_EDGE, padding=(0, 2))
+    style.map("TRadiobutton", background=[("active", PARCHMENT)], foreground=[("disabled", NOTE)],
+              indicatorbackground=[("pressed", FIELD)])
+
     style.configure("TCombobox", font=UI_FONT, padding=3, foreground=INK, fieldbackground=FIELD,
                     background=PARCHMENT_SHADE, bordercolor=FIELD_EDGE, lightcolor=FIELD, darkcolor=FIELD,
                     arrowcolor=HEADING, selectbackground=FIELD, selectforeground=INK)
-    style.map("TCombobox", fieldbackground=[("readonly", FIELD), ("disabled", "#E4DAC0")],
+    style.map("TCombobox", fieldbackground=[("readonly", FIELD), ("disabled", FIELD_DISABLED)],
               foreground=[("readonly", INK), ("disabled", NOTE)], selectbackground=[("readonly", FIELD)],
               selectforeground=[("readonly", INK)])
 

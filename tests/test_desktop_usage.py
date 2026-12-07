@@ -10,6 +10,7 @@ from azerlator.desktop_text import text as words
 from azerlator.languages import UILanguage
 from azerlator.panel_usage import LimitOutcome
 from azerlator.theme import ALERT, INK
+from azerlator.translation_provider import TranslationProvider
 from azerlator.usage import DayUsage
 
 TODAY = date(2026, 12, 1)
@@ -42,6 +43,10 @@ class FakeStyle:
         self.accept = True
         self.saves = []
         self.resets = 0
+        self.used = TranslationProvider.OPENAI
+
+    def provider(self):
+        return self.used
 
     def style(self):
         return self.stored
@@ -136,6 +141,9 @@ class UsageSectionTests(DesktopSettingsCase):
         self.assertIn("写英文回复不受限制", notes)
         self.assertIn("不返回用量的接口无法计入上限", notes)
         self.assertNotIn("桌面程序", notes)
+
+    def test_usage_note_mentions_browser_services(self):
+        self.assertTrue(any(note.endswith("微软和谷歌翻译不计入用量和每日上限。") for note in self.texts()))
 
     def test_table_lists_today_before_any_request(self):
         self.assertEqual(self.table(), [

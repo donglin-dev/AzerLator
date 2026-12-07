@@ -1,10 +1,14 @@
 from azerlator.panel_saved_settings import SavedSettings
 from azerlator.settings import Settings
+from azerlator.translation_provider import TranslationProvider
 
 
 class StyleControl:
     def __init__(self, saved: SavedSettings) -> None:
         self._saved = saved
+
+    def provider(self) -> TranslationProvider | None:
+        return self._saved.state.provider
 
     def style(self) -> str:
         return self._saved.state.settings.style_prompt

@@ -1142,6 +1142,8 @@ class DesktopWindow:
             self.service_section.refresh()
         if self.usage_section is not None:
             self.usage_section.refresh()
+        if self.style_section is not None:
+            self.style_section.refresh()
         self._stay_above_overlay(self._has_keyboard() and self._presence() is not Presence.WAITING)
         self._schedule_watch()
 

@@ -26,6 +26,7 @@ EXECUTABLE = Path(r"C:\Program Files\AzerLator\AzerLator.exe")
 OFFICIAL = ("GPT-6 Luna  (gpt-6-luna)", "gpt-5-mini")
 DEMO_KEY = "demo-key-for-tests"
 MINIMUM_FIELD_WIDTH = 100
+MICROSOFT, GOOGLE, OPENAI = TranslationProvider
 GWL_EXSTYLE = -20
 WS_EX_TOPMOST = 0x00000008
 
@@ -62,6 +63,8 @@ class FakeService:
         self.chosen = []
         self.typed = []
         self.accept_model = True
+        self.services = []
+        self.accept_service = True
 
     def change(self, **changes):
         self.shown = replace(self.shown, **changes)
@@ -74,6 +77,12 @@ class FakeService:
         if not self.save_error:
             self.change(busy=True)
         return self.save_error
+
+    def choose_service(self, provider):
+        self.services.append(provider)
+        if self.accept_service:
+            self.change(provider=provider)
+        return self.accept_service
 
     def choose_model(self, label):
         self.chosen.append(label)
@@ -147,6 +156,109 @@ def descendants(widget):
     for child in widget.winfo_children():
         yield child
         yield from descendants(child)
+
+
+class ServiceChoiceTests(DesktopServiceCase):
+    def use(self, provider, **changes):
+        self.service.change(provider=provider, **changes)
+        self.section.refresh()
+        self.pump(0.05)
+
+    def selected(self):
+        return [provider for provider, choice in self.section.choices.items() if choice.instate(["selected"])]
+
+    def test_a_new_player_sees_three_choices_and_none_is_selected(self):
+        self.use(None)
+        self.show()
+        self.assertEqual(list(self.section.choices), [MICROSOFT, GOOGLE, OPENAI])
+        self.assertEqual([choice.cget("text") for choice in self.section.choices.values()], [
+            "微软翻译（免费，不用 Key）", "谷歌翻译（免费，不用 Key）", "OpenAI 或兼容接口（要 API Key，更懂游戏用语）",
+        ])
+        places = [choice.winfo_rooty() for choice in self.section.choices.values()]
+        self.assertEqual(places, sorted(places))
+        self.assertEqual(self.selected(), [])
+        self.assertFalse(any(choice.instate(["alternate"]) for choice in self.section.choices.values()))
+        self.assertFalse(self.section.openai_fields.winfo_ismapped())
+        self.assertIn(words.CHOICE_NOTE, self.texts())
+        self.assertEqual(self.status(), "")
+
+    def test_one_click_chooses_a_service(self):
+        self.use(None)
+        self.show()
+        self.section.choices[MICROSOFT].invoke()
+        self.pump(0.05)
+        self.assertEqual(self.service.services, [MICROSOFT])
+        self.assertEqual(self.selected(), [MICROSOFT])
+        self.assertEqual(self.service.saves, [])
+
+    def test_only_openai_shows_the_key_fields(self):
+        self.show()
+        self.assertEqual(self.selected(), [OPENAI])
+        self.assertTrue(self.section.openai_fields.winfo_ismapped())
+        self.assertTrue(self.section.key.winfo_ismapped())
+        tall = self.window._frame.winfo_reqheight()
+        self.section.choices[GOOGLE].invoke()
+        self.pump()
+        self.assertFalse(self.section.key.winfo_ismapped())
+        self.assertIn(words.CHOICE_NOTE, self.texts())
+        self.assertLess(self.window._frame.winfo_reqheight(), tall)
+        self.assertEqual(self.window._top.winfo_height(), self.window._frame.winfo_reqheight())
+        self.section.choices[OPENAI].invoke()
+        self.pump()
+        self.assertTrue(self.section.key.winfo_ismapped())
+        self.assertEqual(self.window._frame.winfo_reqheight(), tall)
+
+    def test_a_choice_that_cannot_be_saved_goes_back(self):
+        self.use(GOOGLE)
+        self.show()
+        self.service.accept_service = False
+        self.section.choices[MICROSOFT].invoke()
+        self.pump(0.05)
+        self.assertEqual(self.selected(), [GOOGLE])
+        self.assertEqual((self.status(), self.section.status.cget("fg")), ("没能保存设置。", ALERT))
+        self.service.accept_service = True
+        self.section.choices[MICROSOFT].invoke()
+        self.pump(0.05)
+        self.assertEqual((self.selected(), self.status()), ([MICROSOFT], ""))
+
+    def test_switching_while_a_key_is_being_saved_does_not_claim_it_was_saved(self):
+        self.show()
+        self.type_into(self.section.key, DEMO_KEY)
+        self.section.save_button.invoke()
+        self.service.change(busy=False, ready=True)
+        self.section.choices[MICROSOFT].invoke()
+        self.pump(0.05)
+        self.assertEqual(self.status(), "")
+
+    def test_setup_focus_starts_at_the_choices(self):
+        for provider, expected in ((None, MICROSOFT), (GOOGLE, GOOGLE)):
+            with self.subTest(provider=provider):
+                self.use(provider)
+                self.window.show_service()
+                self.pump(0.05)
+                self.assertIs(self.root.focus_get(), self.section.choices[expected])
+        self.use(OPENAI)
+        self.window.show_service()
+        self.pump(0.05)
+        self.assertIs(self.root.focus_get(), self.section.key)
+
+    def test_a_paused_browser_service_shows_the_reason(self):
+        reason = "微软翻译拒绝了请求，已暂停。过一会儿再试，或换一个翻译服务。"
+        self.use(MICROSOFT, ready=True, error=reason)
+        self.show()
+        self.assertEqual((self.status(), self.section.status.cget("fg")), (reason, ALERT))
+
+    def test_choices_fit_the_window_in_every_language(self):
+        self.addCleanup(interface_text.use, UILanguage.ZH_HANS)
+        for language in UILanguage:
+            with self.subTest(language=language.value):
+                interface_text.use(language)
+                self.root = self.make_root()
+                window = self.make_window(service=self.service)
+                window.show()
+                self.root.update()
+                for choice in window.service_section.choices.values():
+                    self.assertLessEqual(choice.winfo_reqwidth(), window._content_width)
 
 
 class ServiceSectionTests(DesktopServiceCase):

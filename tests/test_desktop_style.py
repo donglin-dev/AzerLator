@@ -1,6 +1,7 @@
 from test_desktop_usage import DesktopSettingsCase
 
 from azerlator.theme import ALERT, INK
+from azerlator.translation_provider import TranslationProvider
 
 LONG_STYLE = "\n".join(f"第 {number} 条要求" for number in range(1, 13))
 
@@ -80,6 +81,35 @@ class StyleSectionTests(DesktopSettingsCase):
         self.show()
         self.assertEqual(self.typed(), "还没保存的字")
         self.assertEqual(self.status(), "")
+
+    def controls(self):
+        section = self.section
+        return [section.box.cget("state") == "normal", self.enabled(section.save_button),
+                self.enabled(section.reset_button)]
+
+    def use(self, provider):
+        self.style.used = provider
+        self.pump(0.3)
+        self.assertEqual(self.controls(), [provider is TranslationProvider.OPENAI] * 3)
+
+    def test_style_is_greyed_out_for_browser_services(self):
+        self.show()
+        self.type_style("还没保存的字")
+        self.section.save_button.invoke()
+        self.use(TranslationProvider.MICROSOFT)
+        self.assertEqual(self.texts(), ["翻译风格", "微软和谷歌翻译不支持翻译风格"])
+        self.assertEqual(self.status(), "")
+        self.use(None)
+        self.assertEqual(self.texts(), ["翻译风格"])
+        self.use(TranslationProvider.OPENAI)
+        self.assertEqual(self.texts(), ["翻译风格"])
+        self.assertEqual(self.typed(), "还没保存的字")
+
+    def test_style_is_greyed_out_from_the_start(self):
+        self.style.used = None
+        self.style.stored = "短句"
+        shown = self.window_on(self.make_root(), style=self.style).style_section
+        self.assertEqual((shown.box.cget("state"), shown.box.get("1.0", "end-1c")), ("disabled", "短句"))
 
     def test_wheel_over_the_box_scrolls_the_page_while_the_keyboard_is_elsewhere(self):
         self.limit_work_area(360)
