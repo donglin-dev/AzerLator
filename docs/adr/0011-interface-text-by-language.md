@@ -52,7 +52,7 @@ The current interface language is set once by `__main__` when the program starts
 
 ### Checks
 
-`tests/test_interface_text.py` guarantees that every upper-case name in the three text files is a `Text`; that none of the four languages is empty; that the placeholders of a text are the same in all four languages; that multi-line text has the same number of lines; and that no Chinese, Japanese or Korean characters appear in the other files of `src/azerlator`. The exceptions to the last rule are `abbreviations.py` (the translation dictionary), `languages.py` (language names), `typefaces.py` (font names), the glossary in `translation.py`, and the three text files themselves.
+`tests/test_interface_text.py` guarantees that every upper-case name in the three text files is a `Text`; that none of the four languages is empty; that the placeholders of a text are the same in all four languages; that multi-line text has the same number of lines; and that no Chinese, Japanese or Korean characters appear in the other files of `src/azerlator`. The exceptions to the last rule are `abbreviations.py` (the translation dictionary), `languages.py` (language names), `message_language.py` (characters and words that identify a language), `typefaces.py` (font names), the glossary in `translation.py`, and the three text files themselves.
 
 ### The color block settings page in the game
 
