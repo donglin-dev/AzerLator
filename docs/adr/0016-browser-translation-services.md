@@ -1,6 +1,6 @@
 # ADR 0016: Microsoft and Google translation without an API key
 
-**Status** Implemented on 2026-12-07. Use in the game over one or two hours has not been tried yet. Adds to [ADR 0002](0002-chatgpt-authorization-and-translation.md).
+**Status** Implemented on 2026-12-07. The user has used Microsoft in the game for a while without trouble; a longer session has not been confirmed. Adds to [ADR 0002](0002-chatgpt-authorization-and-translation.md).
 
 ## Context
 
@@ -26,6 +26,8 @@ Until now a player had to get an API key before anything was translated. Players
 8. **Game shorthand is spelled out.** These services do not know the game: they turned `omw` into an exclamation and `Deadmines` into land mines. `game_shorthand.py` replaces shorthand with a clear meaning before a live message is sent. Words with two meanings are replaced only where the rest of the message settles it, or not at all: `pst` is a time zone unless the message is about trading or a group, and `5 dps` can be a weapon. Item names in brackets, web addresses and messages with Chinese, Japanese or Korean characters are left alone.
 9. **Messages without letters are not sent.** Google turned `666` into “Chapter 666”.
 10. **Usage.** These requests have no tokens. They are not counted, and the daily limit does not stop them.
+
+11. **Switching keeps translating.** If live translation was on, also when the old service had paused because of a refusal, it continues with the new service. If it was off, it stays off. Answers of the old service are no longer shown. Messages that were waiting or not answered yet go to the new service, so a few are sent to both. While the OpenAI models load, new messages wait. If the new service cannot be used, for example because no key is saved, those messages are dropped, the overlay shows the reason, and translation continues once the service is ready. At first switching turned live translation off, and during the trial the user took that for a failure. Refreshing the models still turns it off.
 
 ## Terms and privacy
 

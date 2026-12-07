@@ -106,14 +106,17 @@ class TranslationJobs:
 
     def _connect(self, service: ChatTranslator) -> None:
         self.service = service
-        self.live = LiveTranslation(service, sequence=self._sequence, clock=self._clock)
+        if self.live is None:
+            self.live = LiveTranslation(service, sequence=self._sequence, clock=self._clock)
+        else:
+            self.live = self.live.successor(service)
         self.apply_policy()
 
     def disconnect(self) -> None:
-        self.clear_live()
+        if self.live is not None:
+            self.live = self.live.successor(None)
         if self.reply_job is not None:
             self.reply_job[0].cancel()
-        self.live = None
         self.service = None
         self.live_jobs.clear()
         self.reply_job = None
@@ -122,8 +125,16 @@ class TranslationJobs:
         self.models = {}
         self.typed_model = False
         self.model_error = ""
-        self.state.live_enabled = False
+        self.state.carry_live_over()
         self.state.resume()
+
+    def settle_live(self) -> None:
+        if self.state.live_awaits_service and self.model_job is None:
+            if self.can_start_live():
+                self.state.switch_live(True)
+            else:
+                self.state.live_enabled = False
+        self.apply_policy()
 
     def apply_policy(self) -> None:
         if self.live is not None:
@@ -134,7 +145,8 @@ class TranslationJobs:
             self.live.clear()
 
     def request_models(self, base_url: str, new_key: str) -> None:
-        self.state.live_enabled = False
+        if not self.state.live_awaits_service:
+            self.state.live_enabled = False
         self.model_error = ""
         self.apply_policy()
         self.model_job = self.executor.submit(self._load_models, base_url, new_key)
@@ -242,6 +254,7 @@ class TranslationJobs:
             if result is not None:
                 self.accept_models(*result)
             self.model_error = self.state.error
+            self.settle_live()
         self.follow_usage()
         return transcript_changed
 

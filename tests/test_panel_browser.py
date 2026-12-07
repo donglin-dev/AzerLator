@@ -82,6 +82,34 @@ class PanelBrowserTests(PanelCase):
         self.assertEqual(self.sent, ["Line 1", "vamos"])
         self.assertEqual(self.requests, [])
 
+    def test_the_header_keeps_running_through_every_switch(self):
+        self.show_wide()
+        self.start_live()
+        for number, provider in enumerate((MICROSOFT, GOOGLE, OPENAI, GOOGLE, MICROSOFT, OPENAI), 1):
+            with self.subTest(number=number, provider=provider.value):
+                self.choose(provider)
+                self.assertEqual((self.switch_text(), self.status(), self.buttons()), ("翻译中", "", []))
+                self.add_messages(*(("A", f"Line {line}") for line in range(1, number + 1)))
+                self.wait_until(lambda: f"Line {self.snapshot.watermark}" in self.lines())
+
+    def test_switching_away_from_a_refusal_continues(self):
+        self.refuse()
+        self.choose(GOOGLE)
+        self.assertEqual((self.switch_text(), self.status(), self.buttons()), ("翻译中", "", []))
+
+    def test_switching_to_openai_without_a_key_says_why_translation_stopped(self):
+        self.open_for_a_new_player()
+        self.show_wide()
+        self.choose(MICROSOFT)
+        self.start_live()
+        self.assertTrue(self.panel.service.choose_service(OPENAI))
+        self.wait_until(lambda: self.panel.state.pause_error is not None)
+        self.settle(0.2)
+        self.assertEqual(self.switch_text(), "已暂停")
+        self.assertTrue(self.status().startswith("翻译已暂停 · "))
+        self.assertIn("API Key", self.status())
+        self.assertEqual(self.buttons(), ["在主窗口设置"])
+
     def test_a_refusal_shows_two_buttons_and_retry_continues(self):
         self.refuse()
         self.assertEqual(self.status(), REFUSED)

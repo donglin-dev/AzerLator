@@ -2,6 +2,7 @@ import json
 import os
 import unittest
 from datetime import UTC, date, datetime
+from itertools import permutations
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from threading import Event
@@ -13,6 +14,7 @@ from test_usage import Calendar
 from test_usage_limit import OFFICIAL_USAGE, completed
 
 from azerlator.api_errors import BrowserRefused
+from azerlator.auth import APIKeyRequired
 from azerlator.chat_source import ChatMessage, ChatTab
 from azerlator.credentials import CredentialStore
 from azerlator.panel_jobs import BROWSER_INTERVAL, TranslationJobs
@@ -46,9 +48,9 @@ class BrowserServiceCase(unittest.TestCase):
 
     def respond(self, request):
         if request.url.path == "/v1/models":
-            self.requests.append(("openai", "models"))
-            return httpx.Response(200, json={"data": [{"id": MODEL}]})
-        if request.url.host == "api.openai.com":
+            text = "models"
+            service, reply = "openai", httpx.Response(200, json={"data": [{"id": MODEL}]})
+        elif request.url.host == "api.openai.com":
             text = json.loads(json.loads(request.content)["input"][0]["content"])["current_message"]
             service, reply = "openai", httpx.Response(200, text=f"data: {json.dumps(completed(OFFICIAL_USAGE))}\n\n")
         elif request.url.host == "edge.microsoft.com":
@@ -212,7 +214,6 @@ class ChoiceTests(BrowserServiceCase):
         self.saved.persist(style_prompt="短句")
         before = self.stored()
         self.assertTrue(self.service.choose_service(GOOGLE))
-        self.assertFalse(self.state.live_enabled)
         self.assertEqual(self.service.view().models, ())
         self.assertTrue(self.service.choose_service(OPENAI))
         self.run_until(self.jobs.ready)
@@ -362,11 +363,172 @@ class PauseTests(BrowserServiceCase):
         self.run_until(lambda: self.state.pause_error is not None)
         self.assertTrue(self.service.choose_service(GOOGLE))
         self.assertEqual((self.state.error, self.state.pause_reason, self.service.view().error), ("", "", ""))
-        self.assertTrue(self.jobs.can_start_live())
-        self.assertFalse(self.state.live_enabled)
+        self.assertTrue(self.state.live_enabled)
 
 
 class SwitchingTests(BrowserServiceCase):
+    def refuse(self):
+        outcome = 401 if self.state.provider is OPENAI else 429
+        self.outcomes["Refused"] = outcome
+        self.receive("Refused")
+        self.run_until(lambda: self.state.pause_error is not None)
+        self.now += BROWSER_INTERVAL
+
+    def test_translation_continues_between_all_services(self):
+        for old, new in permutations(TranslationProvider, 2):
+            for paused in (False, True):
+                with self.subTest(old=old.value, new=new.value, paused=paused):
+                    self.requests.clear()
+                    self.start_with(old)
+                    if paused:
+                        self.refuse()
+                    self.assertTrue(self.service.choose_service(new))
+                    if paused:
+                        self.receive()
+                    self.receive("Pull now")
+                    self.run_until(lambda: "Pull now" in [original for _text, original in self.rows()])
+                    self.assertEqual(self.requests[-1], (new.value, "Pull now"))
+                    self.assertTrue(self.state.live_enabled)
+                    self.assertEqual((self.state.error, self.state.pause_reason), ("", ""))
+
+    def test_translation_that_was_off_stays_off(self):
+        for old, new in permutations(TranslationProvider, 2):
+            with self.subTest(old=old.value, new=new.value):
+                self.requests.clear()
+                self.start_with(old)
+                self.switch_off()
+                self.service.choose_service(new)
+                self.run_until(self.jobs.ready)
+                self.receive("Pull now")
+                self.settle()
+                self.assertFalse(self.state.live_enabled)
+                self.assertEqual(self.sent(), [])
+
+    def switch_off(self):
+        self.state.switch_live(False)
+        self.jobs.apply_policy()
+
+    def test_unanswered_and_waiting_messages_go_to_the_new_service(self):
+        self.start_with(MICROSOFT)
+        self.hold("Line 1")
+        self.receive("Line 1", "Line 2")
+        self.run_until(lambda: self.sent() == ["Line 1"])
+        self.service.choose_service(OPENAI)
+        self.gates.pop("Line 1").set()
+        self.run_until(lambda: [original for _text, original in self.rows()] == ["Line 1", "Line 2"])
+        self.settle()
+        self.assertNotIn("微软译文", [text for text, _original in self.rows()])
+        self.assertEqual(sorted(self.requests[1:]), [("openai", "Line 1"), ("openai", "Line 2"), ("openai", "models")])
+
+    def test_messages_that_arrive_while_the_models_load_are_translated(self):
+        self.start_with(MICROSOFT)
+        self.hold("models")
+        self.service.choose_service(OPENAI)
+        self.receive("Line 1")
+        self.settle()
+        self.assertTrue(self.state.live_enabled)
+        self.assertEqual(self.sent(), [])
+        self.gates["models"].set()
+        self.run_until(lambda: [original for _text, original in self.rows()] == ["Line 1"])
+
+    def test_waiting_whispers_are_dropped_when_their_switch_goes_off(self):
+        self.start_with(MICROSOFT)
+        self.state.whispers_enabled = True
+        self.jobs.apply_policy()
+        self.receive()
+        self.hold("models")
+        self.receive("Secret 1", channel="whisper")
+        self.service.choose_service(OPENAI)
+        self.receive("Secret 2", channel="whisper")
+        self.state.whispers_enabled = False
+        self.jobs.apply_policy()
+        self.receive("Secret 3", channel="whisper")
+        self.gates["models"].set()
+        self.run_until(self.jobs.ready)
+        self.settle()
+        self.assertEqual(self.sent(), [])
+
+    def test_a_waiting_message_without_letters_is_not_sent_to_microsoft(self):
+        self.start_with(OPENAI)
+        self.receive("666")
+        self.service.choose_service(MICROSOFT)
+        self.run_until(lambda: self.rows() == [("666", None)])
+        self.settle()
+        self.assertEqual(self.sent(), [])
+
+    def test_turning_translation_off_while_the_models_load_is_respected(self):
+        self.start_with(MICROSOFT)
+        self.hold("models")
+        self.service.choose_service(OPENAI)
+        self.switch_off()
+        self.gates["models"].set()
+        self.run_until(self.jobs.ready)
+        self.settle()
+        self.assertFalse(self.state.live_enabled)
+
+    def test_openai_without_a_key_stops_with_the_reason_and_continues_once_set_up(self):
+        self.start()
+        self.service.choose_service(MICROSOFT)
+        self.switch_on()
+        self.service.choose_service(OPENAI)
+        self.run_until(lambda: self.state.pause_error is not None)
+        self.assertFalse(self.state.live_enabled)
+        self.assertIsInstance(self.state.pause_error, APIKeyRequired)
+        self.assertTrue(self.service.needs_setup())
+        self.receive("Line 1")
+        self.assertEqual(self.service.save(self.state.settings.api_base_url, DEMO_KEY), "")
+        self.run_until(lambda: self.jobs.model_job is None)
+        self.assertFalse(self.state.live_enabled)
+        self.assertTrue(self.service.choose_model(self.service.view().models[0]))
+        self.assertTrue(self.state.live_enabled)
+        self.receive()
+        self.receive("Line 2")
+        self.run_until(lambda: [original for _text, original in self.rows()] == ["Line 2"])
+        self.assertEqual(self.sent(), ["Line 2"])
+
+    def test_leaving_openai_that_could_not_be_used_continues_with_the_next_service(self):
+        self.start()
+        self.service.choose_service(MICROSOFT)
+        self.switch_on()
+        self.service.choose_service(OPENAI)
+        self.run_until(lambda: self.state.pause_error is not None)
+        self.service.choose_service(GOOGLE)
+        self.assertTrue(self.state.live_enabled)
+        self.receive()
+        self.receive("Line 1")
+        self.run_until(lambda: self.rows() == [("谷歌译文", "Line 1")])
+
+    def test_a_failed_connection_to_openai_stops_with_the_reason_until_it_is_retried(self):
+        self.start_with(MICROSOFT)
+        self.outcomes["models"] = httpx.ConnectError("offline")
+        self.service.choose_service(OPENAI)
+        self.run_until(lambda: self.jobs.model_job is None)
+        self.assertFalse(self.state.live_enabled)
+        self.assertNotEqual(self.state.error, "")
+        self.service.reload()
+        self.run_until(self.jobs.ready)
+        self.assertTrue(self.state.live_enabled)
+        self.assertEqual(self.state.error, "")
+
+    def test_an_unusable_address_stops_with_the_reason(self):
+        self.store.save(Settings(translation_service="microsoft", api_base_url="ftp://example.test"))
+        self.start()
+        self.switch_on()
+        self.service.choose_service(OPENAI)
+        self.settle()
+        self.assertFalse(self.state.live_enabled)
+        self.assertNotEqual(self.state.error, "")
+
+    def test_refreshing_the_models_still_turns_translation_off(self):
+        self.start_with(MICROSOFT)
+        self.service.choose_service(OPENAI)
+        self.run_until(self.jobs.ready)
+        self.assertTrue(self.state.live_enabled)
+        self.service.reload()
+        self.run_until(lambda: self.jobs.model_job is None)
+        self.settle()
+        self.assertFalse(self.state.live_enabled)
+
     def test_a_late_failure_of_the_old_service_is_ignored(self):
         self.start_with(OPENAI)
         self.hold("Line 1", "Line 2", "等我一下")
@@ -377,16 +539,13 @@ class SwitchingTests(BrowserServiceCase):
         self.write_reply("等我一下")
         self.run_until(lambda: len(self.sent()) == 3)
         self.assertTrue(self.service.choose_service(MICROSOFT))
-        self.switch_on()
         self.assertFalse(self.jobs.replying())
         for gate in self.gates.values():
             gate.set()
-        self.receive("Line 3")
-        self.run_until(lambda: self.rows() == [("微软译文", "Line 3")])
         self.settle()
         self.assertEqual((self.state.error, self.state.pause_error, self.state.copy_text), ("", None, None))
         self.assertTrue(self.state.live_enabled)
-        self.assertEqual(self.rows(), [("微软译文", "Line 3")])
+        self.assertNotIn("Line 2", [original for _text, original in self.rows()])
 
     def test_a_failed_message_is_not_shown_once_its_channel_is_off(self):
         self.start_with(MICROSOFT)

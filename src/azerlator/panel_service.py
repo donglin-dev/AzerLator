@@ -73,6 +73,7 @@ class ServiceControl:
             return False
         self._jobs.disconnect()
         self.reload()
+        self._jobs.settle_live()
         return True
 
     def _recognize_openai_player(self) -> None:
@@ -121,5 +122,5 @@ class ServiceControl:
         self._jobs.model_error = ""
         if isinstance(self._state.pause_error, ModelUnavailable):
             self._state.resume()
-        self._jobs.apply_policy()
+        self._jobs.settle_live()
         return True

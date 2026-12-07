@@ -348,10 +348,10 @@ class Panel:
 
     def _toggle_live(self) -> None:
         if self.state.live_enabled:
-            self.state.live_enabled = False
+            self.state.switch_live(False)
             self.state.error = ""
         elif self.jobs.can_start_live():
-            self.state.live_enabled = True
+            self.state.switch_live(True)
             self.state.error = ""
         self.jobs.apply_policy()
         self._update_controls()

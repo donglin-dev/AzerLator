@@ -59,6 +59,7 @@ class PanelState:
         self.error = ""
         self.pause_error: Exception | None = None
         self.limit_reached = False
+        self.live_awaits_service = False
         self._live_before_pause = False
         self._tab: ChatTab | None = None
         self._results: dict[int, list[LiveTranslationResult]] = {}
@@ -204,6 +205,18 @@ class PanelState:
         if self.pause_error is not None:
             self.live_enabled = self._live_before_pause
         self.resume()
+
+    @property
+    def live_wanted(self) -> bool:
+        return (self.live_enabled or self.live_awaits_service
+                or (self.pause_error is not None and self._live_before_pause))
+
+    def switch_live(self, on: bool) -> None:
+        self.live_enabled = on
+        self.live_awaits_service = False
+
+    def carry_live_over(self) -> None:
+        self.live_enabled = self.live_awaits_service = self.live_wanted
 
     def _record_success(self) -> None:
         if self.pause_error is None:

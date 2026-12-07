@@ -293,6 +293,7 @@ class PanelStateTests(unittest.TestCase):
     def test_refresh_reports_that_saved_model_is_missing(self):
         jobs = TranslationJobs.__new__(TranslationJobs)
         jobs.state = self.state
+        jobs.live = None
         jobs.apply_policy = Mock()
         jobs._sequence = count(1)
         jobs._clock = lambda: 0.0

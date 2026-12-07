@@ -146,7 +146,7 @@ class RateLimitHold:
 
 class LiveTranslation:
     def __init__(
-        self, service: ChatTranslator, *, sequence: Iterator[int] | None = None,
+        self, service: ChatTranslator | None, *, sequence: Iterator[int] | None = None,
         clock: Callable[[], float] = monotonic,
     ):
         self._service = service
@@ -208,6 +208,21 @@ class LiveTranslation:
             self._reserved.clear()
             self._clears += 1
 
+    def successor(self, service: ChatTranslator | None) -> LiveTranslation:
+        following = LiveTranslation(service, sequence=self._sequence, clock=self._clock)
+        with self._lock:
+            following._policy = self._policy
+            following._grants = dict(self._grants)
+            following._since_snapshot = list(self._since_snapshot)
+            following._last_tab = self._last_tab
+            following._active_tab = self._active_tab
+            following._local = list(self._local)
+            following._history = OrderedDict((key, deque(kept, kept.maxlen)) for key, kept in self._history.items())
+            unanswered = sorted((*self._running.values(), *self._pending), key=lambda item: item.order)
+            following._pending.extend(replace(item, attempts=0) for item in unanswered)
+        self.clear()
+        return following
+
     def receive(self, tab: ChatTab | None, messages: list[ChatMessage]) -> None:
         with self._lock:
             self._active_tab = tab
@@ -243,30 +258,35 @@ class LiveTranslation:
                 self._pending.append(PendingTranslation(order, message, context, received_at=self._clock()))
 
     def _needs_no_request(self, text: str) -> bool:
-        wordless = self._policy.urgent_first and not any(character.isalpha() for character in text)
-        return wordless or needs_no_translation(text, self._policy.target)
+        return self._too_wordless(text) or needs_no_translation(text, self._policy.target)
+
+    def _too_wordless(self, text: str) -> bool:
+        return self._policy.urgent_first and not any(character.isalpha() for character in text)
 
     def take_local(self) -> tuple[LiveTranslationResult, ...]:
         with self._lock:
-            self._show_late_messages_as_written()
+            self._show_unsent_messages_as_written()
             results = tuple(self._local)
             self._local.clear()
             return results
 
-    def _show_late_messages_as_written(self) -> None:
-        late = [item for item in self._pending if self._waited_too_long(item)]
-        if not late or self._last_tab is None:
+    def _show_unsent_messages_as_written(self) -> None:
+        unsent = [item for item in self._pending if self._stays_as_written(item)]
+        if not unsent or self._last_tab is None:
             return
-        for item in late:
+        for item in unsent:
             self._pending.remove(item)
             self._local.append(shown_as_written(self._last_tab, item.message, item.order))
+
+    def _stays_as_written(self, item: PendingTranslation) -> bool:
+        return self._waited_too_long(item) or self._too_wordless(item.message.text)
 
     def _waited_too_long(self, item: PendingTranslation) -> bool:
         return (self._policy.urgent_first and item.message.channel in BUSY_CHANNELS
                 and self._clock() - item.received_at >= BUSY_CHANNEL_WAIT)
 
     def _next_pending(self) -> PendingTranslation | None:
-        waiting = [item for item in self._pending if not self._waited_too_long(item)]
+        waiting = [item for item in self._pending if not self._stays_as_written(item)]
         if not waiting:
             return None
         item = waiting[0]
@@ -293,7 +313,7 @@ class LiveTranslation:
         with self._lock:
             tab = self._active_tab
             policy = self._policy
-            if tab is None or (expected_model_id is not None and policy.model_id != expected_model_id):
+            if self._service is None or tab is None or (expected_model_id is not None and policy.model_id != expected_model_id):
                 return None
             while (item := self._next_pending()) is not None:
                 if policy.allows(item.message):

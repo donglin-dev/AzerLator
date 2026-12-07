@@ -183,7 +183,7 @@ When AzerLator reads a color block in an old format, it concludes that an old ve
 
 ## Translation service
 
-Choose one under “Translation service” in the main window. One click applies and saves the choice. Switching services pauses live translation, so turn it on again afterwards. Until you choose, AzerLator connects to no translation service. If you upgraded from an earlier version and had saved an API key, AzerLator keeps using OpenAI.
+Choose one under “Translation service” in the main window. One click applies and saves the choice. If live translation is on, it continues with the new service. It stops only while the new service cannot be used yet, for example when no API key has been saved for OpenAI. The overlay then shows the reason, and translation continues once the service is ready. Until you choose, AzerLator connects to no translation service. If you upgraded from an earlier version and had saved an API key, AzerLator keeps using OpenAI.
 
 ### Microsoft Translator and Google Translate
 
