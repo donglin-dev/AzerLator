@@ -149,7 +149,7 @@ class WorkflowTests(unittest.TestCase):
     def test_only_the_release_job_can_write_contents(self):
         self.assertEqual(self.text.count("contents: write"), 1)
         self.assertIn("contents: write", self.jobs["release"])
-        self.assertEqual(set(self.jobs), {"test", "build", "release"})
+        self.assertEqual(set(self.jobs), {"test", "build", "release", "curseforge", "wago"})
 
     def test_release_job_runs_only_for_tags_after_build(self):
         release = self.jobs["release"]
@@ -159,6 +159,25 @@ class WorkflowTests(unittest.TestCase):
         self.assertIn("GH_TOKEN: ${{ github.token }}", release)
         self.assertIn("SHA256SUMS.txt", release)
         self.assertNotIn("installed-files.sha256", release)
+
+    def test_addon_site_jobs_run_after_the_release_with_only_their_own_token(self):
+        for job, token in (("curseforge", "CURSEFORGE_API_TOKEN"), ("wago", "WAGO_API_TOKEN")):
+            with self.subTest(job=job):
+                text = self.jobs[job]
+                self.assertIn("needs: release", text)
+                self.assertIn("if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')", text)
+                self.assertNotIn("permissions:", text)
+                self.assertNotIn("pip install", text)
+                holders = [step for step in steps(text) if "secrets." in step]
+                self.assertEqual(len(holders), 1)
+                self.assertIn(f"python tools/publish_color_block.py --upload {job}", holders[0])
+                self.assertEqual(re.findall(r"secrets\.(\w+)", text), [token])
+        self.assertEqual(self.text.count("secrets"), 2)
+
+    def test_color_block_zip_is_kept_before_the_curseforge_upload(self):
+        self.assert_in_order(self.jobs["curseforge"], [
+            "--pack dist-color-block", "actions/upload-artifact@", "if-no-files-found: error", "--upload curseforge",
+        ])
 
     def test_tag_is_checked_against_the_program_version_before_anything_is_installed(self):
         test = self.jobs["test"]

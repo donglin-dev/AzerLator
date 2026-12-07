@@ -131,6 +131,18 @@ The publicly released installer is built by `.github/workflows/release.yml`: aft
 
 The Python used in CI is installed by `actions/setup-python` and is not the same file as the installer downloaded from python.org, so the CI output is not byte-for-byte identical to a local build. The official release is the one built by CI.
 
+After the installer is released, the jobs `curseforge` and `wago` upload the color block to the two addon sites with `tools/publish_color_block.py`. The reasons are in [ADR 0016](adr/0016-color-block-on-addon-sites.md).
+
+- **Release notes**: every version needs a section in `docs/color-block-changelog.md`, written in English for players. Without it the tests fail and the tag is not built. When the color block did not change, write `No changes in the game part. The version number follows the program.`
+- **Project IDs and tokens**: a site whose project ID (`X-Curse-Project-ID` or `X-Wago-ID`) is missing from `addon/AzerLator/AzerLator.toc` is skipped. The tokens are the repository secrets `CURSEFORGE_API_TOKEN` and `WAGO_API_TOKEN`.
+- **When an upload fails**: the release on GitHub is not affected. First look on the site whether the file has arrived. Only if it has not, use “Re-run failed jobs”. The `curseforge` job keeps the zip as the artifact `azerlator-color-block`, which can also be uploaded by hand.
+
+To look at the zip locally:
+
+```powershell
+python tools/publish_color_block.py --pack dist/color-block
+```
+
 ## License
 
 AzerLator's own code is under the MIT License. See `LICENSE` at the repository root. The third-party components shipped in the installer and their licenses are in the [third-party license inventory](third-party-licenses.md). Before you add a dependency, confirm that its license allows distribution together with an MIT-licensed program, and add it to the inventory, to the allowlist in `tools/artifact_check.py` and to `LICENSED_PACKAGES` in `tools/build_installer.py`.
