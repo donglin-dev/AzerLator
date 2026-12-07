@@ -177,7 +177,7 @@ class WowAddonTests(AddonCase):
                           ("bnet_whisper", "Are you around?", None), ("community", "Meet at the inn.", "Tavern"),
                           ("guild", "On my way.", None)])
 
-    def test_skips_own_speech_and_game_generated_lines(self):
+    def test_marks_own_speech_and_skips_game_generated_lines(self):
         self.lua.execute(b'''
             addChat(1, "CHAT_MSG_GUILD", "Own greeting", "Moon-Realm", 30, nil, nil, nil, "Player-1-0001")
             addChat(1, "CHAT_MSG_SAY", "Own speech", "Moon", 31, nil, nil, nil, "Player-1-0001")
@@ -187,7 +187,51 @@ class WowAddonTests(AddonCase):
             addChat(1, "CHAT_MSG_TEXT_EMOTE", "Game emote", "Moon", 35)
             addChat(1, "CHAT_MSG_CHANNEL_NOTICE_USER", "Joined", "Moon", 36, 0, 5, "MyChannel")
         ''')
-        self.assertEqual([record.text for record in self.update().records], ["Another player"])
+        self.assertEqual([(record.text, record.own) for record in self.update().records],
+                         [("Own greeting", True), ("Own speech", True), ("Another player", False)])
+
+    def test_outgoing_whispers_carry_the_recipient(self):
+        self.lua.execute(b'''
+            addChat(1, "CHAT_MSG_WHISPER_INFORM", "thanks", "Jaina-Realm", 40, nil, nil, nil, "Player-2-0001")
+            addChat(1, "CHAT_MSG_BN_WHISPER_INFORM", "brb", "|Kq7|k", 41, nil, nil, nil, nil, 7)
+        ''')
+        self.assertEqual([(r.channel_code, r.sender, r.text, r.own) for r in self.update().records],
+                         [(6, "Jaina-Realm", "thanks", True), (14, "|Kq7|k", "brb", True)])
+
+    def test_whisper_to_oneself_is_delivered_once(self):
+        self.lua.execute(b'''
+            addChat(1, "CHAT_MSG_WHISPER_INFORM", "note", "Moon", 40, nil, nil, nil, "Player-1-0001")
+            addChat(1, "CHAT_MSG_WHISPER", "note", "Moon", 41, nil, nil, nil, "Player-1-0001")
+        ''')
+        self.assertEqual([(r.channel_code, r.own) for r in self.update().records], [(6, True)])
+
+    def test_own_numbered_channel_messages_keep_the_official_mark(self):
+        self.lua.execute(b'''
+            addChat(1, "CHAT_MSG_CHANNEL", "WTS ore", "Moon", 40, 2, 2, "Trade - City", "Player-1-0001")
+        ''')
+        self.assertEqual([(r.channel_code, r.official, r.own) for r in self.update().records], [(8, True, True)])
+
+    def test_own_battle_net_community_messages_are_recognized_by_account(self):
+        self.lua.execute(b'''
+            selfAccounts[7] = true
+            addChat(1, "CHAT_MSG_COMMUNITIES_CHANNEL", "mine", "|Kq7|k", 40, nil, nil, "Tavern", nil, 7)
+            addChat(1, "CHAT_MSG_COMMUNITIES_CHANNEL", "theirs", "|Kq8|k", 41, nil, nil, "Tavern", nil, 8)
+            BNIsSelf = nil
+            addChat(1, "CHAT_MSG_COMMUNITIES_CHANNEL", "unknown", "|Kq7|k", 42, nil, nil, "Tavern", nil, 7)
+        ''')
+        self.assertEqual([(r.text, r.own) for r in self.update().records],
+                         [("mine", True), ("theirs", False), ("unknown", False)])
+
+    def test_restricted_account_checks_do_not_mark_a_message_as_own(self):
+        self.lua.execute(b'''
+            selfAccounts[SECRET], selfAccounts[0] = true, true
+            addChat(1, "CHAT_MSG_COMMUNITIES_CHANNEL", "account", "Moon", 40, nil, nil, "Tavern", nil, SECRET)
+            addChat(1, "CHAT_MSG_COMMUNITIES_CHANNEL", "zero", "Moon", 41, nil, nil, "Tavern", nil, 0)
+            function BNIsSelf() return SECRET end
+            addChat(1, "CHAT_MSG_COMMUNITIES_CHANNEL", "answer", "Moon", 42, nil, nil, "Tavern", nil, 7)
+        ''')
+        self.assertEqual([(r.text, r.own) for r in self.update().records],
+                         [("account", False), ("zero", False), ("answer", False)])
 
     def test_keeps_the_public_channel_label_separate_from_the_sender_and_body(self):
         self.lua.execute(b'''
@@ -835,6 +879,14 @@ class OpenCommandTests(AddonCase):
             with self.subTest(account=account):
                 self.assertEqual(self.opened()[1][-1], expected)
         self.assertEqual(self.calls("tellCalls"), [])
+
+    def test_outgoing_whispers_open_a_whisper_to_the_recipient(self):
+        self.lua.execute(b"friendAccounts[7] = true")
+        self.chat("CHAT_MSG_WHISPER_INFORM", "Jaina-Realm", 101)
+        self.chat("CHAT_MSG_BN_WHISPER_INFORM", "|Kq7|k", 102, account=7)
+        self.run_open(1, "Jaina-Realm", "name")
+        self.run_open(2, "|Kq7|k", "name")
+        self.assertEqual(self.opened(), [["Jaina-Realm"], ["|Kq7|k"], []])
 
     def test_restricted_account_is_not_used(self):
         self.chat("CHAT_MSG_BN_WHISPER", "|Kq7|k", account=self.lua.eval(b"SECRET"))

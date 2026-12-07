@@ -1,7 +1,7 @@
 import re
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from enum import IntEnum
 from math import ceil
 from struct import Struct
@@ -50,6 +50,8 @@ RECORD = Struct(">BBH")
 MAX_GAME_WINDOWS = 8
 TOO_MANY_GAME_WINDOWS = 255
 OFFICIAL_CHANNEL = 0x80
+OWN_MESSAGE = 0x40
+CHANNEL_MARKS = OFFICIAL_CHANNEL | OWN_MESSAGE
 TIER_LIMITS: dict[int, tuple[float, int]] = {0: (3.0, 512), 1: (6.0, 1024), 2: (60.0, 2048)}
 MAX_WINDOW_SECTION = 1 + MAX_GAME_WINDOWS * WINDOW.size
 CHAT_LINK = re.compile(r"\|H[^|\r\n]+\|h([^\r\n]*?)\|h")
@@ -83,6 +85,11 @@ class ChatMessage:
     channel_scope: str | None = None
     official: bool = False
     origin: MessageOrigin | None = None
+    own: bool = False
+
+    @property
+    def outgoing_whisper(self) -> bool:
+        return self.own and self.channel in WHISPER_CHANNELS
 
     @property
     def whisper_peer(self) -> str | None:
@@ -104,6 +111,7 @@ class ChatRecord:
     text: str
     channel_scope: str | None = None
     official: bool = False
+    own: bool = False
 
 
 @dataclass(frozen=True)
@@ -187,7 +195,7 @@ def decode_snapshot(data: bytes) -> ChatSnapshot | None:
         if not sender_length and not body_length and not code:
             entries.append(None)
             continue
-        if not sender_length or not body_length or not code & ~OFFICIAL_CHANNEL:
+        if not sender_length or not body_length or not code & ~CHANNEL_MARKS:
             return None
         try:
             sender = payload[sender_start:body_start].decode("utf-8")
@@ -205,8 +213,8 @@ def decode_snapshot(data: bytes) -> ChatSnapshot | None:
     for sequence, entry in enumerate(entries, first):
         if entry is not None:
             code, sender, body, scope = entry
-            records.append(ChatRecord(sequence, code & ~OFFICIAL_CHANNEL, sender, body, scope,
-                                      bool(code & OFFICIAL_CHANNEL)))
+            records.append(ChatRecord(sequence, code & ~CHANNEL_MARKS, sender, body, scope,
+                                      bool(code & OFFICIAL_CHANNEL), bool(code & OWN_MESSAGE)))
     return ChatSnapshot(ChatTab(session, epoch, tab_id), start_watermark, watermark, tuple(records),
                         INPUT_STATES.get(input_state), tier, game_windows,
                         (addon_version >> 12, addon_version >> 6 & 63, addon_version & 63), columns)
@@ -268,15 +276,15 @@ class ChatSource:
         self.missed_messages += snapshot.watermark - last_seen - len(records)
         received_at = datetime.now(UTC)
         messages = []
-        for record in records:
+        for index, record in enumerate(records):
             channel = CHANNEL_CODES.get(record.channel_code)
             if channel is None:
                 continue
             text = single_line(CHAT_DECORATION.sub("", CHAT_LINK.sub(r"\1", record.text)))
             if text:
                 scope = single_line(record.channel_scope or "") or None
-                messages.append(ChatMessage(channel, single_line(record.sender), text, received_at, scope,
-                                            record.official, MessageOrigin(
-                                                snapshot.tab.session, record.sequence,
-                                                adler32(record.sender.encode("utf-8")))))
+                origin = MessageOrigin(snapshot.tab.session, record.sequence, adler32(record.sender.encode("utf-8")))
+                messages.append(ChatMessage(channel, single_line(record.sender), text,
+                                            received_at + timedelta(microseconds=index), scope, record.official,
+                                            origin, record.own))
         return messages

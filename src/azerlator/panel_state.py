@@ -40,6 +40,7 @@ class TranslationRow:
     explanation: str | None
     channel_name: str | None = None
     origin: MessageOrigin | None = None
+    outgoing_whisper: bool = False
 
 
 class PanelState:
@@ -116,6 +117,7 @@ class PanelState:
             translation.term_explanation if translation and self.settings.show_term_explanation else None,
             message.channel_scope if message.channel in SCOPED_CHANNELS else None,
             message.origin,
+            message.outgoing_whisper,
         )
 
     @property

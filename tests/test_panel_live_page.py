@@ -44,6 +44,17 @@ class PanelLivePageTests(PanelCase):
         original.invoke()
         self.assertEqual(transcript.get("1.0", "end-1c").splitlines(), ["[附近] Alpha：收到。", "[附近] Beta：收到。"])
 
+    def test_own_messages_appear_as_one_line_without_a_request(self):
+        self.panel._whispers.set(True)
+        self.panel._toggle_whispers()
+        self.panel.settings_page.live_button.invoke()
+        self.wait_until(lambda: self.panel._capture_available)
+        self.snapshot = ChatSnapshot(self.tab, 0, 2, (ChatRecord(1, 1, "Moon", "brb", own=True),
+                                                      ChatRecord(2, 6, "Jaina", "thanks", own=True)))
+        self.wait_until(lambda: len(self.lines()) == 2)
+        self.assertEqual(self.lines(), ["[附近] Moon：brb", "[密语] 发给 Jaina：thanks"])
+        self.assertEqual(self.sent, [])
+
     def render_rows(self, *rows):
         self.enterContext(patch.object(self.panel.state, "visible_translations", return_value=rows))
         self.panel.live_page.render()
@@ -314,6 +325,20 @@ class PanelLivePageTests(PanelCase):
                 marked = {kind: transcript.get(start, end)
                           for start, end, _order, kind in self.panel.live_page.links()}
                 self.assertEqual(marked, {LinkKind.CHANNEL: "[Trade - City]", LinkKind.NAME: "Alpha"})
+
+    def test_outgoing_whisper_marks_only_the_recipient_in_every_language(self):
+        self.addCleanup(interface_text.use, UILanguage.ZH_HANS)
+        expected = {UILanguage.ZH_HANS: "[密语] 发给 Jaina：thanks", UILanguage.ZH_HANT: "[悄悄話] 發給 Jaina：thanks",
+                    UILanguage.JA: "[ウィスパー] Jaina 宛：thanks", UILanguage.EN: "[Whisper] To Jaina: thanks"}
+        for language, line in expected.items():
+            interface_text.use(language)
+            with self.subTest(language=language.value):
+                transcript = self.show_rows(TranslationRow(1, "whisper", "Jaina", "thanks", None, None,
+                                                           outgoing_whisper=True))
+                self.assertEqual(self.lines(), [line])
+                self.assertEqual([(transcript.get(start, end), kind)
+                                  for start, end, _order, kind in self.panel.live_page.links()],
+                                 [("Jaina", LinkKind.NAME)])
 
     def test_pending_rows_are_clickable(self):
         self.show_rows(TranslationRow(3, "whisper", "Gamma", None, "hello", None))

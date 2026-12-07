@@ -398,6 +398,36 @@ class AbbreviationTests(unittest.TestCase):
     policy = LiveTranslationTests.policy
     message = LiveTranslationTests.message
 
+    def own(self, body, channel="say"):
+        return replace(self.message(body, channel), own=True)
+
+    def test_own_abbreviation_is_shown_as_typed(self):
+        self.live.receive(self.tab, [self.own("brb"), self.own("left first")])
+        self.assertEqual([(r.translation.text, r.translation.term_explanation) for r in self.live.take_local()],
+                         [("brb", None), ("left first", None)])
+        self.assertEqual(pending_messages(self.live), ())
+        self.assertIsNone(submit_ready(self.live))
+        self.assertEqual(self.client.requests, [])
+
+    def test_own_message_never_becomes_context(self):
+        self.live.receive(self.tab, [self.message("Which side?"), self.own("left first"), self.message("On my way")])
+        submit_ready(self.live)
+        submit_ready(self.live)
+        self.assertEqual(self.client.requests[-1][1],
+                         {"current_message": "On my way", "previous_messages": ["Which side?"]})
+
+    def test_own_messages_follow_channel_and_whisper_permissions(self):
+        self.live.configure(self.policy(whispers=False, channels=frozenset({"party"})))
+        self.live.receive(self.tab, [])
+        self.live.receive(self.tab, [self.own("a", "say"), self.own("b", "whisper"), self.own("c", "bnet_whisper"),
+                                     self.own("d", "party")])
+        self.assertEqual([r.message.text for r in self.live.take_local()], ["d"])
+
+    def test_own_message_keeps_its_place_after_an_earlier_untranslated_message(self):
+        self.live.receive(self.tab, [self.message("Pull now"), self.own("right behind you")])
+        [own] = self.live.take_local()
+        self.assertLess(submit_ready(self.live).order, own.order)
+
     def test_dictionary_hit_skips_the_queue_and_the_request(self):
         self.live.receive(self.tab, [self.message("brb")])
         self.assertEqual(pending_messages(self.live), ())

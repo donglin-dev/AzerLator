@@ -44,7 +44,7 @@ The prototype first went ahead on the assumption that “readable chat from othe
 | Channel or situation | Measured result |
 | --- | --- |
 | General, Trade | Several capture rounds in a capital city, with timings from the message appearing in the game to it showing in the overlay. |
-| Say (`/say`), Yell | Other players' messages can be captured and translated. The current character's own messages are filtered out by GUID. |
+| Say (`/say`), Yell | Other players' messages can be captured and translated. The current character's own messages are filtered out by GUID. Revision of 2026-12-07: own messages are now passed to the desktop program and shown as the original text, without translation; see [ADR 0007](0007-version-numbers-and-protocol-marker.md). |
 | Character whispers | 5 real samples, shown after whisper translation was turned on. |
 | Party, normal instance play | 13 real samples, 2 of which were not confirmed to be inside the instance. |
 | Party, boss fight | 2 during a boss fight, plus 2 just before and after the pull. The game stayed in the foreground for the whole fight and tab decoding was never interrupted. |

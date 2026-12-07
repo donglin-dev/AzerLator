@@ -17,7 +17,7 @@ from azerlator.chat_source import (
     ChatMessage,
 )
 from azerlator.credentials import protect, unprotect
-from azerlator.panel_text import channel_label
+from azerlator.panel_text import channel_label, text
 from azerlator.settings import Settings
 
 logger = logging.getLogger(__name__)
@@ -60,7 +60,7 @@ def day_of_file(name: str) -> date | None:
 
 
 def encode(record: HistoryRecord) -> bytes:
-    fields = {"time": record.time.astimezone().isoformat(timespec="seconds")}
+    fields = {"time": record.time.astimezone().isoformat(timespec="microseconds")}
     fields.update((name, getattr(record, name)) for name in TEXT_FIELDS)
     return base64.b64encode(protect(json.dumps(fields, ensure_ascii=False).encode("utf-8")))
 
@@ -151,7 +151,8 @@ class HistoryRecorder:
         if not settings.save_history or (message.channel in WHISPER_CHANNELS and not settings.history_whispers):
             return
         scope = message.channel_scope if message.channel in SCOPED_CHANNELS else None
-        self._save(HistoryRecord(message.received_at, CHAT, message.channel, scope or "", message.sender,
+        sender = text.WHISPER_TO.format(message.sender) if message.outgoing_whisper else message.sender
+        self._save(HistoryRecord(message.received_at, CHAT, message.channel, scope or "", sender,
                                  message.text, translation))
 
     def record_reply(self, draft: str, english: str) -> None:

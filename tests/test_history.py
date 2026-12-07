@@ -1,6 +1,7 @@
 import csv
 import tempfile
 import unittest
+from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
@@ -194,6 +195,24 @@ class HistoryRecorderTests(HistoryCase):
         for channel in ("whisper", "bnet_whisper"):
             self.recorder.record_chat(self.message(channel), "悄悄话")
         self.assertEqual([record.channel for record in self.records()], ["whisper", "bnet_whisper"])
+
+    def test_outgoing_whispers_are_saved_with_the_recipient_only_when_included(self):
+        message = replace(self.message("whisper", "thanks", "Jaina"), own=True)
+        self.recorder.record_chat(message, "thanks")
+        self.assertFalse(self.folder.exists())
+        self.settings = Settings(save_history=True, history_whispers=True)
+        self.recorder.record_chat(message, "thanks")
+        self.recorder.record_chat(replace(self.message("party", "left first", "Moon"), own=True), "left first")
+        self.assertEqual([(r.sender, r.original, r.translation) for r in self.records()],
+                         [("发给 Jaina", "thanks", "thanks"), ("Moon", "left first", "left first")])
+
+    def test_an_answer_saved_before_the_translated_question_stays_after_it(self):
+        question = self.message("party", "Which side?", "Tank")
+        answer = replace(self.message("party", "left first", "Moon"), own=True,
+                         received_at=question.received_at + timedelta(microseconds=1))
+        self.recorder.record_chat(answer, "left first")
+        self.recorder.record_chat(question, "哪边？")
+        self.assertEqual([r.original for r in self.records()], ["Which side?", "left first"])
 
     def test_reply_is_saved_at_the_current_time(self):
         self.recorder.record_reply("好的，我跟着你", "ok, following you")
