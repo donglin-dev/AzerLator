@@ -1,4 +1,5 @@
 import re
+from itertools import pairwise
 from unicodedata import combining, normalize
 
 from azerlator.languages import TargetLanguage
@@ -66,9 +67,12 @@ def _latin_confidence(
         return 0
     words = [word for word in LATIN_WORD.findall(plain) if len(word) > 1 or word in LETTERS_COUNTED_AS_WORDS]
     talk = [word for word in words if word not in GAME_WORDS]
+    known = vocabulary | GAME_WORDS
     if not talk or (rival | ONLY_ENGLISH).intersection(words):
         return 0
     if sum(word in vocabulary for word in talk) < KNOWN_SHARE * len(talk):
+        return 0
+    if any(not known.intersection(pair) for pair in pairwise(words)):
         return 0
     hints = sum(len(word) > 1 for word in distinctive.intersection(talk)) + (signs.search(written) is not None)
     return min(CERTAIN, HINT * hints)

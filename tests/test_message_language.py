@@ -58,6 +58,13 @@ class MessageLanguageTests(unittest.TestCase):
             self.assert_confidence(0, target, "need heal if lock", "mucho damage", "muchas gracias bro",
                                    "come here", "no")
 
+    def test_two_unknown_words_in_a_row_are_sent(self):
+        self.assert_confidence(0, ES, "gracias por la ayuda hermano, server restarts soon",
+                               "hermano necesito ayuda, dragon behind")
+        self.assert_confidence(0, PT, "preciso de ajuda aqui agora, ninja looter")
+        self.assert_confidence(100, ES, "necesito ayuda con zorblax aqui", "necesito ayuda en tanaris stormwind zf",
+                               "necesito ayuda con [Dragon Behind Sword] hermano")
+
     def test_messages_without_letters(self):
         for target in TargetLanguage:
             for text, expected in (("1", True), ("+1", True), ("???", True), ("39", False), ("666", False)):
