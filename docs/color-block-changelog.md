@@ -5,3 +5,4 @@ What changed in the part of AzerLator that runs inside the game. The release wor
 ## 0.7.0
 
 - Click a name or a channel in the overlay to open the matching chat box in the game. This needs the AzerLator program 0.7.0 and the switch "Operate the game chat box automatically", which is off by default.
+- Your own messages now appear in the overlay too, as you typed them. Whispers you send appear only when whispers are turned on in the overlay. This needs an AzerLator program that supports it.
