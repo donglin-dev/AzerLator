@@ -11,7 +11,7 @@ from azerlator.languages import UILanguage
 SOURCE = Path(interface_text.__file__).parent
 TEXT_MODULES = (panel_text, desktop_text, error_text)
 TEXT_MODULE_NAMES = {module.__name__ for module in TEXT_MODULES}
-OTHER_FILES_WITH_CJK = {"abbreviations.py", "languages.py", "typefaces.py"}
+OTHER_FILES_WITH_CJK = {"abbreviations.py", "languages.py", "message_language.py", "typefaces.py"}
 CJK = re.compile("[　-ヿ㐀-鿿가-힯＀-￯]")
 GLOSSARY_LINE = re.compile(r'^\s*\(r"[^"]*", "[^"]*"\),$')
 
