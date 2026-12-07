@@ -5,8 +5,6 @@ import tkinter as tk
 from collections.abc import Callable, Sequence
 from pathlib import Path
 
-import httpx
-
 from azerlator import __version__, cleanup, game_directory, interface_text, runtime
 from azerlator.addon_install import InstallRecordStore
 from azerlator.autostart import WindowsRunKey
@@ -26,6 +24,7 @@ from azerlator.game_chat_open import WindowsClipboard
 from azerlator.game_paste import WindowsGameWindow
 from azerlator.history import HistoryStore
 from azerlator.mouse_process import MouseProcess
+from azerlator.network import create_client
 from azerlator.panel import Panel
 from azerlator.settings import SettingsStore, settle_languages
 from azerlator.single_instance import InstanceLock, acquire, request_quit
@@ -141,7 +140,7 @@ def run_windows(lock: InstanceLock, arguments: Arguments) -> None:
     reader = BlockReader(capture.read_block)
     app = Application(root)
     history = HistoryStore()
-    with httpx.Client(timeout=15.0, trust_env=False) as http:
+    with create_client() as http:
         panel = app.panel = Panel(
             root, http, CredentialStore(), store, ChatSource(reader.snapshot),
             block_reader=reader, instance=lock, game_window_factory=WindowsGameWindow,

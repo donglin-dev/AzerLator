@@ -28,7 +28,7 @@ class EntryTestCase(unittest.TestCase):
         self.stub("watch_tk")
         self.tk = self.stub("tk.Tk")
         self.root = self.tk.return_value
-        self.http = self.stub("httpx.Client")
+        self.http = self.stub("create_client")
         self.capture = self.stub("WindowsCapture")
         self.panel = self.stub("Panel")
         self.controller = self.stub("BlockController")
@@ -156,7 +156,7 @@ class StartupTests(EntryTestCase):
         self.assertIsInstance(options["block_reader"], BlockReader)
         self.assertIs(options["instance"], self.lock)
         self.assertIs(options["game_window_factory"], WindowsGameWindow)
-        self.http.assert_called_once_with(timeout=15.0, trust_env=False)
+        self.http.assert_called_once_with()
 
     def test_lock_is_left_for_the_system_to_release_after_the_main_loop(self):
         closed_during_mainloop = []

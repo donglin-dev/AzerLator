@@ -21,10 +21,11 @@ Until now a player had to get an API key before anything was translated. Players
 3. **No way around a refusal.** Requests carry `AzerLator/<version>` as the user agent. AzerLator does not pose as a browser or as a Google extension, does not borrow keys, sends no cookies, does not follow redirects and does not solve captchas. After 401, 403, 429 or a redirect, translation pauses until the player retries. Another 4xx status or an unreadable answer means that the endpoint has changed and pauses too. After a server error, a timeout or a lost connection, that one message is shown as written and the next one is sent. Nothing is repeated and no other service is used automatically.
 4. **What is sent.** The text of the current message or the reply draft, without earlier messages and without the translation style. Whispers still need the whisper switch. Google receives the text in the address of the request, so addresses are never logged.
 5. **Pace.** One request at a time, with at least 1 second between two starts. Neither company publishes a limit, so the 1 second is an estimate. The wait for an answer is 5 seconds instead of 15, because a slow answer holds up every message behind it.
-6. **Busy channels wait.** General, Trade and the other numbered channels are translated after everything else. A message from them that has waited 15 seconds is shown as written, because by then the conversation has moved on.
-7. **Game shorthand is spelled out.** These services do not know the game: they turned `omw` into an exclamation and `Deadmines` into land mines. `game_shorthand.py` replaces shorthand with a clear meaning before a live message is sent. Words with two meanings are replaced only where the rest of the message settles it, or not at all: `pst` is a time zone unless the message is about trading or a group, and `5 dps` can be a weapon. Item names in brackets, web addresses and messages with Chinese, Japanese or Korean characters are left alone.
-8. **Messages without letters are not sent.** Google turned `666` into “Chapter 666”.
-9. **Usage.** These requests have no tokens. They are not counted, and the daily limit does not stop them.
+6. **Microsoft over IPv4.** Connections to Microsoft use IPv4 when the computer has it, and IPv6 otherwise. On the test computer, 9 of 13 connections over IPv6 were reset before any request was sent, and all 5 over IPv4 worked. Other sites worked over IPv6. Whether the route or Microsoft causes this is not known. If Microsoft were limiting that IPv6 range, using IPv4 would get around the limit. The user accepted that. A failed connection is not tried again, and Google and OpenAI are not affected.
+7. **Busy channels wait.** General, Trade and the other numbered channels are translated after everything else. A message from them that has waited 15 seconds is shown as written, because by then the conversation has moved on.
+8. **Game shorthand is spelled out.** These services do not know the game: they turned `omw` into an exclamation and `Deadmines` into land mines. `game_shorthand.py` replaces shorthand with a clear meaning before a live message is sent. Words with two meanings are replaced only where the rest of the message settles it, or not at all: `pst` is a time zone unless the message is about trading or a group, and `5 dps` can be a weapon. Item names in brackets, web addresses and messages with Chinese, Japanese or Korean characters are left alone.
+9. **Messages without letters are not sent.** Google turned `666` into “Chapter 666”.
+10. **Usage.** These requests have no tokens. They are not counted, and the daily limit does not stop them.
 
 ## Terms and privacy
 
@@ -37,7 +38,7 @@ The main window always shows this risk below the three choices, also before anyt
 
 ## Trial on 2026-12-07
 
-Made-up sentences were sent to the real services, one per second. All 38 to Google succeeded. Of 40 to Microsoft, 37 succeeded. The other 3 were the first connection of a new client each time, and the connection was reset before anything was sent. The cause is not known yet. Neither company answered with a refusal. “Looking for 1 more tank” became a vehicle at both, and “tank player” did not, so that phrase is spelled out too.
+Made-up sentences were sent to the real services, one per second. All 38 to Google succeeded. Of 40 to Microsoft, 37 succeeded. The other 3 were connections that were reset before anything was sent, which led to item 6. With that change, two more sentences over two new connections succeeded. Neither company answered with a refusal. “Looking for 1 more tank” became a vehicle at both, and “tank player” did not, so that phrase is spelled out too.
 
 ## Consequences
 
