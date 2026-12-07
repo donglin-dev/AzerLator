@@ -104,6 +104,7 @@ class Panel:
         self._instance = instance
         self._source = source
         self._notice: tuple[str, float] = ("", 0)
+        self._click_hint: tuple[str, float] = ("", 0)
         self._capture_available = False
         self._viewports: dict[tk.Frame, tk.Canvas] = {}
         self._saved = SavedSettings(settings_store, self._apply_policy)
@@ -140,7 +141,7 @@ class Panel:
             clipboard_factory=clipboard_factory,
             addon_version=lambda: self.settings_page.addon_version_seen,
             other_busy=lambda: self.reply_page.paste_job is not None,
-            notify=self._notify,
+            notify=self._answer_click,
         )
         self.overlay_mouse = OverlayMouse(root, self.live_page, self.state, mouse,
                                           on_click=lambda click: self.chat_opening.request(click),
@@ -311,6 +312,9 @@ class Panel:
     def _notify(self, text: str, seconds: float) -> None:
         self._notice = (text, monotonic() + seconds)
 
+    def _answer_click(self, text: str, seconds: float) -> None:
+        self._click_hint = (text, monotonic() + seconds)
+
     def _apply_policy(self) -> None:
         self.jobs.apply_policy()
 
@@ -477,7 +481,10 @@ class Panel:
         self._wrap_status()
 
         incompatible = incompatible_note(self.placement.presence.state)
-        if paused:
+        hinted = self._click_hint[1] > monotonic()
+        if hinted:
+            status = self._click_hint[0]
+        elif paused:
             status = paused if browser_paused else text.PAUSED_STATUS.format(paused)
         elif incompatible:
             status = incompatible
@@ -495,8 +502,9 @@ class Panel:
             status = self._notice[0]
         else:
             status = ""
+        alert = paused or incompatible or self.state.error or limited
         self._status.set(status)
-        self._status_label.configure(fg=ALERT if paused or incompatible or self.state.error or limited else NOTE)
+        self._status_label.configure(fg=NOTE if hinted or not alert else ALERT)
         self._paint_footer(self.state.view != View.LIVE or bool(status) or bool(paused))
         if status:
             self._place_status()

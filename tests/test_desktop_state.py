@@ -447,6 +447,18 @@ class RefreshTests(ControllerTestCase):
         self.assertFalse(controller.auto_install)
         self.assertEqual(controller.refresh().view, BlockView.SAME)
 
+    def test_auto_install_replaces_another_build_of_the_same_version(self):
+        (self.source / "AzerLator.toc").write_bytes(b"## Version: 0.7.0\n")
+        install_files(self.game, self.source)
+        target = self.game / "_forever_" / "Interface" / "AddOns" / "AzerLator"
+        (target / "AzerLator.lua").write_bytes(b"an earlier build")
+        controller = self.make()
+        self.assertEqual(controller.refresh().view, BlockView.DIFFERENT)
+        controller.auto_install = True
+        self.assertEqual(controller.refresh().view, BlockView.INSTALLED_NOW)
+        for name in ADDON_FILES:
+            self.assertEqual((target / name).read_bytes(), (self.source / name).read_bytes())
+
     def test_auto_install_waits_when_not_found(self):
         self.found = None
         controller = self.make()

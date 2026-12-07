@@ -5,11 +5,13 @@ from test_game_chat_open import FakeClipboard, FakeGame
 from test_panel_mouse import MousePanelCase
 
 from azerlator import __version__
+from azerlator.api_errors import BrowserRefused, QuotaExceeded
 from azerlator.chat_source import InputState, MessageOrigin
 from azerlator.game_chat_open import OpenOutcome
 from azerlator.overlay_mouse import LinkClicked, LinkKind
 from azerlator.panel_chat_open import open_message
 from azerlator.panel_state import TranslationRow
+from azerlator.theme import ALERT, NOTE
 
 EMPTY, READY = InputState.CHAT_EMPTY, InputState.OPEN_COMMAND
 ORIGIN = MessageOrigin(11, 5, 0x1A2B3C4D)
@@ -97,10 +99,54 @@ class ChatOpeningTests(MousePanelCase):
         gate.set()
         self.finish()
 
+    def pause(self, error):
+        self.panel.state.record_error(error)
+        self.panel._update_controls()
+        self.settle(0.2)
+        return self.panel._status.get()
+
+    def test_hint_is_readable_while_translation_is_paused_and_the_reason_comes_back(self):
+        self.enterContext(patch("azerlator.panel_chat_open.OPEN_NOTICE_SECONDS", 1.0))
+        panel = self.panel
+        for error, buttons in (
+            (QuotaExceeded("额度不足。"), [panel._resume_button]),
+            (BrowserRefused("微软翻译拒绝了请求，已暂停。"), [panel._resume_button, panel._main_window_button]),
+        ):
+            with self.subTest(error=type(error).__name__):
+                panel.state.resume()
+                reason = self.pause(error)
+                self.assertIn(str(error), reason)
+                self.assertEqual(panel._status_label.cget("fg"), ALERT)
+                self.click()
+                self.wait_for_status(SWITCH_OFF)
+                self.assertEqual(panel._status_label.cget("fg"), NOTE)
+                self.root.update()
+                footer = panel._footer
+                for button in buttons:
+                    self.assertTrue(button.winfo_ismapped())
+                    self.assertTrue(button.instate(["!disabled"]))
+                    self.assertLessEqual(button.winfo_reqwidth(), button.winfo_width())
+                    self.assertLessEqual(button.winfo_y() + button.winfo_height(), footer.winfo_height())
+                self.wait_for_status(reason)
+                self.assertEqual(panel._status_label.cget("fg"), ALERT)
+
+    def test_retry_works_while_the_hint_is_shown(self):
+        self.pause(QuotaExceeded("额度不足。"))
+        self.click()
+        self.wait_for_status(SWITCH_OFF)
+        self.panel._resume_button.invoke()
+        self.assertEqual(self.panel.state.pause_reason, "")
+        self.assertFalse(self.panel._resume_button.winfo_manager())
+
+    def test_hint_is_readable_after_a_failed_request(self):
+        self.panel.state.error = "等待 OpenAI 翻译响应超时。"
+        self.click()
+        self.wait_for_status(SWITCH_OFF)
+
     def test_old_color_block_gets_an_update_hint(self):
         self.turn_on()
         for version in ((0, 6, 0), (0, 0, 0), None):
-            self.panel._notice = ("", 0)
+            self.panel._click_hint = ("", 0)
             self.wait_for_status("")
             with patch.object(self.panel.settings_page, "_addon_version_seen", version):
                 self.click()
@@ -133,4 +179,4 @@ class ChatOpeningTests(MousePanelCase):
         self.click(2, LinkKind.CHANNEL)
         self.click(99)
         self.assertIsNone(self.panel.chat_opening.job)
-        self.assertEqual(self.panel._notice[0], "")
+        self.assertEqual(self.panel._click_hint[0], "")
