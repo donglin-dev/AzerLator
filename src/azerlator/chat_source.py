@@ -9,6 +9,7 @@ from typing import Literal
 from zlib import adler32
 
 from azerlator.display_text import single_line
+from azerlator.panel_text import sender_label
 from azerlator.window_placement import WindowBounds
 
 CHANNEL_CODES = {
@@ -284,7 +285,7 @@ class ChatSource:
             if text:
                 scope = single_line(record.channel_scope or "") or None
                 origin = MessageOrigin(snapshot.tab.session, record.sequence, adler32(record.sender.encode("utf-8")))
-                messages.append(ChatMessage(channel, single_line(record.sender), text,
+                messages.append(ChatMessage(channel, sender_label(single_line(record.sender)), text,
                                             received_at + timedelta(microseconds=index), scope, record.official,
                                             origin, record.own))
         return messages

@@ -4,6 +4,7 @@ import struct
 import unittest
 import zlib
 
+from azerlator import interface_text
 from azerlator.chat_source import (
     ChatSource,
     InputState,
@@ -16,6 +17,7 @@ from azerlator.chat_source import (
     tier_rows,
     tile_digit,
 )
+from azerlator.languages import UILanguage
 from azerlator.window_placement import WindowBounds
 
 
@@ -68,6 +70,20 @@ class ChatSourceTests(unittest.TestCase):
         source.read_available()
         message, = source.read_available()
         self.assertEqual(message.origin, MessageOrigin(session, 5, zlib.adler32("Éowyn-Area52".encode())))
+
+    def test_account_codes_become_battle_net_friend_in_every_language(self):
+        self.addCleanup(interface_text.use, UILanguage.ZH_HANS)
+        expected = {UILanguage.ZH_HANS: "战网好友", UILanguage.ZH_HANT: "Battle.net 好友",
+                    UILanguage.JA: "Battle.net フレンド", UILanguage.EN: "Battle.net friend"}
+        for language, name in expected.items():
+            with self.subTest(language=language.value):
+                interface_text.use(language)
+                captures = iter([packet(1, 0), packet(1, 2, record(14, "|Kq7|k", "hi"), record(14, "Brightmug", "hi"))])
+                source = ChatSource(lambda captures=captures: decode_snapshot(next(captures)))
+                source.read_available()
+                coded, named = source.read_available()
+                self.assertEqual((coded.sender, named.sender), (name, "Brightmug"))
+                self.assertEqual(coded.origin.sender_check, zlib.adler32(b"|Kq7|k"))
 
     def test_own_messages_are_marked(self):
         captures = iter([packet(1, 0), packet(1, 4, record(3, "Moon", "left first", own=True),

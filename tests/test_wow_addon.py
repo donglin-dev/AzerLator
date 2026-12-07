@@ -198,6 +198,35 @@ class WowAddonTests(AddonCase):
         self.assertEqual([(r.channel_code, r.sender, r.text, r.own) for r in self.update().records],
                          [(6, "Jaina-Realm", "thanks", True), (14, "|Kq7|k", "brb", True)])
 
+    def battle_net_senders(self, *chats):
+        for line, (event, sender, account) in enumerate(chats, 40):
+            self.lua.eval(b"addChat")(1, event, b"hi", sender, line, None, None, b"Tavern", None, account)
+        return [record.sender for record in self.update().records]
+
+    def test_battle_net_friends_are_named_by_the_tag_without_its_number(self):
+        self.lua.execute("battleTags[7], battleTags[8] = 'Brightmug#1234', '月光#51234'".encode())
+        self.assertEqual(self.battle_net_senders(
+            (b"CHAT_MSG_BN_WHISPER", b"|Kq7|k", 7), (b"CHAT_MSG_BN_WHISPER_INFORM", b"|Kq8|k", 8),
+            (b"CHAT_MSG_COMMUNITIES_CHANNEL", b"|Kq7|k", 7),
+        ), ["Brightmug", "月光", "Brightmug"])
+
+    def test_a_tag_that_cannot_be_read_leaves_the_name_as_it_came(self):
+        self.lua.execute(b"battleTags[2], battleTags[3], battleTags[4], battleTags[5] = SECRET, '', '#1234', '|Kq5|k#1'")
+        whisper, code = b"CHAT_MSG_BN_WHISPER", b"|Kq9|k"
+        accounts = (1, 2, 3, 4, 5, 0, None, self.lua.eval(b"SECRET"))
+        self.assertEqual(self.battle_net_senders(*((whisper, code, account) for account in accounts)), ["|Kq9|k"] * 8)
+        for broken in (b"function C_BattleNet.GetAccountInfoByID() return SECRET end",
+                       b"C_BattleNet.GetAccountInfoByID = nil", b"C_BattleNet = nil"):
+            with self.subTest(broken=broken):
+                self.lua.execute(broken)
+                line = self.lua.eval(b"#printedLines") + 100
+                self.lua.eval(b"addChat")(1, whisper, b"hi", code, line, None, None, None, None, 7)
+                self.assertEqual(self.update().records[-1].sender, "|Kq9|k")
+
+    def test_character_names_are_not_replaced_by_a_tag(self):
+        self.lua.execute(b"battleTags[7] = 'Brightmug#1234'")
+        self.assertEqual(self.battle_net_senders((b"CHAT_MSG_COMMUNITIES_CHANNEL", b"Moon", 7)), ["Moon"])
+
     def test_whisper_to_oneself_is_delivered_once(self):
         self.lua.execute(b'''
             addChat(1, "CHAT_MSG_WHISPER_INFORM", "note", "Moon", 40, nil, nil, nil, "Player-1-0001")
@@ -887,6 +916,15 @@ class OpenCommandTests(AddonCase):
         self.run_open(1, "Jaina-Realm", "name")
         self.run_open(2, "|Kq7|k", "name")
         self.assertEqual(self.opened(), [["Jaina-Realm"], ["|Kq7|k"], []])
+
+    def test_friends_with_the_same_tag_name_are_told_apart(self):
+        self.lua.execute(b"friendAccounts[7], friendAccounts[8] = true, true")
+        self.lua.execute(b"battleTags[7], battleTags[8] = 'Moon#1111', 'Moon#2222'")
+        for line, account in ((101, 7), (102, 8)):
+            self.chat("CHAT_MSG_BN_WHISPER", f"|Kq{account}|k", line, account=account)
+        self.run_open(2, "Moon", "name")
+        self.run_open(1, "Moon", "name")
+        self.assertEqual(self.opened(), [[], ["|Kq8|k", "|Kq7|k"], []])
 
     def test_restricted_account_is_not_used(self):
         self.chat("CHAT_MSG_BN_WHISPER", "|Kq7|k", account=self.lua.eval(b"SECRET"))

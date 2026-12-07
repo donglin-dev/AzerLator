@@ -55,6 +55,12 @@ class HistoryStoreTests(HistoryCase):
         self.assertEqual(day.records, (first, second))
         self.assertEqual(day.unreadable, 0)
 
+    def test_account_codes_in_older_records_are_not_shown(self):
+        for sender in ("|Kq7|k", "发给 |Kq7|k"):
+            self.store.append(chat(local(2026, 11, 29), channel="bnet_whisper", sender=sender))
+        self.assertEqual([record.sender for record in self.store.read(date(2026, 11, 29)).records],
+                         ["战网好友", "发给 战网好友"])
+
     def test_each_local_day_gets_its_own_file(self):
         self.store.append(chat(local(2026, 11, 28)))
         self.store.append(chat(local(2026, 11, 29)))

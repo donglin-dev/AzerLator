@@ -32,6 +32,10 @@ function runTimers()
 end
 function BNIsFriend(account) return friendAccounts[account] == true end
 function BNIsSelf(account) return selfAccounts[account] == true end
+battleTags = {}
+C_BattleNet = {GetAccountInfoByID = function(account)
+    return battleTags[account] and {accountName = "|Kq" .. account .. "|k", battleTag = battleTags[account]}
+end}
 function BNGetDisplayName(account) return "Display-" .. account end
 function GetChannelName(index) return joinedChannels[index] or 0 end
 

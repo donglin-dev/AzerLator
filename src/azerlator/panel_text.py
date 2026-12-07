@@ -1,3 +1,5 @@
+import re
+
 from azerlator.interface_text import Text, catalog
 
 WINDOW_TITLE = Text("AzerLator", "AzerLator", "AzerLator", "AzerLator")
@@ -117,6 +119,7 @@ BASE_URL_NEEDS_KEY = Text(
 )
 
 MESSAGE_PREFIX = Text("[{}] {}：", "[{}] {}：", "[{}] {}：", "[{}] {}: ")
+BATTLE_NET_FRIEND = Text("战网好友", "Battle.net 好友", "Battle.net フレンド", "Battle.net friend")
 WHISPER_TO = Text("发给 {}", "發給 {}", "{} 宛", "To {}")
 WAITING_TRANSLATION = Text("翻译中…", "翻譯中…", "翻訳中…", "Translating…")
 
@@ -435,3 +438,7 @@ text = catalog(globals())
 
 def channel_label(channel: str) -> str:
     return getattr(text, "CHANNEL_" + channel.upper())
+
+
+def sender_label(sender: str) -> str:
+    return re.sub(r"\|K[^|]*\|k", text.BATTLE_NET_FRIEND, sender)

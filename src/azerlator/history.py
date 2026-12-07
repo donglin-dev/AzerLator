@@ -6,7 +6,7 @@ import logging
 import os
 import re
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
@@ -17,7 +17,7 @@ from azerlator.chat_source import (
     ChatMessage,
 )
 from azerlator.credentials import protect, unprotect
-from azerlator.panel_text import channel_label, text
+from azerlator.panel_text import channel_label, sender_label, text
 from azerlator.settings import Settings
 
 logger = logging.getLogger(__name__)
@@ -76,7 +76,8 @@ def decode(line: bytes) -> HistoryRecord | None:
         return None
     if time.tzinfo is None or fields["kind"] not in KINDS or not all(isinstance(text, str) for text in texts):
         return None
-    return HistoryRecord(time, *texts)
+    record = HistoryRecord(time, *texts)
+    return replace(record, sender=sender_label(record.sender))
 
 
 class HistoryStore:

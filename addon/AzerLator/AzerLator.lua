@@ -323,6 +323,14 @@ local function readableNumber(value)
     return isReadableNumber(value) and value or nil
 end
 
+local function battleNetName(account)
+    local read = C_BattleNet and C_BattleNet.GetAccountInfoByID
+    if not read or not isReadableNumber(account) or account == 0 then return end
+    local info = read(account)
+    if isRestricted(info) or type(info) ~= "table" or not isReadableString(info.battleTag) then return end
+    return info.battleTag:match("^([^#|%c]+)#")
+end
+
 local function isDiscordUser(event, user)
     if event == "CHAT_MSG_GUILD_DISCORD" then return true end
     if isRestricted(user) or type(user) ~= "table" then return false end
@@ -363,7 +371,9 @@ local function afterAddMessage(chatFrame, display, _, _, _, _, _, _, event, args
     if not isReadableString(body) or not isReadableString(sender) then return end
     local own = isOwnMessage(event, guid, account)
     if own and incomingWhispers[event] then return end
-    local name = sender
+    local target = sender
+    local name = sender:find("|K", 1, true) and battleNetName(account) or sender
+    sender = name
     if (event == "CHAT_MSG_CHANNEL" or event == "CHAT_MSG_COMMUNITIES_CHANNEL")
         and isReadableString(channelName) then
         sender = sender .. "\000" .. channelName
@@ -371,7 +381,7 @@ local function afterAddMessage(chatFrame, display, _, _, _, _, _, _, event, args
     body = visibleText(body)
     if body == "" or not newLine(lineID) then return end
     sequence = sequence + 1
-    rememberTarget({channel = channel % officialChannel, name = name, check = hexadecimal(checksum(name)),
+    rememberTarget({channel = channel % officialChannel, name = target, check = hexadecimal(checksum(name)),
         index = readableNumber(channelIndex), account = readableNumber(account), event = event,
         discord = isDiscordUser(event, discordUser)})
     local data = encodeRecord(own and channel + ownMessage or channel, sender, body)
