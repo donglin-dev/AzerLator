@@ -39,6 +39,17 @@ class StreamInterrupted(APIError):
     pass
 
 
+class BrowserRefused(APIError):
+    pass
+
+
+class BrowserEndpointChanged(APIError):
+    pass
+
+
+BROWSER_PAUSES = (BrowserRefused, BrowserEndpointChanged)
+
+
 def check_status(response: httpx.Response, provider: str) -> None:
     if response.is_success:
         return

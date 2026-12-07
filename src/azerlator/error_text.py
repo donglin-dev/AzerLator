@@ -156,5 +156,47 @@ EXPLANATION_INVALID = Text(
     "{} から返された用語の説明の形式が正しくありません。",
     "{} returned a term explanation in an invalid format.",
 )
+MICROSOFT_NAME = Text(
+    "微软翻译",
+    "微軟翻譯",
+    "Microsoft 翻訳",
+    "Microsoft Translator",
+)
+GOOGLE_NAME = Text(
+    "谷歌翻译",
+    "Google 翻譯",
+    "Google 翻訳",
+    "Google Translate",
+)
+MICROSOFT_COMPANY = Text(
+    "微软",
+    "微軟",
+    "Microsoft",
+    "Microsoft",
+)
+GOOGLE_COMPANY = Text(
+    "谷歌",
+    "Google",
+    "Google",
+    "Google",
+)
+BROWSER_REFUSED = Text(
+    "{}拒绝了请求，已暂停。过一会儿再试，或换一个翻译服务。",
+    "{}拒絕了請求，已暫停。過一會兒再試，或換一個翻譯服務。",
+    "{} にリクエストを拒否されたため停止しました。しばらくしてから再試行するか、別の翻訳サービスを選んでください。",
+    "{} refused the request, so translation is paused. Try again later or choose another translation service.",
+)
+BROWSER_CHANGED = Text(
+    "{}的接口可能变了，已暂停。请换一个翻译服务，或查看有没有新版。",
+    "{}的介面可能變了，已暫停。請換一個翻譯服務，或查看有沒有新版。",
+    "{} の仕様が変わった可能性があるため停止しました。別の翻訳サービスを選ぶか、新しいバージョンを確認してください。",
+    "{} may have changed, so translation is paused. Choose another translation service or check for a new version.",
+)
+DRAFT_TOO_LONG = Text(
+    "草稿太长，最多 {} 个字符。",
+    "草稿太長，最多 {} 個字元。",
+    "下書きが長すぎます。{} 文字以内にしてください。",
+    "The draft is too long. The limit is {} characters.",
+)
 
 text = catalog(globals())
