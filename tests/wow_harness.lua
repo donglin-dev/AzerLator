@@ -18,7 +18,7 @@ activeTab = ChatFrame1
 DEFAULT_CHAT_FRAME = ChatFrame1
 
 timers, tellCalls, bnetTellCalls, openChatCalls = {}, {}, {}, {}
-friendAccounts, joinedChannels = {}, {}
+friendAccounts, selfAccounts, joinedChannels = {}, {}, {}
 C_Timer = {After = function(_, callback) table.insert(timers, callback) end}
 ChatFrameUtil = {
     SendTell = function(name) table.insert(tellCalls, name) end,
@@ -31,6 +31,7 @@ function runTimers()
     for _, callback in ipairs(due) do callback() end
 end
 function BNIsFriend(account) return friendAccounts[account] == true end
+function BNIsSelf(account) return selfAccounts[account] == true end
 function BNGetDisplayName(account) return "Display-" .. account end
 function GetChannelName(index) return joinedChannels[index] or 0 end
 

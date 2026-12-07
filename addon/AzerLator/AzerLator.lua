@@ -10,16 +10,21 @@ local channels = {
     CHAT_MSG_INSTANCE_CHAT = 5,
     CHAT_MSG_INSTANCE_CHAT_LEADER = 5,
     CHAT_MSG_WHISPER = 6,
+    CHAT_MSG_WHISPER_INFORM = 6,
     CHAT_MSG_GUILD = 9,
     CHAT_MSG_GUILD_DISCORD = 9,
     CHAT_MSG_OFFICER = 10,
     CHAT_MSG_RAID_WARNING = 11,
     CHAT_MSG_EMOTE = 13,
     CHAT_MSG_BN_WHISPER = 14,
+    CHAT_MSG_BN_WHISPER_INFORM = 14,
     CHAT_MSG_COMMUNITIES_CHANNEL = 15,
 }
 
+local incomingWhispers = {CHAT_MSG_WHISPER = true, CHAT_MSG_BN_WHISPER = true}
+local outgoingWhispers = {CHAT_MSG_WHISPER_INFORM = true, CHAT_MSG_BN_WHISPER_INFORM = true}
 local officialChannel = 128
+local ownMessage = 64
 local unknownInputState = 255
 local tooManyWindows = 255
 local maxGameWindows = 8
@@ -324,6 +329,17 @@ local function isDiscordUser(event, user)
     return (readableNumber(user.userID) or 0) ~= 0
 end
 
+local function isOwnMessage(event, guid, account)
+    if outgoingWhispers[event] then return true end
+    if isReadableString(guid) then
+        local playerGUID = UnitGUID("player")
+        return isReadableString(playerGUID) and guid == playerGUID
+    end
+    if not BNIsSelf or not isReadableNumber(account) or account == 0 then return false end
+    local own = BNIsSelf(account)
+    return not isRestricted(own) and own
+end
+
 local function rememberTarget(target)
     targets[sequence] = target
     local numbers = targetNumbers[target.channel] or {}
@@ -345,10 +361,8 @@ local function afterAddMessage(chatFrame, display, _, _, _, _, _, _, event, args
         if not channel then return end
     end
     if not isReadableString(body) or not isReadableString(sender) then return end
-    if isReadableString(guid) then
-        local playerGUID = UnitGUID("player")
-        if isReadableString(playerGUID) and guid == playerGUID then return end
-    end
+    local own = isOwnMessage(event, guid, account)
+    if own and incomingWhispers[event] then return end
     local name = sender
     if (event == "CHAT_MSG_CHANNEL" or event == "CHAT_MSG_COMMUNITIES_CHANNEL")
         and isReadableString(channelName) then
@@ -360,7 +374,7 @@ local function afterAddMessage(chatFrame, display, _, _, _, _, _, _, event, args
     rememberTarget({channel = channel % officialChannel, name = name, check = hexadecimal(checksum(name)),
         index = readableNumber(channelIndex), account = readableNumber(account), event = event,
         discord = isDiscordUser(event, discordUser)})
-    local data = encodeRecord(channel, sender, body)
+    local data = encodeRecord(own and channel + ownMessage or channel, sender, body)
     table.insert(messages, {data = data, addedAt = GetTime()})
     messageBytes = messageBytes + #data
     dropOldMessages()
