@@ -78,6 +78,14 @@ Added on 2026-11-30. The user decided to make the width of the color block follo
 
 The last combination occurs only when the screen is not wide enough, the color block is in the bottom right corner, and only the color block has been updated. The color block is updated from the main window, so in the normal flow the program is updated first. No second copy of the marker is drawn at the old position for this case, because at 1080p that position is the bag buttons.
 
+### One bit of the channel byte marks the player's own messages
+
+Added on 2026-12-07. The user did not want to look back and forth between the official chat box and the overlay to follow a conversation, so the color block now also passes on what the player says in the game, including outgoing whispers.
+
+- Each message starts with a channel byte. The low 4 bits are the channel and `0x80` marks an official channel. `0x40` now marks a message sent by the player. For an outgoing whisper, the name in the record is the recipient.
+- The protocol marker stays `AZL5`. The layout of the frame does not change. The 0.6.0 program treats a record with this bit as a channel it does not know and ignores that one record; it does not take the frame for a damaged one, and messages from other players are read as before. A new program with an old color block only lacks the player's own messages.
+- The player's own messages are shown as the original text. They are not sent to the translation service, neither as the message to translate nor as earlier messages for context. The cost is that the translation of an answer no longer has the player's question to refer to.
+
 ### Compatibility depends on the protocol number only
 
 When the protocol is the same, an addon and a desktop program with different version numbers still work together, and no hint is shown.
