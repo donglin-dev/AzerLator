@@ -1,4 +1,4 @@
-# ADR 0016: Publishing the color block on CurseForge and Wago
+# ADR 0015: Publishing the color block on CurseForge and Wago
 
 **Status** The script and the release workflow were implemented on 2026-12-07. Nothing has been uploaded yet: the projects on the two sites do not exist, so both jobs skip their site.
 

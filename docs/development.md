@@ -131,7 +131,7 @@ The publicly released installer is built by `.github/workflows/release.yml`: aft
 
 The Python used in CI is installed by `actions/setup-python` and is not the same file as the installer downloaded from python.org, so the CI output is not byte-for-byte identical to a local build. The official release is the one built by CI.
 
-After the installer is released, the jobs `curseforge` and `wago` upload the color block to the two addon sites with `tools/publish_color_block.py`. The reasons are in [ADR 0016](adr/0016-color-block-on-addon-sites.md).
+After the installer is released, the jobs `curseforge` and `wago` upload the color block to the two addon sites with `tools/publish_color_block.py`. The reasons are in [ADR 0015](adr/0015-color-block-on-addon-sites.md).
 
 - **Release notes**: every version needs a section in `docs/color-block-changelog.md`, written in English for players. Without it the tests fail and the tag is not built. When the color block did not change, write `No changes in the game part. The version number follows the program.`
 - **Project IDs and tokens**: a site whose project ID (`X-Curse-Project-ID` or `X-Wago-ID`) is missing from `addon/AzerLator/AzerLator.toc` is skipped. The tokens are the repository secrets `CURSEFORGE_API_TOKEN` and `WAGO_API_TOKEN`.
