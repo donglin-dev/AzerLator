@@ -110,6 +110,7 @@ BASE_URL_NEEDS_KEY = Text(
 )
 
 MESSAGE_PREFIX = Text("[{}] {}：", "[{}] {}：", "[{}] {}：", "[{}] {}: ")
+WHISPER_TO = Text("发给 {}", "發給 {}", "{} 宛", "To {}")
 WAITING_TRANSLATION = Text("翻译中…", "翻譯中…", "翻訳中…", "Translating…")
 
 DRAFT_HEADING = Text("草稿", "草稿", "下書き", "Draft")

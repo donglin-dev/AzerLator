@@ -206,6 +206,9 @@ class LiveTranslation:
                     continue
                 self._grants.setdefault(channel_key(message), 0)
                 order = next(self._sequence)
+                if message.own:
+                    self._local.append(LiveTranslationResult(tab, message, TranslationResult(message.text), order))
+                    continue
                 context = self._remember(message)
                 translation = lookup(message.text, self._policy.target)
                 if translation is not None:
