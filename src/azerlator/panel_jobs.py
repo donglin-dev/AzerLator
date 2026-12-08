@@ -266,6 +266,16 @@ class TranslationJobs:
             self._note_start(provider)
             self.live_jobs[self.executor.submit(self.live.translate, task)] = (task, monotonic())
 
+    def _running_jobs(self) -> list[Future]:
+        reply = self.reply_job.future if self.reply_job is not None else None
+        return [job for job in (*self.live_jobs, reply, self.model_job) if job is not None]
+
+    def waiting(self) -> bool:
+        return bool(self._running_jobs())
+
+    def finished(self) -> bool:
+        return any(job.done() for job in self._running_jobs())
+
     def collect_results(self) -> bool:
         transcript_changed = False
         for result in self.live.take_local():

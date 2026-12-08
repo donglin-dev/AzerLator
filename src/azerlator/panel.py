@@ -68,6 +68,8 @@ from azerlator.window_placement import WindowBounds, place_window, screens
 from azerlator.wow_capture import BlockReading, Corner
 
 TICK_MS = 140
+COLLECT_MS = 20
+COLLECT_AFTER_ERROR_MS = TICK_MS
 STATUS_GAP = 38
 BUTTON_GAP = 6
 STATUS_PAD = 8
@@ -105,6 +107,7 @@ class Panel:
         self._notice: tuple[str, float] = ("", 0)
         self._click_hint: tuple[str, float] = ("", 0)
         self._capture_available = False
+        self._collect_job: str | None = None
         self._viewports: dict[tk.Frame, tk.Canvas] = {}
         self._saved = SavedSettings(settings_store, self._apply_policy)
         self.state = self._saved.state
@@ -377,14 +380,34 @@ class Panel:
 
     def _tick(self) -> None:
         try:
-            self._tick_once()
+            self._report_failure(self._tick_once)
+        finally:
+            self.root.after(self.placement.presence.interval_ms() if self._block_reader is not None else TICK_MS,
+                            self._tick)
+            self._watch_jobs_after(COLLECT_MS)
+
+    def _report_failure(self, step: Callable[[], None]) -> bool:
+        try:
+            step()
         except Exception:
             logger.exception("The live translation loop failed")
             self.state.error = text.UNEXPECTED_ERROR
             self._update_controls()
+            return True
+        return False
+
+    def _watch_jobs_after(self, delay_ms: int) -> None:
+        if self._collect_job is None and self.jobs.waiting():
+            self._collect_job = self.root.after(delay_ms, self._watch_jobs)
+
+    def _watch_jobs(self) -> None:
+        self._collect_job = None
+        failed = False
+        try:
+            if self.jobs.finished():
+                failed = self._report_failure(self._deliver)
         finally:
-            self.root.after(self.placement.presence.interval_ms() if self._block_reader is not None else TICK_MS,
-                            self._tick)
+            self._watch_jobs_after(COLLECT_AFTER_ERROR_MS if failed else COLLECT_MS)
 
     def _watch_block(self, read_block: Callable[[Corner | None], BlockReading]) -> None:
         if self._instance is not None:
@@ -395,6 +418,9 @@ class Panel:
         self.placement.follow_block(read_block)
 
     def _tick_once(self) -> None:
+        self._deliver(tab_changed=self._read_chat())
+
+    def _read_chat(self) -> bool:
         jobs = self.jobs
         tab_changed = False
         was_available = self._capture_available
@@ -415,7 +441,10 @@ class Panel:
             self._capture_available = False
         if self._capture_available != was_available:
             logger.info("Capture %s", "available" if self._capture_available else "interrupted")
+        return tab_changed
 
+    def _deliver(self, *, tab_changed: bool = False) -> None:
+        jobs = self.jobs
         result_changed = jobs.collect_results()
         self.reply_page.collect_paste()
         self.chat_opening.collect()
@@ -527,6 +556,9 @@ class Panel:
         return self.placement.presence.state
 
     def shutdown(self) -> None:
+        if self._collect_job is not None:
+            self.root.after_cancel(self._collect_job)
+            self._collect_job = None
         self.settings_page.close_popups()
         self.overlay_mouse.shutdown()
         self.placement.save_window()

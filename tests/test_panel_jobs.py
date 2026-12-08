@@ -1,5 +1,6 @@
 from threading import Event
 from time import monotonic, sleep
+from unittest.mock import patch
 
 import httpx
 from panel_case import PanelCase
@@ -166,4 +167,109 @@ class PanelJobsTests(PanelCase):
         self.snapshot = ChatSnapshot(ChatTab(11, 2, 2), 1, 1, ())
         gate.set()
         self.wait_until(lambda: not self.panel.jobs.live_jobs)
-        self.assertEqual(self.panel.live_page.transcript.get("1.0", "end-1c"), "")
+        self.wait_until(lambda: self.panel._source.active_tab == ChatTab(11, 2, 2))
+        self.stays(lambda: self.panel.live_page.transcript.get("1.0", "end-1c") == "", 0.3)
+
+
+class PromptDeliveryTests(PanelCase):
+    def read_snapshot(self):
+        self.readings = getattr(self, "readings", 0) + 1
+        return super().read_snapshot()
+
+    def stop_reading(self):
+        self.enterContext(patch("azerlator.panel.TICK_MS", 60_000))
+        self.settle(0.4)
+        before = self.readings
+        self.settle(0.3)
+        self.assertEqual(self.readings, before)
+
+    def test_a_result_is_shown_without_waiting_for_the_next_reading(self):
+        self.hold("Line 1")
+        self.start_live()
+        self.add_messages(("A", "Line 1"))
+        self.wait_until(lambda: self.sent == ["Line 1"])
+        self.stop_reading()
+        self.gates["Line 1"].set()
+        released = monotonic()
+        self.wait_until(lambda: self.lines() == ["[附近] A：收到。", "Line 1"])
+        self.assertLess(monotonic() - released, 1)
+
+    def test_results_do_not_cause_extra_readings(self):
+        self.hold("Line 1")
+        self.start_live()
+        self.add_messages(("A", "Line 1"))
+        self.wait_until(lambda: self.sent == ["Line 1"])
+        self.stop_reading()
+        before = self.readings
+        self.gates["Line 1"].set()
+        self.wait_until(lambda: self.lines() == ["[附近] A：收到。", "Line 1"])
+        self.settle(0.3)
+        self.assertEqual(self.readings, before)
+
+    def test_nothing_is_watched_without_requests(self):
+        self.hold("Line 1")
+        self.start_live()
+        self.settle(0.3)
+        self.assertIsNone(self.panel._collect_job)
+        self.add_messages(("A", "Line 1"))
+        self.wait_until(lambda: self.sent == ["Line 1"])
+        self.settle(0.3)
+        self.assertIsNotNone(self.panel._collect_job)
+        self.gates["Line 1"].set()
+        self.wait_until(lambda: not self.panel.jobs.live_jobs)
+        self.settle(0.3)
+        self.assertIsNone(self.panel._collect_job)
+
+    def test_a_finished_request_makes_room_for_the_next_message(self):
+        texts = ("Line 1", "Line 2", "Line 3", "Line 4")
+        self.hold(*texts)
+        self.start_live()
+        self.add_messages(*zip("ABCD", texts, strict=True))
+        self.wait_until(lambda: len(self.sent) == 3)
+        self.stop_reading()
+        self.gates["Line 1"].set()
+        self.wait_until(lambda: self.sent[3:] == ["Line 4"])
+
+    def test_an_english_reply_is_shown_without_waiting_for_the_next_reading(self):
+        self.hold("我来打断。")
+        self.panel.header.tabs.select(1)
+        self.wait_until(lambda: self.panel.state.view == View.REPLY)
+        self.panel.reply_page.draft.insert("1.0", "我来打断。")
+        self.wait_until(lambda: self.panel.state.reply_draft == "我来打断。")
+        self.panel.reply_page.preview.invoke()
+        self.wait_until(lambda: self.sent == ["我来打断。"])
+        self.enterContext(patch("azerlator.panel.TICK_MS", 60_000))
+        self.settle(0.4)
+        self.gates["我来打断。"].set()
+        self.wait_until(lambda: self.panel.state.copy_text == "收到。")
+
+    def test_watching_continues_after_an_unexpected_error(self):
+        self.hold("Line 1", "Line 2")
+        self.start_live()
+        self.add_messages(("A", "Line 1"), ("B", "Line 2"))
+        self.wait_until(lambda: len(self.sent) == 2)
+        self.stop_reading()
+        collect = self.panel.jobs.collect_results
+        failures = [RuntimeError]
+
+        def fail_once():
+            if failures:
+                raise failures.pop()
+            return collect()
+
+        with patch.object(self.panel.jobs, "collect_results", side_effect=fail_once),                 self.assertLogs("azerlator.panel", "ERROR"):
+            self.gates["Line 1"].set()
+            self.wait_until(lambda: "[附近] A：收到。" in self.lines())
+            self.gates["Line 2"].set()
+            self.wait_until(lambda: "[附近] B：收到。" in self.lines())
+
+    def test_a_lasting_error_is_not_retried_faster_than_the_chat_is_read(self):
+        self.hold("Line 1")
+        self.start_live()
+        self.add_messages(("A", "Line 1"))
+        self.wait_until(lambda: self.sent == ["Line 1"])
+        self.stop_reading()
+        with patch.object(self.panel.jobs, "collect_results", side_effect=RuntimeError) as collect,                 self.assertLogs("azerlator.panel", "ERROR"):
+            self.gates["Line 1"].set()
+            self.settle(0.6)
+        self.assertIn(collect.call_count, range(1, 7))
