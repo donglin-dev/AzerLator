@@ -17,6 +17,7 @@ from azerlator.languages import TargetLanguage, UILanguage, ui_language_from
 from azerlator.mouse_process import MouseProcess
 from azerlator.panel_channel_menu import ChannelMenu
 from azerlator.panel_chat_open import ChatOpening
+from azerlator.panel_grip import GripArea
 from azerlator.panel_header import Header
 from azerlator.panel_jobs import TranslationJobs
 from azerlator.panel_live_page import LiveFont, LivePage
@@ -211,6 +212,8 @@ class Panel:
                                       highlightthickness=0, cursor="size_nw_se")
         grip.pack(side="right", anchor="s")
         self.placement.bind_drag(grip, resize=True)
+        self.grip_area = GripArea(root, self.state, self.live_page,
+                                  bind_resize=lambda window: self.placement.bind_drag(window, resize=True))
         self._status_label = tk.Label(footer, textvariable=self._status, font=UI_FONT, bg=PARCHMENT,
                                       fg=ALERT, justify="left", anchor="w", padx=5)
         footer.bind("<Configure>", lambda _event: self._wrap_status())
@@ -280,12 +283,14 @@ class Panel:
             self.header.window.withdraw()
             self.settings_page.close_popups()
             self.live_page.sync_windows()
+            self.grip_area.sync()
             self.overlay_mouse.sync()
             return
         keep_inactive_on_click(root, str(root))
         self.placement.remember_bounds()
         self.header.follow_root()
         self.live_page.sync_windows()
+        self.grip_area.sync()
         self.overlay_mouse.sync()
         self.overlay_mouse.layout_changed()
 
@@ -296,6 +301,7 @@ class Panel:
     def _hide_companions(self) -> None:
         self.header.window.withdraw()
         self.live_page.hide()
+        self.grip_area.window.withdraw()
 
     def _show_view(self, view: View) -> None:
         self.settings_page.close_popups()
@@ -310,6 +316,7 @@ class Panel:
             self.reply_page.draft.focus_set()
         self._update_controls()
         self.live_page.sync_windows()
+        self.grip_area.sync()
         self.overlay_mouse.sync()
 
     def _notify(self, text: str, seconds: float) -> None:

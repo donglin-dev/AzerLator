@@ -323,7 +323,7 @@ class PanelCase(TkCase):
     def panel_hidden(self):
         return all(window.state() == "withdrawn" for window in (
             self.root, self.panel.header.window, self.panel.live_page.window, self.panel.live_page.backdrop,
-            self.panel.channel_menu.window))
+            self.panel.channel_menu.window, self.panel.grip_area.window))
 
     def save_window(self, bounds, **settings):
         SettingsStore(self.profile).save(Settings(model_id="gpt-6-luna", window=bounds, **settings))

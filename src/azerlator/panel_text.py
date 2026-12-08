@@ -6,6 +6,7 @@ WINDOW_TITLE = Text("AzerLator", "AzerLator", "AzerLator", "AzerLator")
 BACKDROP_TITLE = Text("AzerLator 底色", "AzerLator 底色", "AzerLator 背景", "AzerLator backdrop")
 LIVE_TEXT_TITLE = Text("AzerLator 译文", "AzerLator 譯文", "AzerLator 訳文", "AzerLator text")
 HEADER_TITLE = Text("AzerLator 页签", "AzerLator 頁籤", "AzerLator タブ", "AzerLator tabs")
+GRIP_TITLE = Text("AzerLator 调整大小", "AzerLator 調整大小", "AzerLator サイズ変更", "AzerLator resize")
 BACKDROP_MENU_TITLE = Text(
     "AzerLator 文字暗底", "AzerLator 文字暗底", "AzerLator 文字の背景", "AzerLator text backdrop",
 )

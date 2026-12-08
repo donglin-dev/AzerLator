@@ -55,7 +55,7 @@ class Placement:
         root = self._root
         self._window_bounds = WindowBounds(root.winfo_x(), root.winfo_y(), root.winfo_width(), root.winfo_height())
 
-    def bind_drag(self, widget: tk.Canvas, *, resize: bool = False) -> None:
+    def bind_drag(self, widget: tk.Misc, *, resize: bool = False) -> None:
         root = self._root
         start_x = start_y = start_width = start_height = 0
 
