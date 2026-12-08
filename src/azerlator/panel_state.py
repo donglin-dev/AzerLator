@@ -63,6 +63,7 @@ class PanelState:
         self.stops: dict[TranslationProvider, Exception] = {}
         self.dismissed: set[TranslationProvider] = set()
         self.limit_reached = False
+        self.heard_channels: frozenset[ChannelEntry] = frozenset()
         self._tab: ChatTab | None = None
         self._results: dict[int, list[LiveTranslationResult]] = {}
         self._pending: tuple[PendingTranslation, ...] = ()
@@ -143,6 +144,10 @@ class PanelState:
     @property
     def services(self) -> ChannelServices:
         return ChannelServices(self.provider, choices_from(self.settings.channel_services))
+
+    def hear(self, messages: list[ChatMessage]) -> None:
+        self.heard_channels |= {channel_entry(message.channel, message.channel_scope) for message in messages
+                                if message.channel == NAMED_CHANNEL and message.channel_scope}
 
     def translating(self) -> dict[TranslationProvider, frozenset[ChannelEntry]]:
         services = self.services

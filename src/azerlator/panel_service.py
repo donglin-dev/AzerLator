@@ -2,8 +2,15 @@ import os
 from dataclasses import dataclass, replace
 
 from azerlator.auth import APIKeyRejected, APIKeyRequired
-from azerlator.channel_services import ChannelEntry
+from azerlator.channel_services import (
+    NAMED_CHANNEL,
+    ROW_CHANNELS,
+    WHISPER_ROW_CHANNEL,
+    ChannelEntry,
+    channel_entry,
+)
 from azerlator.credentials import CredentialStore
+from azerlator.desktop_text import text as desktop
 from azerlator.openai_client import (
     InvalidBaseURL,
     ModelUnavailable,
@@ -12,7 +19,7 @@ from azerlator.openai_client import (
 )
 from azerlator.panel_jobs import TranslationJobs
 from azerlator.panel_saved_settings import SavedSettings
-from azerlator.panel_text import text
+from azerlator.panel_text import channel_label, text
 from azerlator.runtime import is_frozen
 from azerlator.translation_provider import BROWSER_PROVIDERS, TranslationProvider
 
@@ -31,6 +38,13 @@ class ServiceView:
     error: str
     provider: TranslationProvider | None
     openai_usable: bool
+
+
+@dataclass(frozen=True)
+class ChannelRow:
+    entry: ChannelEntry
+    label: str
+    chosen: TranslationProvider | None
 
 
 class ServiceControl:
@@ -109,6 +123,17 @@ class ServiceControl:
                     return False
             self._open(provider or services.default)
         return True
+
+    def channel_rows(self) -> tuple[ChannelRow, ...]:
+        services = self._state.services
+        ticked = {channel_entry(*key) for key in self._state.settings.live_channel_names}
+        chosen = {(channel, name) for channel, name, _provider in services.chosen}
+        known = (*sorted(self._state.heard_channels), *sorted(ticked), *sorted(chosen))
+        named = {name.casefold(): (channel, name) for channel, name in known if channel == NAMED_CHANNEL}
+        labels = [((channel, ""), desktop.WHISPER_ROW if channel == WHISPER_ROW_CHANNEL else channel_label(channel))
+                  for channel in ROW_CHANNELS]
+        labels += [(named[key], named[key][1]) for key in sorted(named)]
+        return tuple(ChannelRow(entry, label, services.chosen_for(entry)) for entry, label in labels)
 
     def _open(self, provider: TranslationProvider | None) -> None:
         if provider in BROWSER_PROVIDERS:

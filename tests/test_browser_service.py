@@ -80,6 +80,7 @@ class BrowserServiceCase(unittest.TestCase):
             clock=lambda: self.now,
         )
         self.addCleanup(self.jobs.shutdown)
+        self.addCleanup(self.jobs.executor.shutdown)
         self.service = ServiceControl(self.saved, self.jobs, self.credentials)
         self.service.reload()
 

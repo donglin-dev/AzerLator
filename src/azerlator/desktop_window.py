@@ -805,7 +805,8 @@ class DesktopWindow:
     def _build_service_section(self, parent: tk.Misc) -> ServiceSection | None:
         if self._service is None:
             return None
-        return ServiceSection(parent, self._service, self._kit, on_resize=self._refit, on_wheel=self._on_wheel)
+        return ServiceSection(parent, self._root, self._service, self._kit, on_resize=self._refit,
+                              on_wheel=self._on_wheel)
 
     def _build_style_section(self, parent: tk.Misc) -> StyleSection | None:
         if self._style is None:

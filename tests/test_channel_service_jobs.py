@@ -1,4 +1,5 @@
 import unittest
+from datetime import UTC, datetime
 from unittest.mock import patch
 
 import httpx
@@ -13,6 +14,8 @@ from test_browser_service import (
 
 from azerlator.api_errors import BrowserRefused
 from azerlator.auth import APIKeyRejected
+from azerlator.channel_services import ROW_CHANNELS
+from azerlator.chat_source import ChatMessage
 from azerlator.openai_client import ModelUnavailable, QuotaExceeded
 from azerlator.panel_jobs import BROWSER_INTERVAL
 from azerlator.settings import Settings, SettingsStore
@@ -329,6 +332,35 @@ class ConnectingTests(ChannelServiceCase):
         self.assertEqual(self.stored().channel_services, (("trade", "", "microsoft"),))
         self.translated("Ore 1", "trade")
         self.assertEqual(self.requests[-1], ("microsoft", "Ore 1"))
+
+
+class ChannelRowTests(ChannelServiceCase):
+    def named(self):
+        return [(row.label, row.chosen) for row in self.service.channel_rows() if row.entry[0] == "channel"]
+
+    def hear(self, *scopes, channel="channel"):
+        self.state.hear([ChatMessage(channel, "Example", "Hi", datetime.now(UTC), channel_scope=scope)
+                         for scope in scopes])
+
+    def test_rows_list_every_channel(self):
+        self.start_mixed(live=False)
+        rows = self.service.channel_rows()
+        self.assertEqual([row.entry for row in rows], [(channel, "") for channel in ROW_CHANNELS])
+        self.assertEqual(len(rows), 13)
+        self.assertEqual([rows[0].label, rows[6].label, rows[-1].label], ["附近", "交易", "密语（角色和战网）"])
+        self.assertEqual([row.chosen for row in rows if row.chosen], [MICROSOFT])
+        self.assertIs(rows[6].chosen, MICROSOFT)
+
+    def test_numbered_channels_come_from_three_places(self):
+        self.start_mixed(live=False, channel_services=(("channel", "World", "microsoft"),),
+                         live_channel_names=(("channel", "LocalDefense - Westfall"), ("trade", "Trade - City")))
+        self.hear("LookingForGroup", "world", "LocalDefense - Elwynn Forest", None)
+        self.hear("General - Westfall", channel="general")
+        self.assertEqual(self.named(), [("LocalDefense", None), ("LookingForGroup", None), ("World", MICROSOFT)])
+        self.saved.persist(show_original=False)
+        self.start()
+        self.assertEqual(self.named(), [("LocalDefense", None), ("World", MICROSOFT)])
+        self.assertNotIn("LookingForGroup", self.store.path.read_text(encoding="utf-8"))
 
 
 class TranslatingTests(ChannelServiceCase):

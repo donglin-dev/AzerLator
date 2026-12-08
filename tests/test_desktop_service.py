@@ -12,11 +12,12 @@ from tk_case import TkCase
 
 from azerlator import desktop_window, interface_text
 from azerlator.block_presence import Presence
+from azerlator.channel_services import ROW_CHANNELS
 from azerlator.desktop_state import BlockSection, BlockView
 from azerlator.desktop_text import text as words
 from azerlator.desktop_window import DesktopWindow
 from azerlator.languages import UILanguage
-from azerlator.panel_service import ServiceView
+from azerlator.panel_service import ChannelRow, ServiceView
 from azerlator.theme import ALERT
 from azerlator.translation_provider import TranslationProvider
 
@@ -66,6 +67,8 @@ class FakeService:
         self.accept_model = True
         self.services = []
         self.accept_service = True
+        self.rows = tuple(ChannelRow((channel, ""), channel, None) for channel in ROW_CHANNELS)
+        self.channel_choices = []
 
     def change(self, **changes):
         self.shown = replace(self.shown, **changes)
@@ -86,6 +89,15 @@ class FakeService:
         self.services.append(provider)
         if self.accept_service:
             self.change(provider=provider)
+        return self.accept_service
+
+    def channel_rows(self):
+        return self.rows
+
+    def choose_channel_service(self, entry, provider):
+        self.channel_choices.append((entry, provider))
+        if self.accept_service:
+            self.rows = tuple(replace(row, chosen=provider) if row.entry == entry else row for row in self.rows)
         return self.accept_service
 
     def choose_model(self, label):

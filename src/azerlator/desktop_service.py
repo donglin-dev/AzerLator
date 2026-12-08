@@ -2,6 +2,7 @@ import tkinter as tk
 from collections.abc import Callable
 from tkinter import ttk
 
+from azerlator.desktop_channels import ChannelsWindow
 from azerlator.desktop_history import WidgetKit
 from azerlator.desktop_text import text
 from azerlator.openai_client import API_URL
@@ -51,10 +52,11 @@ def model_box_state(view: ServiceView) -> str:
 
 class ServiceSection:
     def __init__(
-        self, parent: tk.Misc, service: ServiceControl, kit: WidgetKit, *,
+        self, parent: tk.Misc, root: tk.Misc, service: ServiceControl, kit: WidgetKit, *,
         on_resize: Callable[[], None],
         on_wheel: Callable[[tk.Event], object],
     ) -> None:
+        self._root = root
         self._service = service
         self._kit = kit
         self._on_resize = on_resize
@@ -64,6 +66,7 @@ class ServiceSection:
         self._saving = False
         self._saved = False
         self._key_opened = False
+        self.channels: ChannelsWindow | None = None
         px = kit.px
         frame = self.frame = tk.Frame(parent, bg=PARCHMENT)
         self.heading = kit.label(frame, text.SERVICE_HEADING, color=HEADING, face=(kit.kai, 13, "bold"))
@@ -82,7 +85,8 @@ class ServiceSection:
         self._choice_note.pack(fill="x", pady=(px(CHOICE_NOTE_GAP), 0))
         buttons = self._buttons = tk.Frame(frame, bg=PARCHMENT)
         buttons.pack(fill="x", pady=(px(BUTTON_GAP), 0))
-        self.channels_button = ttk.Button(buttons, text=text.SET_BY_CHANNEL, width=0)
+        self.channels_button = ttk.Button(buttons, text=text.SET_BY_CHANNEL, width=0,
+                                          command=self._open_channels)
         self.channels_button.pack(side="left")
         self.key_button = ttk.Button(buttons, width=0, command=self._toggle_key_fields)
         fields = self.openai_fields = tk.Frame(frame, bg=PARCHMENT)
@@ -176,6 +180,11 @@ class ServiceSection:
 
     def _editing(self, view: ServiceView) -> bool:
         return self._key_opened or view.provider is TranslationProvider.OPENAI
+
+    def _open_channels(self) -> None:
+        if self.channels is None or not self.channels.alive():
+            self.channels = ChannelsWindow(self._root, self._service, self._kit)
+        self.channels.show()
 
     def _toggle_key_fields(self) -> None:
         self._key_opened = not self._key_opened

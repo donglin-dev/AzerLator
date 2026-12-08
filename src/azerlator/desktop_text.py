@@ -309,6 +309,41 @@ ENTER_KEY = Text("填写 API Key…", "填寫 API Key…", "APIキーを入力�
 CHANGE_KEY = Text(
     "修改 API Key 或模型…", "修改 API Key 或模型…", "APIキーまたはモデルを変更…", "Change API key or model…",
 )
+CHANNELS_TITLE = Text(
+    "按频道设置翻译服务", "依頻道設定翻譯服務", "チャンネルごとの翻訳サービス", "Translation service by channel",
+)
+FOLLOW_DEFAULT = Text("默认（{}）", "預設（{}）", "既定（{}）", "Default ({})")
+WHISPER_ROW = Text(
+    "密语（角色和战网）",
+    "悄悄話（角色和 Battle.net）",
+    "ウィスパー（キャラクターと Battle.net）",
+    "Whispers (character and Battle.net)",
+)
+OTHER_CHANNELS = Text("其他编号频道", "其他編號頻道", "その他の番号付きチャンネル", "Other numbered channels")
+OTHER_CHANNELS_NOTE = Text(
+    "频道里有人说过话后，会出现在这里。",
+    "頻道裡有人說過話後，會出現在這裡。",
+    "発言があったチャンネルがここに表示されます。",
+    "A channel appears here after someone has spoken in it.",
+)
+CHANNELS_PRIVACY = Text(
+    "每个频道的聊天只发给它选的公司，微软和谷歌可能保存这些文字。",
+    "每個頻道的聊天只會傳送給它選的公司，微軟和 Google 可能保存這些文字。",
+    "各チャンネルのチャットは、選んだ会社だけに送信されます。Microsoft と Google は保存する可能性があります。",
+    "Each channel’s chat is sent only to the company chosen for it. Microsoft and Google may keep the text.",
+)
+CHANNELS_TICK_NOTE = Text(
+    "哪些频道要翻译，在小窗的「频道」里勾选。",
+    "哪些頻道要翻譯，在小視窗的「頻道」裡勾選。",
+    "翻訳するチャンネルは、オーバーレイの「チャンネル」で選びます。",
+    "Tick the channels to translate under “Channels” in the overlay.",
+)
+OPENAI_NEEDS_KEY = Text(
+    "要让频道用 OpenAI，请先在主窗口填写 API Key。",
+    "要讓頻道使用 OpenAI，請先在主視窗填寫 API Key。",
+    "チャンネルで OpenAI を使うには、先にメインウィンドウで APIキーを入力してください。",
+    "To use OpenAI for a channel, first enter an API key in the main window.",
+)
 SERVICE_CHOOSE_MODEL = Text(
     "请选择翻译模型。", "請選擇翻譯模型。", "翻訳モデルを選んでください。", "Choose a translation model.",
 )

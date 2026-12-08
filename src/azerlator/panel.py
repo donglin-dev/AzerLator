@@ -406,6 +406,7 @@ class Panel:
                 self.state.live_enabled or self.state.has_live_results or jobs.live_jobs):
             messages = self._source.read_available()
             self.channel_menu.discover_names(messages)
+            self.state.hear(messages)
             tab = self._source.active_tab
             self._capture_available = tab is not None
             jobs.live.receive(tab, messages)
