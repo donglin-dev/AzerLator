@@ -25,7 +25,7 @@
 
 - 真实的 API Key。需要举例时用编造的值，例如 `sk-example`。密钥如果已经泄露，请先到厂商的后台删除它。
 - 其他玩家的聊天、角色名、公会名和服务器名。
-- 完整的游戏截图。色块里编码着最近的聊天内容，截图前请先关掉色块，或者裁掉画面下方的两个角。
+- 完整的游戏截图。色块里编码着最近的聊天内容，截图前请先关掉色块，或者裁掉画面下方的两个角。其中也有你自己发的话、收发的密语和战网好友的昵称，小窗里没有开启密语时也一样。录像和直播同样要注意。
 - 导出的翻译历史文件。
 
 日志文件 `azerlator.log` 不记录聊天、角色名和 API Key，可以附上。附上之前仍请自己看一遍。
@@ -67,7 +67,7 @@ Inaccurate translations, a misplaced overlay or a color block covering part of t
 
 - A real API key. Use a made-up value such as `sk-example`. If a key has leaked, delete it in the provider's console first.
 - Chat from other players, character names, guild names and realm names.
-- Full game screenshots. The color block encodes recent chat, so turn the color block off first or crop the two bottom corners.
+- Full game screenshots. The color block encodes recent chat, so turn the color block off first or crop the two bottom corners. This includes your own messages, whispers you send and receive, and the names of Battle.net friends, even when whispers are turned off in the overlay. The same applies to recordings and streams.
 - Exported translation history files.
 
 The log file `azerlator.log` does not record chat, character names or the API key and may be attached. Please still read it before attaching.
