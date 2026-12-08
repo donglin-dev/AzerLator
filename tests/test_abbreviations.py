@@ -1,8 +1,33 @@
 import unittest
 
-from azerlator.abbreviations import ENTRIES, lookup
+from azerlator.abbreviations import (
+    ENTRIES,
+    LISTENERS,
+    NEVER_COMBINED,
+    TRANSLATIONS,
+    lookup,
+)
 from azerlator.languages import TargetLanguage
 from azerlator.translation import TranslationResult
+
+COMBINED = {
+    "ty guys": "谢谢", "ty :)": "谢谢", "thanks everyone!!": "谢谢", "gg ty": "打得好，谢谢",
+    "lol ty": "哈哈，谢谢", "sry brb": "抱歉，马上回来", "ty, gn": "谢谢，晚安", "no ty": "不用了，谢谢",
+    "No, thanks!": "不用了，谢谢", "res me pls": "请复活我", "pat inc": "巡逻怪来了", "gz man <3": "恭喜",
+    "gg tyyy all": "打得好，谢谢", "ty thx": "谢谢", "np :D": "不客气", "hi o/": "你好", "ok 1 sec": "好，等一下",
+    "sorry not ready": "抱歉，还没好", "GG! ty. gn": "打得好，谢谢，晚安", "lol lol lol lol": "哈哈",
+}
+WHOLE = {
+    "ty for the run": "谢谢组队", "ty for the boost": "谢谢带我", "ty for the inv": "谢谢邀请", "ty all": "谢谢大家",
+    "hey guys": "大家好", "sry gtg": "我得走了", "healer oom": "治疗没蓝了", "lvl?": "多少级？", "where are you ??": "你在哪？",
+    "rdy ?": "准备好了吗？", "good to go": "准备好了", "wrong chat": "发错频道了", "drinking": "喝水回蓝", "dc": "掉线了",
+}
+SENT = (
+    "wc", "go left", "no heal", "ready go", "r u", "nice try", "ty for nothing", "lol?", "gg ty brb gn", "all", "guys",
+    "bb", "gtg", "kick", "wipe", "+", "1", "right", "run", "pull", "f", "g2g", "1s", "ya", "yo", "need heals", "go ahead",
+    "lets go", "anytime", "damn", "add", "later", "coming", "re", "fs", "no lol", "stop lol", "gg ty?", "ty for",
+    "inv all", "res all", "buff everyone", "heal friend", "share all", "no man", "dont stop", "not sure", ":)", "<3", ", ,",
+)
 
 
 class AbbreviationTests(unittest.TestCase):
@@ -28,7 +53,7 @@ class AbbreviationTests(unittest.TestCase):
             self.assertIsNone(lookup(text).term_explanation, text)
 
     def test_messages_outside_the_dictionary_are_not_matched(self):
-        for text in ("ty for the run", "kick", "bb", "gtg", "wipe", "+", "1", "", "   ", "!!!", "?"):
+        for text in ("kick", "bb", "gtg", "wipe", "+", "1", "", "   ", "!!!", "?"):
             self.assertIsNone(lookup(text), text)
 
     def test_every_written_form_in_the_spec_is_matched(self):
@@ -36,12 +61,45 @@ class AbbreviationTests(unittest.TestCase):
                  "sry", "sorry", "mb", "nm", "nvm", "pls", "plz", "hi", "hello", "hey", "o/",
                  "bye", "cya", "gn", "wb", "brb", "afk", "bio", "omw", "otw", "1 sec", "sec",
                  "1 min", "k", "kk", "ok", "okay", "ye", "yea", "yep", "yes", "no", "nope",
-                 "ofc", "idk", "ikr", "wc", "rdy", "ready", "r", "rdy?", "ready?", "r?", "go",
+                 "ofc", "idk", "ikr", "rdy", "ready", "r", "rdy?", "ready?", "r?", "go",
                  "gogo", "go go", "inc", "oom", "inv", "inv pls", "inv plz", "gg", "gg wp",
                  "wp", "gj", "nice", "gz", "grats", "gratz", "congrats", "gl", "gl hf", "lol",
                  "lmao", "rofl", "xd", "omg", "wtf", "rip")
         for form in forms:
             self.assertIsNotNone(lookup(form), form)
+
+    def test_known_phrases_are_put_together(self):
+        for text, expected in COMBINED.items():
+            with self.subTest(text=text):
+                self.assertEqual(getattr(lookup(text), "text", None), expected)
+
+    def test_longer_phrases_have_their_own_translation(self):
+        for text, expected in WHOLE.items():
+            with self.subTest(text=text):
+                self.assertEqual(getattr(lookup(text), "text", None), expected)
+
+    def test_unclear_messages_are_left_to_the_translation_service(self):
+        for text in SENT:
+            with self.subTest(text=text):
+                self.assertIsNone(lookup(text))
+
+    def test_combined_phrases_follow_the_target_language(self):
+        self.assertEqual(lookup("gg ty", TargetLanguage.JA).text, "ナイスゲーム、ありがとう")
+        self.assertEqual(lookup("gg ty", TargetLanguage.ES).text, "buena partida, gracias")
+        self.assertEqual(lookup("gg ty").term_explanation, "gg = good game，ty = thank you")
+        self.assertEqual(lookup("ty ty").term_explanation, "ty = thank you")
+
+    def test_every_form_is_written_once_and_can_be_found(self):
+        forms = [form for forms, _translations in ENTRIES for form in forms]
+        self.assertEqual(sorted(forms), sorted(set(forms)))
+        self.assertGreater(len(forms), 350)
+        for form in forms:
+            with self.subTest(form=form):
+                self.assertEqual(lookup(form).text, TRANSLATIONS[form][0])
+
+    def test_words_kept_apart_are_known_forms(self):
+        self.assertLessEqual(NEVER_COMBINED, TRANSLATIONS.keys())
+        self.assertFalse(LISTENERS & TRANSLATIONS.keys())
 
     def test_each_target_language_has_its_own_translation(self):
         expected = {

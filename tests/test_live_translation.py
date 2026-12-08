@@ -414,11 +414,11 @@ class AbbreviationTests(unittest.TestCase):
         self.assertEqual(self.client.requests, [])
 
     def test_own_message_never_becomes_context(self):
-        self.live.receive(self.tab, [self.message("Which side?"), self.own("left first"), self.message("On my way")])
+        self.live.receive(self.tab, [self.message("Which side?"), self.own("left first"), self.message("On the left side")])
         submit_ready(self.live)
         submit_ready(self.live)
         self.assertEqual(self.client.requests[-1][1],
-                         {"current_message": "On my way", "previous_messages": ["Which side?"]})
+                         {"current_message": "On the left side", "previous_messages": ["Which side?"]})
 
     def test_own_messages_follow_channel_and_whisper_permissions(self):
         self.live.configure(self.policy(whispers=False, channels=frozenset({"party"})))
@@ -699,14 +699,14 @@ class ChannelServiceTests(unittest.TestCase):
         for task in self.taken(MICROSOFT):
             self.live.translate(task)
             self.live.finish(task)
-        self.receive(("whisper", "Three"), ("whisper", "Four"), ("party", "Wait"))
+        self.receive(("whisper", "Three"), ("whisper", "Four"), ("party", "Five"))
         taken = self.live.take(MICROSOFT)
         self.assertEqual(taken.item.context, ("One", "Two"))
         self.use()
         tasks = {task.message.text: task.item for task in self.taken(OPENAI)}
-        self.assertEqual(list(tasks), ["Pull", "Three", "Four", "Wait"])
+        self.assertEqual(list(tasks), ["Pull", "Three", "Four", "Five"])
         self.assertEqual(tasks["Three"].order, taken.item.order)
-        for name, context in (("Three", ()), ("Four", ()), ("Wait", ("Pull",))):
+        for name, context in (("Three", ()), ("Four", ()), ("Five", ("Pull",))):
             self.assertEqual((tasks[name].context, tasks[name].attempts), (context, 0))
         self.receive(("whisper", "Five"))
         self.assertEqual(self.live.take(OPENAI).item.context, ())
