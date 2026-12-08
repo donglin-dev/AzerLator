@@ -32,6 +32,7 @@ CHANNEL_CODES = {
 CHANNELS = frozenset(CHANNEL_CODES.values())
 PUBLIC_CHANNELS = frozenset({"general", "trade"})
 WHISPER_CHANNELS = frozenset({"whisper", "bnet_whisper"})
+SELECTABLE_CHANNELS = tuple(channel for channel in CHANNEL_CODES.values() if channel not in WHISPER_CHANNELS)
 SCOPED_CHANNELS = PUBLIC_CHANNELS | {"channel"}
 WIDE_COLUMNS = 96
 MIN_COLUMNS = 16

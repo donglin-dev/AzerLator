@@ -1,3 +1,4 @@
+import json
 import tempfile
 import unittest
 from dataclasses import replace
@@ -263,6 +264,33 @@ class ChannelSelectionSettingsTests(unittest.TestCase):
 
 
 class TermExplanationSettingTests(unittest.TestCase):
+    def test_old_settings_have_no_choices(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = SettingsStore(Path(directory))
+            store.path.write_text('{"model_id": "gpt-6-luna"}', encoding="utf-8")
+            self.assertEqual(store.load().channel_services, ())
+
+    def test_channel_services_round_trip(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = SettingsStore(Path(directory))
+            settings = Settings(model_id="m", channel_services=(("trade", "", "microsoft"), ("channel", "World", "google")))
+            store.save(settings)
+            self.assertEqual(store.load(), settings)
+
+    def test_unknown_entries_are_ignored_one_by_one(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = SettingsStore(Path(directory))
+            entries = [["trade", "", "microsoft"], ["trade2", "", "google"], ["party", "", "bing"], ["guild"], 7,
+                       ["channel", "", "google"], ["guild", "", ["openai"]], [["say"], "", "google"]]
+            for value, expected in ((entries, (("trade", "", "microsoft"),)), ("trade", ()), ({"trade": 1}, ())):
+                with self.subTest(value=value):
+                    store.path.write_text(json.dumps({"model_id": "m", "style_prompt": "s", "channel_services": value}),
+                                          encoding="utf-8")
+                    settings, intact = store.load_checked()
+                    self.assertTrue(intact)
+                    self.assertEqual((settings.model_id, settings.style_prompt, settings.channel_services),
+                                     ("m", "s", expected))
+
     def test_term_explanation_defaults_on(self):
         contents = ('{"model_id":"gpt-6-luna"}', '{"show_term_explanation":"no"}', '{"show_term_explanation":0}')
         with tempfile.TemporaryDirectory() as directory:

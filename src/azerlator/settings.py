@@ -7,7 +7,8 @@ from pathlib import Path
 from tempfile import NamedTemporaryFile
 
 from azerlator import runtime
-from azerlator.chat_source import CHANNEL_CODES, SCOPED_CHANNELS, WHISPER_CHANNELS
+from azerlator.channel_services import choices_from_json
+from azerlator.chat_source import SCOPED_CHANNELS, SELECTABLE_CHANNELS
 from azerlator.languages import (
     TargetLanguage,
     UILanguage,
@@ -19,10 +20,9 @@ from azerlator.window_placement import WindowBounds
 
 logger = logging.getLogger(__name__)
 
-SELECTABLE_CHANNELS = tuple(channel for channel in CHANNEL_CODES.values() if channel not in WHISPER_CHANNELS)
 NESTED_FIELDS = frozenset({
     "window", "live_channels", "live_channel_names", "backdrop_alpha", "daily_token_limit", "history_days",
-    "live_text_size",
+    "live_text_size", "channel_services",
 })
 BACKDROP_LEVELS = (0.0, 0.1, 0.2, 0.25, 0.3, 0.4, 0.6, 0.8, 1.0)
 DEFAULT_BACKDROP_ALPHA = 0.25
@@ -52,6 +52,7 @@ class Settings:
     history_days: int = DEFAULT_RETENTION
     live_text_size: str = LIVE_TEXT_SIZES[0]
     translation_service: str = ""
+    channel_services: tuple[tuple[str, str, str], ...] = ()
 
     def available_model(self, options: Iterable[ModelOption]) -> str:
         return self.model_id if any(option.id == self.model_id for option in options) else ""
@@ -92,6 +93,7 @@ class SettingsStore:
             daily_token_limit=token_limit_from_json(data.get("daily_token_limit")),
             history_days=retention_from_json(data.get("history_days")),
             live_text_size=live_text_size_from_json(data.get("live_text_size")),
+            channel_services=choices_from_json(data.get("channel_services")),
         ), True
 
     def save(self, settings: Settings) -> None:
