@@ -583,10 +583,9 @@ class SwitchingTests(BrowserServiceCase):
     def test_waiting_messages_are_not_sent_after_switching(self):
         self.start_with(MICROSOFT)
         self.receive("Line 1")
-        task = self.jobs.live.take()
-        old = self.jobs.live
+        task = self.jobs.live.take(MICROSOFT)
         self.service.choose_service(GOOGLE)
-        self.assertIsNone(old.translate(task))
+        self.assertIsNone(self.jobs.live.translate(task))
         self.assertEqual(self.requests, [])
 
     def test_a_model_list_that_arrives_after_switching_is_ignored(self):

@@ -496,7 +496,7 @@ class CompatibleAddressTests(unittest.TestCase):
         text = self.client.respond("deepseek-chat", instructions="x", input_text="y", output_format={},
                                    before_submit=lambda: submissions.append(1))
         self.assertEqual(json.loads(text)["text"], "卡视野")
-        self.assertEqual(submissions, [1])
+        self.assertEqual(submissions, [1, 1])
         sent = [json.loads(request.content) for request in self.requests[1:]]
         self.assertEqual(["stream_options" in payload for payload in sent], [True, False])
         self.assertEqual({key: value for key, value in sent[0].items() if key != "stream_options"}, sent[1])

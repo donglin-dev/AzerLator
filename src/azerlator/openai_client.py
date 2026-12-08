@@ -191,7 +191,7 @@ class OpenAIClient:
                     return self._submit(url, payload, api_key, before_submit, chat_completions.read_reply,
                                         refusable=True)
                 except _UsageOptionRefused:
-                    before_submit = None
+                    pass
             payload = chat_completions.request_payload(model_id, instructions, input_text, include_usage=False)
             text = self._submit(url, payload, api_key, before_submit, chat_completions.read_reply)
             self._asks_usage = False
@@ -207,7 +207,6 @@ class OpenAIClient:
                 if self._api_key == api_key and self._models is models and models is not None:
                     self._models = tuple(model for model in models if model.id != model_id)
             raise
-
 
     def _submit(
         self, url: str, payload: dict, api_key: str, before_submit: Callable[[], None] | None,

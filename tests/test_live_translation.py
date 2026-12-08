@@ -10,6 +10,7 @@ import httpx
 from test_chat_source import packet, record
 from test_openai_client import completed, sse
 
+from azerlator.channel_services import ChannelServices
 from azerlator.chat_source import ChatMessage, ChatSource, ChatTab, decode_snapshot
 from azerlator.languages import TargetLanguage
 from azerlator.live_translation import (
@@ -21,6 +22,9 @@ from azerlator.live_translation import (
 )
 from azerlator.openai_client import OpenAIClient
 from azerlator.translation import Direction, TranslationResult, TranslationService
+from azerlator.translation_provider import TranslationProvider
+
+MICROSOFT, GOOGLE, OPENAI = TranslationProvider
 
 
 class RecordingClient:
@@ -54,7 +58,7 @@ class LiveTranslationTests(unittest.TestCase):
     def setUp(self):
         self.tab = ChatTab(8, 1, 1)
         self.client = RecordingClient()
-        self.live = LiveTranslation(TranslationService(self.client))
+        self.live = LiveTranslation({OPENAI: TranslationService(self.client)})
         self.live.configure(self.policy())
         self.live.receive(self.tab, [])
 
@@ -131,8 +135,8 @@ class LiveTranslationTests(unittest.TestCase):
 
     def test_orders_keep_increasing_across_instances_that_share_a_sequence(self):
         sequence = count(1)
-        first = LiveTranslation(TranslationService(self.client), sequence=sequence)
-        second = LiveTranslation(TranslationService(self.client), sequence=sequence)
+        first = LiveTranslation({OPENAI: TranslationService(self.client)}, sequence=sequence)
+        second = LiveTranslation({OPENAI: TranslationService(self.client)}, sequence=sequence)
         for live in (first, second):
             live.configure(self.policy())
             live.receive(self.tab, [])
@@ -258,7 +262,7 @@ class LiveTranslationTests(unittest.TestCase):
         self.assertEqual(self.submit(self.message("New party", "party"))["previous_messages"], [])
 
     def test_disabled_by_default(self):
-        live = LiveTranslation(TranslationService(self.client))
+        live = LiveTranslation({OPENAI: TranslationService(self.client)})
         live.receive(self.tab, [self.message("No consent")])
         self.assertIsNone(submit_ready(live))
         live.configure(LiveTranslationPolicy(enabled=True, model_id="gpt-6-luna"))
@@ -349,7 +353,7 @@ class LiveTranslationTests(unittest.TestCase):
 
         mock = httpx.MockTransport(transport)
         with httpx.Client(transport=mock, event_hooks={"request": [wait_at_handoff]}) as http, ThreadPoolExecutor() as worker:
-            live = LiveTranslation(TranslationService(OpenAIClient(http, api_key="test-key")))
+            live = LiveTranslation({OPENAI: TranslationService(OpenAIClient(http, api_key="test-key"))})
             live.configure(self.policy())
             live.receive(self.tab, [])
             live.receive(self.tab, [self.message("Private while handoff is delayed", "whisper")])
@@ -378,7 +382,7 @@ class LiveTranslationTests(unittest.TestCase):
             return httpx.Response(500, json={"error": {"message": "unexpected POST"}})
 
         with httpx.Client(transport=httpx.MockTransport(transport)) as http, ThreadPoolExecutor() as worker:
-            live = LiveTranslation(TranslationService(OpenAIClient(http, api_key="test-key")))
+            live = LiveTranslation({OPENAI: TranslationService(OpenAIClient(http, api_key="test-key"))})
             live.configure(self.policy())
             live.receive(self.tab, [])
             live.receive(self.tab, [self.message("Private while preparing", "whisper")])
@@ -444,13 +448,14 @@ class AbbreviationTests(unittest.TestCase):
 
     def test_request_carries_the_target_language(self):
         requests = []
-        original = self.live._service.translate
+        service = self.live._services[OPENAI]
+        original = service.translate
 
         def recording(request, **options):
             requests.append(request)
             return original(request, **options)
 
-        self.live._service.translate = recording
+        service.translate = recording
         self.live.configure(replace(self.policy(), target=TargetLanguage.KO))
         self.live.receive(self.tab, [self.message("Pull the next pack")])
         submit_ready(self.live)
@@ -536,13 +541,15 @@ class UrgentFirstTests(unittest.TestCase):
     def setUp(self):
         self.now = 100.0
         self.tab = ChatTab(8, 1, 1)
-        self.live = LiveTranslation(TranslationService(RecordingClient()), clock=lambda: self.now)
-        self.use(urgent_first=True)
+        self.live = LiveTranslation({provider: TranslationService(RecordingClient()) for provider in TranslationProvider},
+                                    clock=lambda: self.now)
+        self.use(services=ChannelServices(MICROSOFT))
         self.live.receive(self.tab, [])
 
     def use(self, **changes):
+        self.provider = changes.get("services", ChannelServices(OPENAI)).default
         self.live.configure(LiveTranslationPolicy(**{
-            "enabled": True, "whispers": True, "model_id": "microsoft", **changes,
+            "enabled": True, "whispers": True, "model_id": "gpt-6-luna", **changes,
         }))
 
     def receive(self, *messages):
@@ -550,7 +557,7 @@ class UrgentFirstTests(unittest.TestCase):
 
     def taken(self):
         texts = []
-        while (task := self.live.take()) is not None:
+        while (task := self.live.take(self.provider)) is not None:
             texts.append(task.message.text)
             self.live.finish(task)
         return texts
@@ -574,7 +581,7 @@ class UrgentFirstTests(unittest.TestCase):
         order = self.live.pending_items()[0].order
         self.now += 15
         self.assertEqual(self.taken(), ["Behind you"])
-        self.assertIsNone(self.live.take())
+        self.assertIsNone(self.live.take(self.provider))
         [result] = self.live.take_local()
         self.assertEqual((result.tab, result.order, result.message.text, result.translation),
                          (self.tab, order, "Ore B", TranslationResult("Ore B")))
@@ -593,7 +600,7 @@ class UrgentFirstTests(unittest.TestCase):
 
     def test_a_message_already_taken_waits_for_its_answer(self):
         self.receive(("trade", "Ore A"))
-        task = self.live.take()
+        task = self.live.take(self.provider)
         self.now += 60
         self.assertEqual(self.live.take_local(), ())
         self.assertEqual(self.live.translate(task).message.text, "Ore A")
@@ -604,7 +611,7 @@ class UrgentFirstTests(unittest.TestCase):
         self.assertEqual(self.live.take_local(), ())
         self.assertEqual(self.taken(), ["Pull B"])
 
-    def test_nothing_expires_without_urgent_first(self):
+    def test_nothing_expires_at_openai(self):
         self.use()
         self.live.receive(self.tab, [])
         self.receive(("trade", "Ore A"))
@@ -615,9 +622,166 @@ class UrgentFirstTests(unittest.TestCase):
     def test_switched_off_channels_drop_expired_messages(self):
         self.receive(("trade", "Ore A"))
         self.now += 15
-        self.assertIsNone(self.live.take())
-        self.use(urgent_first=True, channels=frozenset({"party"}))
+        self.assertIsNone(self.live.take(self.provider))
+        self.use(services=ChannelServices(MICROSOFT), channels=frozenset({"party"}))
         self.assertEqual(self.live.take_local(), ())
+
+
+class ChannelServiceTests(unittest.TestCase):
+    message = LiveTranslationTests.message
+
+    def setUp(self):
+        self.now = 100.0
+        self.tab = ChatTab(8, 1, 1)
+        self.clients = {provider: RecordingClient() for provider in TranslationProvider}
+        self.live = LiveTranslation({provider: TranslationService(client) for provider, client in self.clients.items()},
+                                    clock=lambda: self.now)
+        self.use()
+        self.live.receive(self.tab, [])
+
+    def use(self, default=OPENAI, trade=MICROSOFT, whisper=None, **changes):
+        services = ChannelServices(default).with_choice(("trade", ""), trade).with_choice(("whisper", ""), whisper)
+        self.live.configure(LiveTranslationPolicy(**{
+            "enabled": True, "whispers": True, "model_id": "gpt-6-luna", "services": services, **changes,
+        }))
+
+    def receive(self, *messages):
+        self.live.receive(self.tab, [self.message(body, channel) for channel, body in messages])
+
+    def taken(self, provider):
+        tasks = []
+        while (task := self.live.take(provider)) is not None:
+            tasks.append(task)
+        return tasks
+
+    def texts(self, provider):
+        return [task.message.text for task in self.taken(provider)]
+
+    def sent(self, provider):
+        return [request["current_message"] for _model, request in self.clients[provider].requests]
+
+    def test_each_service_takes_only_its_own_channels(self):
+        self.receive(("trade", "Ore A"), ("party", "Pull B"))
+        self.assertIsNone(self.live.take(GOOGLE))
+        party, trade = self.live.take(OPENAI), self.live.take(MICROSOFT)
+        self.assertEqual((trade.message.text, trade.service, party.message.text, party.service),
+                         ("Ore A", MICROSOFT, "Pull B", OPENAI))
+        self.assertLess(trade.item.order, party.item.order)
+
+    def test_a_trade_flood_leaves_the_party_queue_alone(self):
+        self.receive(("party", "Pull B"), *(("trade", f"Ore {number}") for number in range(200)))
+        self.assertEqual(self.live.overflow, 72)
+        self.assertEqual(self.texts(OPENAI), ["Pull B"])
+        self.assertEqual(self.texts(MICROSOFT), [f"Ore {number}" for number in range(72, 200)])
+
+    def test_busy_channel_rules_apply_only_to_browser_services(self):
+        self.receive(("general", "Where is it"), ("party", "666"), ("trade", "Ore A"), ("trade", "666"))
+        self.assertEqual([result.translation.text for result in self.live.take_local()], ["666"])
+        self.now += 60
+        self.assertEqual([result.translation.text for result in self.live.take_local()], ["Ore A"])
+        self.assertEqual((self.texts(OPENAI), self.texts(MICROSOFT)), (["Where is it", "666"], []))
+
+    def test_a_stopped_service_drops_only_its_messages(self):
+        self.receive(("trade", "Ore A"), ("party", "Pull B"))
+        self.use(stopped=frozenset({MICROSOFT}))
+        self.live.receive(self.tab, [])
+        self.receive(("trade", "Ore C"), ("party", "Pull D"))
+        self.assertEqual([message.text for message in pending_messages(self.live)], ["Pull B", "Pull D"])
+        self.use()
+        self.live.receive(self.tab, [])
+        self.receive(("trade", "Ore E"))
+        self.assertEqual((self.texts(MICROSOFT), self.texts(OPENAI)), (["Ore E"], ["Pull B", "Pull D"]))
+
+    def test_changing_a_channel_hands_over_its_messages_without_context(self):
+        self.use(whisper=MICROSOFT)
+        self.live.receive(self.tab, [])
+        self.receive(("whisper", "One"), ("whisper", "Two"), ("party", "Pull"))
+        for task in self.taken(MICROSOFT):
+            self.live.translate(task)
+            self.live.finish(task)
+        self.receive(("whisper", "Three"), ("whisper", "Four"), ("party", "Wait"))
+        taken = self.live.take(MICROSOFT)
+        self.assertEqual(taken.item.context, ("One", "Two"))
+        self.use()
+        tasks = {task.message.text: task.item for task in self.taken(OPENAI)}
+        self.assertEqual(list(tasks), ["Pull", "Three", "Four", "Wait"])
+        self.assertEqual(tasks["Three"].order, taken.item.order)
+        for name, context in (("Three", ()), ("Four", ()), ("Wait", ("Pull",))):
+            self.assertEqual((tasks[name].context, tasks[name].attempts), (context, 0))
+        self.receive(("whisper", "Five"))
+        self.assertEqual(self.live.take(OPENAI).item.context, ())
+
+    def test_changing_the_default_moves_only_followers(self):
+        self.receive(("trade", "Ore A"), ("party", "Pull B"))
+        self.use(default=GOOGLE)
+        self.assertEqual([self.texts(provider) for provider in (MICROSOFT, GOOGLE, OPENAI)], [["Ore A"], ["Pull B"], []])
+
+    def test_a_worker_of_the_old_service_cannot_send_a_reassigned_message(self):
+        self.receive(("trade", "Ore A"))
+        old = self.live.take(MICROSOFT)
+        self.use(trade=None)
+        new = self.live.take(OPENAI)
+        self.assertIsNone(self.live.translate(old))
+        self.assertEqual(self.live.translate(new).message.text, "Ore A")
+        self.assertEqual((self.sent(MICROSOFT), self.sent(OPENAI)), ([], ["Ore A"]))
+
+    def test_a_second_submission_of_a_reassigned_message_is_cancelled(self):
+        sent = []
+
+        class TwiceSubmitting:
+            def translate(_self, request, *, before_submit):
+                before_submit()
+                sent.append(request.text)
+                self.live.receive(None, [])
+                if request.text == "Ore B":
+                    self.use(trade=OPENAI)
+                before_submit()
+                sent.append(request.text)
+                return TranslationResult("译文")
+
+        self.live.connect(MICROSOFT, TwiceSubmitting())
+        for text in ("Ore A", "Ore B"):
+            self.receive(("trade", text))
+            self.live.translate(self.live.take(MICROSOFT))
+        self.assertEqual(sent, ["Ore A", "Ore A", "Ore B"])
+
+    def test_a_late_finish_does_not_touch_the_new_attempt(self):
+        self.receive(("trade", "Ore A"))
+        old = self.live.take(MICROSOFT)
+        self.live.translate(old)
+        self.use(trade=GOOGLE)
+        self.use()
+        new = self.live.take(MICROSOFT)
+        self.assertFalse(self.live.is_current(old))
+        self.live.finish(old)
+        self.live.finish(old, retry=True)
+        self.assertEqual([message.text for message in pending_messages(self.live)], ["Ore A"])
+        self.assertIsNotNone(self.live.translate(new))
+        self.assertTrue(self.live.is_current(new))
+        self.live.finish(new)
+        self.assertEqual(pending_messages(self.live), ())
+
+    def test_another_connection_of_the_same_service_gets_no_earlier_messages(self):
+        self.receive(("party", "One"), ("party", "Two"))
+        old = self.live.take(OPENAI)
+        client = RecordingClient()
+        self.live.connect(OPENAI, TranslationService(client))
+        self.assertIsNone(self.live.translate(old))
+        self.receive(("party", "Three"))
+        for task in self.taken(OPENAI):
+            self.live.translate(task)
+        self.assertEqual([request for _model, request in client.requests],
+                         [{"current_message": text, "previous_messages": []} for text in ("One", "Two", "Three")])
+        self.assertEqual(self.sent(OPENAI), [])
+
+    def test_an_unconnected_service_keeps_its_messages_waiting(self):
+        live = self.live = LiveTranslation()
+        self.use()
+        live.receive(self.tab, [])
+        self.receive(("party", "One"))
+        self.assertIsNone(live.take(OPENAI))
+        live.connect(OPENAI, TranslationService(self.clients[OPENAI]))
+        self.assertEqual(live.translate(live.take(OPENAI)).message.text, "One")
 
 
 class RateLimitHoldTests(unittest.TestCase):
@@ -676,7 +840,7 @@ class ChannelSelectionTests(unittest.TestCase):
     def setUp(self):
         self.tab = ChatTab(8, 1, 1)
         self.client = RecordingClient()
-        self.live = LiveTranslation(TranslationService(self.client))
+        self.live = LiveTranslation({OPENAI: TranslationService(self.client)})
 
     def policy(self, channels=frozenset(), names=frozenset(), *, whispers=False):
         return LiveTranslationPolicy(
@@ -826,7 +990,7 @@ class DisplayControlTests(unittest.TestCase):
     def setUp(self):
         self.tab = ChatTab(8, 1, 1)
         self.client = InstructionRecordingClient()
-        self.live = LiveTranslation(TranslationService(self.client))
+        self.live = LiveTranslation({OPENAI: TranslationService(self.client)})
         self.live.configure(self.policy())
         self.live.receive(self.tab, [])
 
@@ -893,7 +1057,7 @@ class DisplayControlTests(unittest.TestCase):
             return sse(completed('{"text":"译文","term_explanation":null}'))
 
         with httpx.Client(transport=httpx.MockTransport(transport)) as http, ThreadPoolExecutor() as worker:
-            live = LiveTranslation(TranslationService(OpenAIClient(http, api_key="test-key")))
+            live = LiveTranslation({OPENAI: TranslationService(OpenAIClient(http, api_key="test-key"))})
             live.configure(self.policy())
             live.receive(self.tab, [])
             live.receive(self.tab, [self.message("Waiting in transport")])

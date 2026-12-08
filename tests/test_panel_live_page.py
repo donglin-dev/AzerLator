@@ -26,6 +26,7 @@ from azerlator.mouse_hook import reaches_overlay
 from azerlator.overlay_mouse import LinkKind
 from azerlator.panel_state import TranslationRow, View
 from azerlator.translation import TranslationResult
+from azerlator.translation_provider import TranslationProvider
 from azerlator.window_activation import window_below
 from azerlator.window_placement import WindowBounds, screens, to_physical
 
@@ -507,7 +508,8 @@ class PanelLivePageTests(PanelCase):
         self.assertEqual(transcript.tag_ranges("sel"), ())
 
     def waiting(self, order, text):
-        return PendingTranslation(order, ChatMessage("say", "New", text, datetime.now(UTC)), ())
+        return PendingTranslation(order, ChatMessage("say", "New", text, datetime.now(UTC)), (),
+                                  TranslationProvider.OPENAI)
 
     def test_completed_translation_above_the_view_keeps_the_reading_position(self):
         transcript = self.show_wrapped_transcript()

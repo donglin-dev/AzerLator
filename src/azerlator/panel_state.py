@@ -4,6 +4,7 @@ from enum import StrEnum
 
 from azerlator.api_errors import BROWSER_PAUSES
 from azerlator.auth import APIKeyRejected, APIKeyRequired
+from azerlator.channel_services import ChannelServices
 from azerlator.chat_source import (
     SCOPED_CHANNELS,
     WHISPER_CHANNELS,
@@ -158,7 +159,7 @@ class PanelState:
             channel_names=frozenset(self.settings.live_channel_names),
             explain_terms=self.settings.show_term_explanation,
             target=self.target_language,
-            urgent_first=self.uses_browser,
+            services=ChannelServices(self.provider),
         )
 
     def reply_request(self) -> TranslationRequest:

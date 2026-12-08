@@ -1,6 +1,6 @@
 from bisect import insort
 from collections import OrderedDict, deque
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterator, Mapping
 from dataclasses import dataclass, replace
 from itertools import count
 from threading import Lock
@@ -8,6 +8,7 @@ from time import monotonic
 from typing import Protocol
 
 from azerlator.abbreviations import lookup
+from azerlator.channel_services import ChannelServices
 from azerlator.chat_source import (
     CHANNELS,
     SCOPED_CHANNELS,
@@ -22,6 +23,7 @@ from azerlator.translation import (
     TranslationRequest,
     TranslationResult,
 )
+from azerlator.translation_provider import BROWSER_PROVIDERS, TranslationProvider
 
 MAX_ATTEMPTS = 3
 QUEUE_LIMIT = 128
@@ -30,6 +32,8 @@ BACKOFF_STEPS = (1.0, 2.0, 4.0, 8.0, 16.0, 30.0)
 CONTEXT_FREE_CHANNELS = frozenset({"bnet_whisper", "community", "trade"})
 BUSY_CHANNELS = frozenset({"general", "trade", "channel"})
 BUSY_CHANNEL_WAIT = 15.0
+
+ALL_OPENAI = ChannelServices(TranslationProvider.OPENAI)
 
 type ChannelKey = tuple[str, str | None]
 
@@ -48,13 +52,18 @@ class LiveTranslationPolicy:
     channel_names: frozenset[tuple[str, str]] = frozenset()
     explain_terms: bool = True
     target: TargetLanguage = TargetLanguage.ZH_HANS
-    urgent_first: bool = False
+    services: ChannelServices = ALL_OPENAI
+    stopped: frozenset[TranslationProvider] = frozenset()
 
     def allows_channel(self, channel: str, scope: str | None = None) -> bool:
-        return self.enabled and bool(self.model_id.strip()) and self._selects(channel, scope)
+        return (self.enabled and self.permits_channel(channel, scope)
+                and self.services.service_for(channel, scope) not in self.stopped)
 
     def permits_channel(self, channel: str, scope: str | None = None) -> bool:
-        return replace(self, enabled=True).allows_channel(channel, scope)
+        service = self.services.service_for(channel, scope)
+        if service is None or (service is TranslationProvider.OPENAI and not self.model_id.strip()):
+            return False
+        return self._selects(channel, scope)
 
     def allows(self, message: ChatMessage) -> bool:
         return self.allows_channel(*channel_key(message))
@@ -82,6 +91,7 @@ class PendingTranslation:
     order: int
     message: ChatMessage
     context: tuple[str, ...]
+    service: TranslationProvider
     attempts: int = 0
     received_at: float = 0.0
 
@@ -93,6 +103,11 @@ class LiveTask:
     policy: LiveTranslationPolicy
     grant: int
     clears: int
+    translator: ChatTranslator
+
+    @property
+    def service(self) -> TranslationProvider:
+        return self.item.service
 
     @property
     def message(self) -> ChatMessage:
@@ -146,10 +161,10 @@ class RateLimitHold:
 
 class LiveTranslation:
     def __init__(
-        self, service: ChatTranslator | None, *, sequence: Iterator[int] | None = None,
-        clock: Callable[[], float] = monotonic,
+        self, services: Mapping[TranslationProvider, ChatTranslator] | None = None, *,
+        sequence: Iterator[int] | None = None, clock: Callable[[], float] = monotonic,
     ):
-        self._service = service
+        self._services = dict(services or {})
         self._clock = clock
         self._sequence = sequence if sequence is not None else count(1)
         self._lock = Lock()
@@ -158,7 +173,7 @@ class LiveTranslation:
         self._since_snapshot: list[LiveTranslationPolicy] = [self._policy]
         self._last_tab: ChatTab | None = None
         self._active_tab: ChatTab | None = None
-        self._pending: deque[PendingTranslation] = deque(maxlen=QUEUE_LIMIT)
+        self._pending: list[PendingTranslation] = []
         self._local: list[LiveTranslationResult] = []
         self._history: OrderedDict[tuple[str, str | None], deque[str]] = OrderedDict()
         self._reserved: set[int] = set()
@@ -178,22 +193,23 @@ class LiveTranslation:
     def configure(self, policy: LiveTranslationPolicy) -> None:
         with self._lock:
             previous = self._policy
+            self._policy = policy
+            self._hand_over(lambda channel, scope: previous.services.service_for(channel, scope)
+                            is not policy.services.service_for(channel, scope))
             keys = self._grants.keys() | policy.channel_names | previous.channel_names
             for key in keys:
                 granted = policy.allows_channel(*key) and not previous.allows_channel(*key)
                 revoked = previous.permits_channel(*key) and not policy.permits_channel(*key)
                 if granted or revoked:
                     self._grants[key] = self._grants.get(key, 0) + 1
-            self._policy = policy
             if self._since_snapshot[-1] != policy:
                 self._since_snapshot.append(policy)
             self._running = {
                 order: item for order, item in self._running.items() if policy.allows(item.message)
             }
             self._reserved &= self._running.keys()
-            self._pending = deque(
-                (item for item in self._pending if policy.allows(item.message)), maxlen=QUEUE_LIMIT,
-            )
+            self._pending = [item for item in self._pending if policy.allows(item.message)]
+            self._drop_overflow()
             self._local = [result for result in self._local if policy.allows(result.message)]
             for channel, scope in tuple(self._history):
                 if not policy.allows_channel(channel, scope):
@@ -211,20 +227,42 @@ class LiveTranslation:
         self._reserved.clear()
         self._clears += 1
 
-    def successor(self, service: ChatTranslator | None) -> LiveTranslation:
-        following = LiveTranslation(service, sequence=self._sequence, clock=self._clock)
+    def connect(self, provider: TranslationProvider, service: ChatTranslator | None) -> None:
         with self._lock:
-            following._policy = self._policy
-            following._grants = dict(self._grants)
-            following._since_snapshot = list(self._since_snapshot)
-            following._last_tab = self._last_tab
-            following._active_tab = self._active_tab
-            following._local = list(self._local)
-            following._history = OrderedDict((key, deque(kept, kept.maxlen)) for key, kept in self._history.items())
-            unanswered = sorted((*self._running.values(), *self._pending), key=lambda item: item.order)
-            following._pending.extend(replace(item, attempts=0) for item in unanswered)
-            self._forget_messages()
-        return following
+            replaced = self._services.pop(provider, None)
+            if service is not None:
+                self._services[provider] = service
+            if replaced is not None and replaced is not service:
+                self._hand_over(lambda channel, scope: self._policy.services.service_for(channel, scope) is provider)
+                self._drop_overflow()
+
+    def _hand_over(self, moved: Callable[[str, str | None], bool]) -> None:
+        for key in self._grants:
+            if moved(*key):
+                self._grants[key] += 1
+        for key in tuple(self._history):
+            if moved(*key):
+                del self._history[key]
+        for order, item in tuple(self._running.items()):
+            if moved(*channel_key(item.message)):
+                del self._running[order]
+                self._reserved.discard(order)
+                self._queue(item)
+        self._pending = [self._reassigned(item) if moved(*channel_key(item.message)) else item for item in self._pending]
+
+    def _reassigned(self, item: PendingTranslation) -> PendingTranslation:
+        service = self._policy.services.service_for(*channel_key(item.message))
+        return replace(item, service=service or item.service, context=(), attempts=0)
+
+    def _queue(self, item: PendingTranslation) -> None:
+        insort(self._pending, item, key=lambda queued: queued.order)
+
+    def _drop_overflow(self) -> None:
+        for provider in TranslationProvider:
+            queued = [item for item in self._pending if item.service is provider]
+            for item in queued[:-QUEUE_LIMIT]:
+                self._pending.remove(item)
+                self._overflow += 1
 
     def receive(self, tab: ChatTab | None, messages: list[ChatMessage]) -> None:
         with self._lock:
@@ -250,21 +288,21 @@ class LiveTranslation:
                     self._local.append(LiveTranslationResult(tab, message, TranslationResult(message.text), order))
                     continue
                 context = self._remember(message)
+                service = self._policy.services.service_for(*channel_key(message)) or TranslationProvider.OPENAI
                 translation = lookup(message.text, self._policy.target)
-                if translation is None and self._needs_no_request(message.text):
+                if translation is None and self._needs_no_request(message.text, service):
                     translation = TranslationResult(message.text)
                 if translation is not None:
                     self._local.append(LiveTranslationResult(tab, message, translation, order))
                     continue
-                if len(self._pending) == QUEUE_LIMIT:
-                    self._overflow += 1
-                self._pending.append(PendingTranslation(order, message, context, received_at=self._clock()))
+                self._pending.append(PendingTranslation(order, message, context, service, received_at=self._clock()))
+                self._drop_overflow()
 
-    def _needs_no_request(self, text: str) -> bool:
-        return self._too_wordless(text) or needs_no_translation(text, self._policy.target)
+    def _needs_no_request(self, text: str, service: TranslationProvider) -> bool:
+        return self._too_wordless(text, service) or needs_no_translation(text, self._policy.target)
 
-    def _too_wordless(self, text: str) -> bool:
-        return self._policy.urgent_first and not any(character.isalpha() for character in text)
+    def _too_wordless(self, text: str, service: TranslationProvider) -> bool:
+        return service in BROWSER_PROVIDERS and not any(character.isalpha() for character in text)
 
     def take_local(self) -> tuple[LiveTranslationResult, ...]:
         with self._lock:
@@ -282,18 +320,18 @@ class LiveTranslation:
             self._local.append(shown_as_written(self._last_tab, item.message, item.order))
 
     def _stays_as_written(self, item: PendingTranslation) -> bool:
-        return self._waited_too_long(item) or self._too_wordless(item.message.text)
+        return self._waited_too_long(item) or self._too_wordless(item.message.text, item.service)
 
     def _waited_too_long(self, item: PendingTranslation) -> bool:
-        return (self._policy.urgent_first and item.message.channel in BUSY_CHANNELS
+        return (item.service in BROWSER_PROVIDERS and item.message.channel in BUSY_CHANNELS
                 and self._clock() - item.received_at >= BUSY_CHANNEL_WAIT)
 
-    def _next_pending(self) -> PendingTranslation | None:
-        waiting = [item for item in self._pending if not self._stays_as_written(item)]
+    def _next_pending(self, provider: TranslationProvider) -> PendingTranslation | None:
+        waiting = [item for item in self._pending if item.service is provider and not self._stays_as_written(item)]
         if not waiting:
             return None
         item = waiting[0]
-        if self._policy.urgent_first:
+        if provider in BROWSER_PROVIDERS:
             item = next((other for other in waiting if other.message.channel not in BUSY_CHANNELS), item)
         self._pending.remove(item)
         return item
@@ -312,30 +350,38 @@ class LiveTranslation:
         history.append(message.text)
         return context
 
-    def take(self, *, expected_model_id: str | None = None) -> LiveTask | None:
+    def take(
+        self, provider: TranslationProvider = TranslationProvider.OPENAI, *, expected_model_id: str | None = None,
+    ) -> LiveTask | None:
         with self._lock:
             tab = self._active_tab
             policy = self._policy
-            if self._service is None or tab is None or (expected_model_id is not None and policy.model_id != expected_model_id):
+            translator = self._services.get(provider)
+            if translator is None or tab is None or (expected_model_id is not None and policy.model_id != expected_model_id):
                 return None
-            while (item := self._next_pending()) is not None:
+            while (item := self._next_pending(provider)) is not None:
                 if policy.allows(item.message):
                     self._running[item.order] = item
                     self._reserved.add(item.order)
-                    return LiveTask(item, tab, policy, self._grants[channel_key(item.message)], self._clears)
+                    return LiveTask(item, tab, policy, self._grants[channel_key(item.message)], self._clears, translator)
             return None
 
     def translate(self, task: LiveTask) -> LiveTranslationResult | None:
         item = task.item
+        submitted = False
 
         def before_submit() -> None:
+            nonlocal submitted
             with self._lock:
-                if item.order not in self._reserved or self._active_tab != task.tab:
+                if self._running.get(item.order) is not item:
                     raise SubmissionCancelled
+                if not submitted and (item.order not in self._reserved or self._active_tab != task.tab):
+                    raise SubmissionCancelled
+                submitted = True
                 self._reserved.discard(item.order)
 
         try:
-            translation = self._service.translate(TranslationRequest(
+            translation = task.translator.translate(TranslationRequest(
                 Direction.LIVE, item.message.text, task.policy.style_prompt, task.policy.model_id, item.context,
                 explain_terms=task.policy.explain_terms, target=task.policy.target,
             ), before_submit=before_submit)
@@ -346,15 +392,15 @@ class LiveTranslation:
     def finish(self, task: LiveTask, *, retry: bool = False) -> None:
         item = task.item
         with self._lock:
-            running = self._running.pop(item.order, None)
+            if self._running.get(item.order) is not item:
+                return
+            del self._running[item.order]
             self._reserved.discard(item.order)
-            if (retry and running is not None and item.attempts + 1 < MAX_ATTEMPTS
+            if (retry and item.attempts + 1 < MAX_ATTEMPTS
                     and self._active_tab == task.tab and self._grants[channel_key(item.message)] == task.grant
                     and self._policy.allows(item.message)):
-                if len(self._pending) == QUEUE_LIMIT:
-                    self._overflow += 1
-                    return
-                insort(self._pending, replace(item, attempts=item.attempts + 1), key=lambda queued: queued.order)
+                self._queue(replace(item, attempts=item.attempts + 1))
+                self._drop_overflow()
 
     def is_current(self, task: LiveTask) -> bool:
         with self._lock:

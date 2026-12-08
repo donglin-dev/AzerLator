@@ -31,7 +31,7 @@ def completed(usage):
 
 class LimitStateTests(unittest.TestCase):
     def test_reached_limit_disables_the_policy_and_keeps_the_switch_on(self):
-        state = PanelState(Settings(model_id="gpt-6-luna"))
+        state = PanelState(Settings(model_id="gpt-6-luna", translation_service="openai"))
         state.live_enabled = True
         self.assertTrue(state.live_policy().enabled)
         state.limit_reached = True
@@ -51,7 +51,7 @@ class UsageLimitTests(unittest.TestCase):
         self.calendar = Calendar(date(2026, 11, 29))
         self.ledger = UsageLedger(UsageStore(self.profile), today=self.calendar)
         store = SettingsStore(self.profile)
-        store.save(Settings(model_id="gpt-6-luna"))
+        store.save(Settings(model_id="gpt-6-luna", translation_service="openai"))
         self.saved = SavedSettings(store, lambda: self.jobs.apply_policy())
         self.state = self.saved.state
         http = self.enterContext(httpx.Client(transport=httpx.MockTransport(self.respond)))

@@ -2,7 +2,6 @@ import logging
 from collections.abc import Callable
 from concurrent.futures import Future, ThreadPoolExecutor
 from dataclasses import replace
-from itertools import count
 from time import monotonic
 
 import httpx
@@ -33,7 +32,7 @@ from azerlator.translation import (
     TranslationResult,
     TranslationService,
 )
-from azerlator.translation_provider import TranslationProvider
+from azerlator.translation_provider import BROWSER_PROVIDERS, TranslationProvider
 from azerlator.usage import UsageLedger
 
 MAX_TRANSLATIONS = 3
@@ -62,9 +61,9 @@ class TranslationJobs:
         self._clock = clock
         self._next_browser_start = float("-inf")
         self.executor = ThreadPoolExecutor(max_workers=MAX_TRANSLATIONS + 1, thread_name_prefix="azerlator")
-        self.live: LiveTranslation | None = None
+        self.live: LiveTranslation | None = LiveTranslation(clock=clock)
+        self._connected: TranslationProvider | None = None
         self.service: ChatTranslator | None = None
-        self._sequence = count(1)
         self._hold = RateLimitHold()
         self.live_jobs: dict[Future[LiveTranslationResult | None], tuple[LiveTranslation, LiveTask, float]] = {}
         self.model_job: Future[tuple[OpenAIClient, list[ModelOption] | None, str]] | None = None
@@ -106,15 +105,13 @@ class TranslationJobs:
 
     def _connect(self, service: ChatTranslator) -> None:
         self.service = service
-        if self.live is None:
-            self.live = LiveTranslation(service, sequence=self._sequence, clock=self._clock)
-        else:
-            self.live = self.live.successor(service)
+        self._connected = self.state.provider
+        self.live.connect(self._connected, service)
         self.apply_policy()
 
     def disconnect(self) -> None:
-        if self.live is not None:
-            self.live = self.live.successor(None)
+        if self._connected is not None:
+            self.live.connect(self._connected, None)
         if self.reply_job is not None:
             self.reply_job[0].cancel()
         self.service = None
@@ -216,7 +213,7 @@ class TranslationJobs:
                 or self.model_job is not None or self.pending_reply is not None):
             return
         while self._may_start():
-            task = live.take(expected_model_id=self.state.active_model_id)
+            task = live.take(self.state.provider, expected_model_id=self.state.active_model_id)
             if task is None:
                 return
             self._note_start()
@@ -234,7 +231,7 @@ class TranslationJobs:
             result = self.get_result(job, model_id=task.policy.model_id, sent_at=sent_at,
                                      channel=channel_label(task.message.channel, task.message.channel_scope,
                                                            task.message.official))
-            failed = result is None and task.policy.urgent_first and job.exception() is not None
+            failed = result is None and task.service in BROWSER_PROVIDERS and job.exception() is not None
             if failed:
                 result = task.as_written()
             if result is not None and live is self.live and live.is_current(task):

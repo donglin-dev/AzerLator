@@ -2,7 +2,6 @@ import unittest
 from concurrent.futures import Future
 from dataclasses import replace
 from datetime import UTC, datetime
-from itertools import count
 from unittest.mock import Mock
 
 from azerlator.abbreviations import lookup
@@ -10,6 +9,7 @@ from azerlator.auth import APIKeyRejected
 from azerlator.chat_source import ChatMessage, ChatTab, MessageOrigin
 from azerlator.languages import TargetLanguage
 from azerlator.live_translation import (
+    LiveTranslation,
     LiveTranslationResult,
     PendingTranslation,
     RateLimitHold,
@@ -24,6 +24,7 @@ from azerlator.panel_jobs import TranslationJobs
 from azerlator.panel_state import TRANSCRIPT_LIMIT, PanelState, View
 from azerlator.settings import Settings
 from azerlator.translation import TranslationResult
+from azerlator.translation_provider import TranslationProvider
 
 TAB = ChatTab(11, 1, 1)
 OTHER_TAB = ChatTab(11, 2, 2)
@@ -32,7 +33,7 @@ RESULT = LiveTranslationResult(TAB, MESSAGE, TranslationResult("绕到拐角卡�
 
 
 def waiting(order, text):
-    return PendingTranslation(order, replace(MESSAGE, text=text), ())
+    return PendingTranslation(order, replace(MESSAGE, text=text), (), TranslationProvider.OPENAI)
 
 
 def translated(order, text, translation):
@@ -41,7 +42,7 @@ def translated(order, text, translation):
 
 class PanelStateTests(unittest.TestCase):
     def setUp(self):
-        self.state = PanelState(Settings(model_id="gpt-6-luna"))
+        self.state = PanelState(Settings(model_id="gpt-6-luna", translation_service="openai"))
 
     def test_preserves_the_name_of_a_numbered_chat_channel(self):
         message = replace(MESSAGE, channel="channel", channel_scope="LookingForGroup")
@@ -54,7 +55,8 @@ class PanelStateTests(unittest.TestCase):
         first, second = MessageOrigin(11, 1, 5), MessageOrigin(11, 2, 6)
         self.state.observe_tab(TAB)
         self.state.add_live_result(replace(RESULT, message=replace(MESSAGE, origin=first)))
-        self.state.set_pending_messages((PendingTranslation(2, replace(MESSAGE, origin=second), ()),))
+        self.state.set_pending_messages((PendingTranslation(2, replace(MESSAGE, origin=second), (),
+                                                             TranslationProvider.OPENAI),))
         self.assertEqual([row.origin for row in self.state.visible_translations()], [first, second])
 
     def test_waiting_originals_do_not_displace_completed_translations(self):
@@ -293,10 +295,8 @@ class PanelStateTests(unittest.TestCase):
     def test_refresh_reports_that_saved_model_is_missing(self):
         jobs = TranslationJobs.__new__(TranslationJobs)
         jobs.state = self.state
-        jobs.live = None
+        jobs.live = LiveTranslation()
         jobs.apply_policy = Mock()
-        jobs._sequence = count(1)
-        jobs._clock = lambda: 0.0
 
         jobs.accept_models(Mock(base_url="", provider="OpenAI"), [ModelOption("gpt-5-nano", "GPT-5 nano")])
         self.assertIsInstance(self.state.pause_error, ModelUnavailable)
@@ -325,7 +325,7 @@ class PanelStateTests(unittest.TestCase):
 
 class DisplayControlStateTests(unittest.TestCase):
     def setUp(self):
-        self.state = PanelState(Settings(model_id="gpt-6-luna"))
+        self.state = PanelState(Settings(model_id="gpt-6-luna", translation_service="openai"))
         self.state.observe_tab(TAB)
 
     def show(self, *, original=True, explanation=True):
