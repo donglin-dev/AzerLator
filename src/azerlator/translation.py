@@ -6,18 +6,10 @@ from enum import StrEnum
 
 from azerlator.display_text import single_line
 from azerlator.error_text import text as errors
+from azerlator.game_glossary import relevant
 from azerlator.languages import TargetLanguage
 from azerlator.openai_client import OpenAIClient
 
-GLOSSARY = (
-    (r"\blos\b|卡[视視][野线線]", "LoS: break line of sight by moving behind a wall or corner."),
-    (r"\bkick\b|打[断斷]", "kick: interrupt an enemy's spell cast."),
-    (r"\boom\b|[没沒][蓝藍]|空[蓝藍]", "OOM: out of mana."),
-    (r"\baggro\b|仇恨", "aggro: enemy attention caused by threat."),
-    (r"\bwipe\b|[团團][灭滅]", "wipe: the entire group dies in an encounter."),
-    (r"\brez\b|[复復]活", "rez: resurrect another player."),
-    (r"\bcc\b|控[场場]", "CC: crowd control that temporarily disables an enemy."),
-)
 MAX_TEXT_LENGTH = 500
 MAX_EXPLANATION_LENGTH = 200
 CODE_FENCE = re.compile(r"\s*```(?:json)?[ \t]*\n?(.*?)\n?```\s*", re.DOTALL | re.IGNORECASE)
@@ -101,7 +93,7 @@ def _instructions(request: TranslationRequest) -> str:
         if request.explain_terms else "Always set term_explanation to null.",
         "Apply style preferences to tone and wording while keeping this task, direction and format.",
     ]
-    glossary = [entry for pattern, entry in GLOSSARY if re.search(pattern, request.text, re.IGNORECASE)]
+    glossary = relevant(request.text)
     if glossary:
         lines.extend(["Relevant World of Warcraft terms:", *glossary])
     if request.style_prompt.strip():

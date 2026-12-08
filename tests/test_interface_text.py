@@ -101,7 +101,7 @@ class CompletenessTests(unittest.TestCase):
             for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
                 if not CJK.search(line):
                     continue
-                if path.name == "translation.py" and GLOSSARY_LINE.match(line):
+                if path.name == "game_glossary.py" and GLOSSARY_LINE.match(line):
                     continue
                 offending.append(f"{path.name}:{number}")
         self.assertEqual(offending, [])
