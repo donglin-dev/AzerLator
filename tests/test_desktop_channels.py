@@ -3,6 +3,7 @@ import unittest
 from test_desktop_service import GOOGLE, MICROSOFT, OPENAI, DesktopServiceCase
 
 from azerlator import interface_text
+from azerlator.block_presence import Presence
 from azerlator.channel_services import ROW_CHANNELS
 from azerlator.desktop_text import text as words
 from azerlator.languages import UILanguage
@@ -41,6 +42,18 @@ class ChannelsWindowTests(DesktopServiceCase):
         second = self.open()
         self.assertIsNot(second, first)
         self.assertTrue(second.alive())
+
+    def test_the_window_is_in_front_while_the_game_is_shown(self):
+        self.presence = Presence.SHOWN
+        self.show()
+        self.wait_until(lambda: self.window._top.attributes("-topmost"))
+        channels = self.open()
+        main = self.window._top
+        channels.window.geometry(f"+{main.winfo_rootx() + 20}+{main.winfo_rooty() + 20}")
+        self.wait_until(lambda: not main.attributes("-topmost"))
+        self.pump(0.1)
+        x, y = main.winfo_rootx() + 120, main.winfo_rooty() + 200
+        self.assertIs(main.winfo_containing(x, y).winfo_toplevel(), channels.window)
 
     def test_a_box_offers_the_default_and_three_services(self):
         self.open()

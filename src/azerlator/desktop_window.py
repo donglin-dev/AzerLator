@@ -1157,6 +1157,17 @@ class DesktopWindow:
             return
         self._above_overlay = wanted
         self._top.attributes("-topmost", wanted)
+        if not wanted:
+            self._raise_window_with_keyboard()
+
+    def _raise_window_with_keyboard(self) -> None:
+        call = self._top.tk.call
+        focused = str(call("focus"))
+        if not focused or self._has_keyboard():
+            return
+        window = str(call("winfo", "toplevel", focused))
+        if not self._top.tk.getboolean(call("wm", "attributes", window, "-topmost")):
+            call("raise", window)
 
     def _status_tick(self) -> None:
         self._status_job = None
