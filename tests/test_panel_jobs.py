@@ -247,6 +247,42 @@ class PromptDeliveryTests(PanelCase):
         self.wait_until(lambda: self.panel.state.copy_text == "收到。")
 
     def test_a_reply_is_not_sent_again_after_choosing_another_service(self):
+        check = self.check_of_a_running_reply()
+        self.panel.service.choose_service(TranslationProvider.MICROSOFT)
+        with self.assertRaises(SubmissionCancelled):
+            check()
+
+    def test_a_reply_is_not_sent_again_after_the_address_changed(self):
+        check = self.check_of_a_running_reply()
+        self.panel.service.save("https://example.com/v1", "sk-other-test")
+        self.wait_until(lambda: self.panel.jobs.model_job is None)
+        with self.assertRaises(SubmissionCancelled):
+            check()
+
+    def test_a_reply_is_not_sent_again_while_quitting(self):
+        check = self.check_of_a_running_reply()
+        self.panel.jobs.shutdown()
+        with self.assertRaises(SubmissionCancelled):
+            check()
+
+    def test_a_reply_cancelled_before_sending_is_not_an_unexpected_error(self):
+        self.outcomes["我来打断。"] = self.cancel
+        self.request_reply()
+        self.wait_until(lambda: self.sent == ["我来打断。"])
+        self.wait_until(lambda: not self.panel.jobs.replying())
+        self.assertEqual(self.panel.state.error, "")
+
+    def cancel(self, _request):
+        raise SubmissionCancelled
+
+    def request_reply(self):
+        self.panel.header.tabs.select(1)
+        self.wait_until(lambda: self.panel.state.view == View.REPLY)
+        self.panel.reply_page.draft.insert("1.0", "我来打断。")
+        self.wait_until(lambda: self.panel.state.reply_draft == "我来打断。")
+        self.panel.reply_page.preview.invoke()
+
+    def check_of_a_running_reply(self):
         gate = Event()
         self.addCleanup(gate.set)
         asked = []
@@ -257,17 +293,11 @@ class PromptDeliveryTests(PanelCase):
             return httpx.Response(500)
 
         self.outcomes["我来打断。"] = wait_for_the_gate
-        self.panel.header.tabs.select(1)
-        self.wait_until(lambda: self.panel.state.view == View.REPLY)
-        self.panel.reply_page.draft.insert("1.0", "我来打断。")
-        self.wait_until(lambda: self.panel.state.reply_draft == "我来打断。")
-        self.panel.reply_page.preview.invoke()
+        self.request_reply()
         self.wait_until(lambda: asked)
         check = asked[0].extensions[BEFORE_SUBMIT_EXTENSION]
         check()
-        self.panel.service.choose_service(TranslationProvider.MICROSOFT)
-        with self.assertRaises(SubmissionCancelled):
-            check()
+        return check
 
     def test_watching_continues_after_an_unexpected_error(self):
         self.hold("Line 1", "Line 2")

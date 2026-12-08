@@ -35,6 +35,8 @@ class LocalService:
         self.break_after = None
         self.silent_after = None
         self.trickle = False
+        self.garbled_after = None
+        self.break_delay = 0
         self.listener = socket.create_server(("127.0.0.1", 0))
         self.url = f"http://127.0.0.1:{self.listener.getsockname()[1]}"
         Thread(target=self._accept, daemon=True).start()
@@ -76,6 +78,10 @@ class LocalService:
         self.received.append(path)
         if self.break_after is not None and len(self.received) > self.break_after:
             self.break_after = None
+            sleep(self.break_delay)
+            return False
+        if self.garbled_after is not None and len(self.received) > self.garbled_after:
+            connection.sendall(b"not http\r\n\r\n")
             return False
         if self.silent_after is not None and len(self.received) > self.silent_after:
             return True
@@ -208,6 +214,39 @@ class ReusingTransportTests(unittest.TestCase):
         with self.assertRaises(StreamInterrupted):
             self.translate(client)
         sleep(0.2)
+        self.assertEqual(self.service.received, ["/v1/models", "/v1/responses"])
+
+    def test_a_late_break_is_not_sent_again(self):
+        self.enterContext(unittest.mock.patch("azerlator.reusing_transport.STALE_CONNECTION_BREAKS_WITHIN", 0.2))
+        client = self.client()
+        client.list_models()
+        self.service.break_after = 1
+        self.service.break_delay = 0.5
+        with self.assertRaises(StreamInterrupted):
+            self.translate(client)
+        self.assertEqual(self.service.received, ["/v1/models", "/v1/responses"])
+
+    def test_an_unreadable_answer_is_not_asked_for_again(self):
+        client = self.client()
+        client.list_models()
+        self.service.garbled_after = 1
+        with self.assertRaises(StreamInterrupted):
+            self.translate(client)
+        self.assertEqual(self.service.received, ["/v1/models", "/v1/responses"])
+
+    def test_closing_during_the_check_does_not_send_again(self):
+        client = self.client()
+        client.list_models()
+        self.service.break_after = 1
+        checks = []
+
+        def close_at_the_second():
+            checks.append(1)
+            if len(checks) == 2:
+                self.http.close()
+
+        with self.assertRaises(StreamInterrupted):
+            self.translate(client, close_at_the_second)
         self.assertEqual(self.service.received, ["/v1/models", "/v1/responses"])
 
     def test_a_cancelled_message_is_not_sent_again(self):

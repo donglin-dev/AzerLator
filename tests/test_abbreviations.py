@@ -1,4 +1,5 @@
 import unittest
+from time import perf_counter
 
 from azerlator.abbreviations import (
     ENTRIES,
@@ -19,14 +20,15 @@ COMBINED = {
 }
 WHOLE = {
     "ty for the run": "谢谢组队", "ty for the boost": "谢谢带我", "ty for the inv": "谢谢邀请", "ty all": "谢谢大家",
-    "hey guys": "大家好", "sry gtg": "我得走了", "healer oom": "治疗没蓝了", "lvl?": "多少级？", "where are you ??": "你在哪？",
-    "rdy ?": "准备好了吗？", "good to go": "准备好了", "wrong chat": "发错频道了", "drinking": "喝水回蓝", "dc": "掉线了",
+    "hey guys": "大家好", "sry gtg": "我得走了", "healer oom": "治疗没蓝了", "lvl?": "多少级？", "where are you ??": "在哪？",
+    "rdy ?": "准备好了吗？", "good to go": "准备好了", "wrong chat": "发错频道了", "im back": "我回来了", "no worries": "没事", "where?": "在哪？", "dc": "掉线了",
 }
 SENT = (
     "wc", "go left", "no heal", "ready go", "r u", "nice try", "ty for nothing", "lol?", "gg ty brb gn", "all", "guys",
     "bb", "gtg", "kick", "wipe", "+", "1", "right", "run", "pull", "f", "g2g", "1s", "ya", "yo", "need heals", "go ahead",
     "lets go", "anytime", "damn", "add", "later", "coming", "re", "fs", "no lol", "stop lol", "gg ty?", "ty for",
     "inv all", "res all", "buff everyone", "heal friend", "share all", "no man", "dont stop", "not sure", ":)", "<3", ", ,",
+    "heal", "back!", "almost there", "drinking", "drink", "got it all", "exactly 1 min", "bio brb", "kkk", "kkkkk", "ur welcome",
 )
 
 
@@ -82,6 +84,18 @@ class AbbreviationTests(unittest.TestCase):
         for text in SENT:
             with self.subTest(text=text):
                 self.assertIsNone(lookup(text))
+
+    def test_long_runs_of_marks_are_read_quickly(self):
+        for text in ("LFM ZG" + "!" * 60 + " need healer", "guys" + "." * 200 + " where are you", "a" + " :)" * 60 + "q",
+                     "gz" + "~!" * 100 + "x", "?" * 200 + "x", " xd" * 70 + "y", "ty " * 80):
+            with self.subTest(text=text[:20]):
+                started = perf_counter()
+                lookup(text)
+                self.assertLess(perf_counter() - started, 0.2)
+
+    def test_are_you_is_not_explained_as_ready(self):
+        self.assertEqual(lookup("where r u?").term_explanation, "u = you")
+        self.assertEqual(lookup("r?").term_explanation, "r = ready")
 
     def test_combined_phrases_follow_the_target_language(self):
         self.assertEqual(lookup("gg ty", TargetLanguage.JA).text, "ナイスゲーム、ありがとう")

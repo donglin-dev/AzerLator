@@ -31,7 +31,7 @@ GROUP_DETAIL = (
 THANKS_OR_FEELINGS = r"\b(?:ty|tysm|tyvm|thx|thanks?|love|miss|sorry|appreciate|u)\b"
 NOT_PLAYERS = (
     r"(?! (?:gear|items?|loot|weapons?|swords?|axes?|daggers?|maces?|staff|bows?|guns?|wands?|rings?|trinkets?|sets?|"
-    r"upgrades?|increase|boost|buffs?|food|check|meters?|specs?|class|classes|builds?|rotation)\b)"
+    r"on|the|this|that|it|him|her|them|down|first|faster|to stop|to wait|upgrades?|increase|boost|buffs?|food|check|meters?|specs?|class|classes|builds?|rotation)\b)"
 )
 TRADE = (
     r"\b(?:wts|wtb|wtt|selling|buying|sell|buy|each|ea|price|stacks?|obo|cod|mats|fee|tips?|tipping|paying|pay|cost|"
@@ -56,9 +56,15 @@ START_OF_REMARK = r"(?:^|(?<=[,.!?] ))"
 TOWARDS = r"\b(to|in|at|from|near|outside)"
 ALCOHOL = r"\b(?:beer|ale|wine|rum|drunk)\b"
 SECONDS = (
-    r"\b(?:seconds?|cd|cooldown|cast|lasts?|left|every|stun|tick|buff|in \d+s)\b|"
+    r"\b(?:seconds?|cds?|cooldown|cast|lasts?|left|every|stun|stunned|tick|buff|wait|respawns?|enrages?|swap|pull|in \d+s|each \d+s)\b|"
     r"\b(?:my|the|lvl|level|mid|low|high|early|late) \d+s\b"
 )
+HURT = r"\b(?:i|we|u|you|they|really|tank|mage|rogue|warrior|hunter|pet|dps) needs? heals\b"
+MIND_CONTROL = (
+    r"\bmc (?:him|her|it|the|them|that|mobs?|adds?)\b|\bmc'|"
+    r"\bpriests? (?:for|to|can|will) mc\b|\b(?:got|get|gets|getting|by|break|dispel|use|be|with) mc"
+)
+ALL_CAPITALS = r"(?-i:^[^a-z]*$)"
 HOURS = r"\b(?:per|an?|next|last|half|every|each|this|few|couple|happy|\d+) ?hrs?\b"
 
 
@@ -71,7 +77,9 @@ class Rule:
 
 
 CONTEXT_RULES = (
-    Rule(r"\bgdkp (mc|bwl|ony|zg|aq20|aq40|naxx)\b", r"\1 gold auction raid"),
+    Rule(r"\bgdkp mc\b", "Molten Core gold auction raid"),
+    Rule(r"\bmara\b(?! (?:is|was|said|can|has|will)\b)", "Maraudon"),
+    Rule(r"\bgdkp (bwl|ony|zg|aq20|aq40|naxx)\b", r"\1 gold auction raid"),
     Rule(r"\bgdkp\b", "gold auction raid"),
     Rule(r"\b(?:ty|thx|thank you|thank u|thanks) sm\b", "thank you so much"),
     Rule(r"\br (?=(?:u|you)\b)", "are "),
@@ -79,13 +87,19 @@ CONTEXT_RULES = (
     Rule(r"\b(resto|enh|enhance|ele|lf|need) sham\b", r"\1 shaman"),
     Rule(r"\bwb (?:u|you)\b", "what about you"),
     Rule(r"^wb\b(?= (?:all|guys|man|bro|everyone)\b|\s*[!,])", "welcome back"),
-    Rule(r"\bur (?=(?:welcome|good|the|a|not|so|too|awesome|amazing|funny|crazy|lucky|gonna|going|missing)\b)", "you are "),
-    Rule(r"(?<!the )(?<!our )(?<!your )(?<!a )\bgl\b(?= (?:with|on|all|guys)\b|\s*[!,]|\s*$)", "good luck"),
+    Rule(r"\bur (?=(?:welcome|good|the|a|not|so|too|awesome|amazing|funny|crazy|lucky|late|wrong|dead|kidding|fired|saying|ready|oom|gonna|going|missing)\b)", "you are "),
+    Rule(rf"({START_OF_REMARK}|\b(?:ok|ty|np|well|lol|alright) )gl\b(?= (?:with|all|guys|man|bro)\b| on \w|\s*!|\s*$)", r"\1good luck"),
     Rule(r"\b(my|your|ur|full) inv\b", r"\1 inventory"),
     Rule(r"\binv(?= (?:is full|full|space|slots?)\b)", "inventory"),
+    Rule(r"\binv(?= (?:pots?|potions?)\b)", "invisibility"),
+    Rule(r"\bgg,? wp\b", "good game, well played"),
+    Rule(r"(?-i:\brn\b)(?<!\ban rn)(?<!\ba rn)", "right now"),
+    Rule(r"\batm\b(?<!the atm)(?<!an atm)(?! machine)", "at the moment"),
+    Rule(r"\bresto (?=(?:druid|shaman|sham|spec|gear)\b)", "restoration "),
     Rule(r"\b(i|he|she|we|they|tank|healer|priest|mage|druid|just|sorry|sry) dc\b(?!')", r"\1 disconnected"),
     Rule(r"\b(?:dont|don't|stop) dot(?:ting)? (?=(?:the|it|him|them|that)\b)", "do not use poison or curses on "),
     Rule(r"\b(no|stop) dots\b", r"\1 damage over time spells"),
+    Rule(r"^\s*drinking\b(?=\W*$)", "drinking water"),
     Rule(r"\bdrinking\b(?! \w)", "drinking water", only_with=r"\b(?:oom|lom|mana|pull|wait|sec)\b", never_with=ALCOHOL),
     Rule(r"\b(need to|gotta|have to) drink\b(?! \w)", r"\1 drink water", never_with=ALCOHOL),
     Rule(rf"{START_OF_REMARK}back up\b{END_OF_REMARK}", "move back"),
@@ -100,13 +114,17 @@ CONTEXT_RULES = (
     Rule(r"\bganking\b", "ambushing and killing"),
     Rule(r"\b(?:the )?rest (?:is )?ms ?(?:>|over) ?os\b", "for all other items main role has priority over second role"),
     Rule(r"\bms ?(?:>|over) ?os\b", "main role has priority over second role"),
+    Rule(r"\bhr:? (?:nothing|none)\b", "nothing is reserved", only_with=RAID),
     Rule(r"\b(?:nothing|no) (?:is )?hrs?\b", "nothing is reserved", only_with=RAID, never_with=HOURS),
-    Rule(rf"\b(\w+) (?:is |are )?hr(?:'?e?d)?\b{END_OF_REMARK}", r"\1 is already reserved", only_with=RAID, never_with=HOURS),
+    Rule(r"\bnot hr(?:'?e?d)?\b", "not reserved", only_with=RAID, never_with=HOURS),
+    Rule(r"\b(?!(?:dont|don't|never|no|any|what|whats|who|why|we|i|they|has)\b)(\w+) (?:is |are )?hr(?:'?e?d)?\b(?=\s*(?:$|[,.!]))",
+         r"\1 is already reserved", only_with=RAID, never_with=HOURS),
     Rule(r"(?-i:\bHR\b)(?: on)?:? (?=[a-z]|$)", "already reserved: ", only_with=RAID, never_with=HOURS),
     Rule(r"\b1x? ?sr\b", "1 item reservation per player", only_with=RAID),
     Rule(r"\b([2-9])x? ?sr\b", r"\1 item reservations per player", only_with=RAID),
-    Rule(r"\bninja(?:'?e?d)? pull(?:ed|s)? again\b", "again started the fight without asking"),
-    Rule(r"\bninja(?:'?e?d)? pull(?:ed|s)?\b", "started the fight without asking"),
+    Rule(r"\bninja(?:'?e?d)? pulled again\b", "again started the fight without asking"),
+    Rule(r"\bninja(?:'?e?d)? pulled\b", "started the fight without asking"),
+    Rule(r"\bninja pull(s|ing|)\b", r"start\1 the fight without asking"),
     Rule(r"\b(i|u|you|we|he|she|they) got ninja'?e?d\b", r"\1 got robbed"),
     Rule(r"\b(got|was|were) ninja'?e?d\b", r"\1 stolen"),
     Rule(r"\bninja'?e?d\b", "stole"),
@@ -115,7 +133,7 @@ CONTEXT_RULES = (
     Rule(r"\badds? inc\b", "more monsters incoming"),
     Rule(r"\b(the|more|two|three|those|these|kill|\d+) adds\b(?! (?:\d|up|to|a|an|some|more)\b)(?!-)", r"\1 extra monsters"),
     Rule(r"\b(the|that|last|kill) add\b(?!-)(?! (?:on|ons|button|me|him|her|us|them)\b)", r"\1 extra monster"),
-    Rule(r"\binc\b", "incoming", never_with=TRADE),
+    Rule(r"(?<!monsters )\binc\b", "incoming", never_with=TRADE),
     Rule(r"\bi (?:have|got) aggro\b", "monsters are attacking me"),
     Rule(r"\bhas aggro\b", "is being attacked by monsters"),
     Rule(r"\bpull(ed|ing|) aggro\b", r"attract\1 the monsters' attention"),
@@ -129,29 +147,33 @@ CONTEXT_RULES = (
     Rule(r"\bres (?=(?:me|him|her|pls|please|the)\b)", "resurrect "),
     Rule(rf"\b(a|any|need|lf|another|1|2) locks?\b{AFTER_A_CLASS}", r"\1 warlock",
          never_with=r"\b(?:lockbox\w*|lockpick\w*|picks?|open\w*|door|chest|key)\b"),
-    Rule(rf"\b(need|lf|lf\d+m) heals\b{AFTER_A_CLASS}", r"\1 healer", never_with=r"\b(?:i|we|u|you|they|really) need heals\b"),
-    Rule(r"(?-i:\bMT\b)", "main tank player", never_with=TRADE),
-    Rule(r"(?-i:\bOT\b)", "second tank player", never_with=rf"{TRADE}|\b(?:work\w*|paid|hours?|shift)\b"),
+    Rule(rf"\b(lf|lf\d+m) heals\b{AFTER_A_CLASS}", r"\1 healer"),
+    Rule(rf"\bneed heals\b{AFTER_A_CLASS}", "need healer", only_with=r"\b(?:lfm|lf\d+m|lfg)\b", never_with=HURT),
+    Rule(r"\bneed heals(?= (?:and|for|or|pst)\b| ?[+&/])", "need healer", never_with=HURT),
+    Rule(r"(?-i:\bMT\b)", "main tank player", never_with=rf"{TRADE}|\bmt totem\b"),
+    Rule(r"(?-i:\bOT\b)", "second tank player", never_with=rf"{TRADE}|\b(?:work\w*|paid|hours?|shift|got ot)\b"),
     Rule(r"\b(sry|sorry|but),? (?:gtg|g2g)\b", r"\1 I have to go", never_with=r"\blf\d*m?\b"),
     Rule(r"\bi (?:gtg|g2g)\b", "i have to go"),
     Rule(r"\b(?:gtg|g2g)\b(?= (?:bye|cya|gn|soon|after|in \d+|for dinner|dinner|eat|sleep|to bed|to work)\b)", "I have to go",
          never_with=r"\b(?:lf\d*m?|need)\b"),
-    Rule(r"\b(then|and|we are|we're|we|were) (?:gtg|g2g)\b", r"\1 ready to go", only_with=r"\b(?:lf\d*m?|need)\b"),
+    Rule(r"\b(then|and|we are|we're) (?:gtg|g2g)\b", r"\1 ready to go",
+         only_with=r"\blf\d+m\b|\bneed (?:\d )?(?:tank|healer|heals|dps)\b|\bneed (?:1|one) more (?:and|then)\b"),
     Rule(r"\b(on|in|at) ah\b", r"\1 the auction house"),
     Rule(r"\bthe ah\b", "the auction house"),
-    Rule(rf"{TOWARDS} (?-i:IF)\b", r"\1 Ironforge"),
-    Rule(rf"{TOWARDS} (?-i:SW)\b", r"\1 Stormwind"),
+    Rule(rf"{TOWARDS} (?-i:IF)\b", r"\1 Ironforge", never_with=ALL_CAPITALS),
+    Rule(rf"{TOWARDS} (?-i:SW)\b(?! (?:corner|side|of|part|end)\b)", r"\1 Stormwind", never_with=ALL_CAPITALS),
     Rule(rf"{TOWARDS} org\b", r"\1 Orgrimmar"),
     Rule(rf"{TOWARDS} og\b{AFTER_A_PLACE}", r"\1 Orgrimmar"),
     Rule(rf"{TOWARDS} (?-i:UC)\b", r"\1 Undercity"),
     Rule(rf"{TOWARDS} (?-i:TB)\b", r"\1 Thunder Bluff"),
     Rule(rf"{TOWARDS} (?-i:BB)\b", r"\1 Booty Bay"),
     Rule(r"(?-i:\bWC\b)", "Wailing Caverns", only_with=GROUP, never_with=r"\bwrong\b"),
-    Rule(r"(?-i:\bVC\b)", "the Deadmines", only_with=GROUP, never_with=r"\b(?:discord|voice|join|mic|call|chat)\b"),
-    Rule(r"(?-i:\bST\b)", "Sunken Temple", only_with=GROUP, never_with=r"\bst (?:dps|damage|dmg|heals?|healing|healer|threat)\b"),
-    Rule(r"(?-i:\bMC\b)", "Molten Core", only_with=RAID_NIGHT, never_with=r"\bmc (?:him|her|it|the|them|that|mobs?|adds?)\b"),
-    Rule(r"\bstrat\b(?! for\b)", "Stratholme", only_with=GROUP,
-         never_with=r"\b(?:know|explain|whats?|what's|which|how|new|same|the|a|our|any|boss|good) (?:\w+ )?strat\b"),
+    Rule(r"(?-i:\bVC\b)", "the Deadmines", only_with=GROUP,
+         never_with=r"\b(?:discord|voice|join|mic|call|chat|(?:on|in|use|using|have|with) vc|vc (?:required|req|is|down|only|optional))\b"),
+    Rule(r"(?-i:\bST\b)", "Sunken Temple", only_with=GROUP, never_with=r"\bst (?:dps|damage|dmg|heals?|healing|healer|threat|louis)\b"),
+    Rule(r"(?-i:\bMC\b)", "Molten Core", only_with=RAID_NIGHT, never_with=MIND_CONTROL),
+    Rule(r"\b(lfm|lfg|lf\d+m|runs?|for|to|doing) strat\b(?! for\b)", r"\1 Stratholme", only_with=GROUP,
+         never_with=r"\b(?:ask\w*|looking|search\w*|waiting) for strat\b"),
     Rule(r"\bport(?:al)? (?=to\b)", "magic portal ",
          never_with=r"\b(?:i|ill|i'll|you|u|will|to|gonna|we|someone|anyone|any1|pls|please) port to\b"),
     Rule(r"\bcod ((?:it|them) to me|it|them|me)\b", r"mail \1 with payment on delivery"),
@@ -218,7 +240,7 @@ ALSO_ENGLISH = frozenset({
 })
 OTHER_LANGUAGE_WORDS = ((ONLY_SPANISH | ONLY_PORTUGUESE) - ALSO_ENGLISH) | {
     "que", "para", "por", "una", "uma", "los", "las", "del", "con", "com", "nao", "pero", "mas", "ich", "und", "der", "nicht",
-    "ist", "das", "ein", "eine", "auch", "wir", "danke", "est", "pour", "avec", "dans", "vous", "les", "des", "une", "pas", "je",
+    "ist", "das", "kein", "keine", "ein", "eine", "auch", "wir", "danke", "est", "pour", "avec", "dans", "vous", "les", "des", "une", "pas", "je",
     "suis", "mais", "merci",
 }
 OTHER_LANGUAGE_SIGNS = re.compile(r"[¿¡ñãõçß]", re.IGNORECASE)

@@ -24,11 +24,11 @@ ENTRIES = (
         ("谢谢组队", "謝謝組隊", "パーティーありがとう", "파티 고마워요", "gracias por el grupo", "obrigado pelo grupo"),
     ),
     (
-        ("np", "no prob", "npnp", "no problem", "no worries", "nw"),
+        ("np", "no prob", "npnp", "no problem"),
         ("不客气", "不客氣", "どういたしまして", "천만에요", "de nada", "de nada"),
     ),
     (
-        ("yw", "ur welcome", "you're welcome", "youre welcome"),
+        ("yw", "you're welcome", "youre welcome"),
         ("不客气", "不客氣", "どういたしまして", "천만에요", "de nada", "de nada"),
     ),
     (
@@ -224,7 +224,7 @@ ENTRIES = (
         ("谢谢拉我", "謝謝拉我", "召喚ありがとう", "소환 고마워요", "gracias por la invocación", "obrigado pela invocação"),
     ),
     (
-        ("its ok", "it's ok", "all good", "its fine", "it's fine"),
+        ("no worries", "nw", "its ok", "it's ok", "all good", "its fine", "it's fine"),
         ("没事", "沒事", "大丈夫", "괜찮아요", "no pasa nada", "tudo bem"),
     ),
     (
@@ -251,7 +251,7 @@ ENTRIES = (
         ("待会回来", "待會回來", "またあとで戻る", "이따 올게요", "vuelvo luego", "volto mais tarde"),
     ),
     (
-        ("back", "im back", "i'm back"),
+        ("im back", "i'm back"),
         ("我回来了", "我回來了", "戻った", "돌아왔어요", "ya volví", "voltei"),
     ),
     (
@@ -266,7 +266,7 @@ ENTRIES = (
         ("我得下线了", "我得下線了", "もう落ちるね", "이제 접속 종료해야 해요", "tengo que desconectarme", "tenho que deslogar"),
     ),
     (
-        ("brt", "be right there", "almost there"),
+        ("brt", "be right there"),
         ("马上到", "馬上到", "すぐ着く", "곧 도착해요", "ya casi llego", "já estou chegando"),
     ),
     (
@@ -330,10 +330,6 @@ ENTRIES = (
         ("等回蓝", "等回魔", "マナ回復を待って", "마나 채울 시간 주세요", "esperen, necesito maná", "esperem, preciso de mana"),
     ),
     (
-        ("drink", "drinking"),
-        ("喝水回蓝", "喝水回魔", "水を飲んでマナ回復", "물 마시고 마나 채우기", "bebiendo para recuperar maná", "bebendo para recuperar mana"),
-    ),
-    (
         (
             "summ", "summon", "summ pls", "summon pls", "sum pls", "summon me", "summ me", "need summ",
             "need summon", "need a summon",
@@ -355,7 +351,7 @@ ENTRIES = (
         ("请加状态", "請加狀態", "バフをお願い", "버프 부탁해요", "beneficios, por favor", "buffs, por favor"),
     ),
     (
-        ("heal", "heal pls", "heals pls"),
+        ("heal pls", "heals pls"),
         ("请加血", "請補血", "回復をお願い", "힐 부탁해요", "cura, por favor", "cura, por favor"),
     ),
     (
@@ -427,7 +423,7 @@ ENTRIES = (
     ),
     (
         ("where?", "where r u?", "where are you?", "where are u?", "where u at?"),
-        ("你在哪？", "你在哪？", "どこ？", "어디예요?", "¿dónde?", "onde?"),
+        ("在哪？", "在哪？", "どこ？", "어디예요?", "¿dónde?", "onde?"),
     ),
     (
         ("how much?",),
@@ -560,16 +556,16 @@ LISTENERS = frozenset({
     "all", "guys", "everyone", "every1", "man", "bro", "dude", "mate", "m8", "boys", "friend", "buddy",
 })
 NEVER_COMBINED = frozenset({
-    "r", "ready", "no", "go", "gogo", "go go", "gogogo", "stop", "hold", "wait", "sec", "pat", "adds", "mana", "drink", "heal",
-    "buff", "buffs", "share", "back", "true", "same", "res", "rez", "inv", "invite", "summ", "summon", "ding", "inc", "lag",
+    "r", "ready", "no", "bio", "got it", "exactly", "go", "gogo", "go go", "gogogo", "stop", "hold", "wait", "sec", "pat", "adds", "mana",
+    "buff", "buffs", "share", "true", "same", "res", "rez", "inv", "invite", "summ", "summon", "ding", "inc", "lag",
     "careful", "correct", "facts",
 })
 MOST_PHRASES = 3
 CLOSING_MARKS = re.compile(r"[\s!.]+$")
 QUESTION_MARKS = re.compile(r"\s*\?[\s?!.]*$")
-EMOTICONS = re.compile(r"(?:\s+xd+|\s*(?:[:;=]-?[)(dp3/o]|<3|\^\^)|[\s!.,~]+)+$")
+EMOTICONS = re.compile(r"(?:\s+xd+|\s*(?:[:;=]-?[)(dp3/o]|<3|\^\^)|[\s!.,~])++$")
 PAUSES = re.compile(r"[,!.]+")
-DRAWN_OUT_LETTER = re.compile(r"([a-z])\1{2,}")
+DRAWN_OUT_LETTER = re.compile(r"([a-jl-z])\1{2,}")
 
 
 def lookup(text: str, target: TargetLanguage = TargetLanguage.ZH_HANS) -> TranslationResult | None:
@@ -620,6 +616,8 @@ def explain(form: str, target: TargetLanguage = TargetLanguage.ZH_HANS) -> str |
     column = COLUMN[target]
     explained = []
     for part in dict.fromkeys(part.removesuffix("?") for part in form.split(" ")):
+        if part == "r" and " " in form:
+            continue
         if part in EXPANSIONS:
             explained.append(f"{part} = {EXPANSIONS[part]}")
         elif part in DESCRIPTIONS:

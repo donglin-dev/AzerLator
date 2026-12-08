@@ -146,6 +146,8 @@ class TranslationJobs:
 
     def connect(self, service: ChatTranslator | None) -> None:
         self.services.pop(OPENAI, None)
+        if self.reply_job is not None and self.reply_job.provider is OPENAI:
+            self.reply_job.dropped.set()
         if service is not None:
             self.services[OPENAI] = service
         self.live.connect(OPENAI, service)
@@ -375,6 +377,8 @@ class TranslationJobs:
             if self.services.get(provider) is translator:
                 self._learn_from(error, provider, model_id, sent_at, live=channel is not None, wanted=wanted)
             return None
+        except SubmissionCancelled:
+            return None
         except Exception:
             logger.exception("A translation task failed")
             self.state.error = text.UNEXPECTED_ERROR
@@ -407,6 +411,7 @@ class TranslationJobs:
             logger.warning("Rate limited, waiting %s seconds", "not given" if error.retry_after is None else f"{error.retry_after:.1f}")
 
     def shutdown(self) -> None:
+        self.drop_reply()
         self.executor.shutdown(wait=False, cancel_futures=True)
         self.usage.flush()
 

@@ -39,6 +39,14 @@ class GameGlossaryTests(unittest.TestCase):
         self.assertNotIn("HR", self.named("10g per hr farming"))
         self.assertIn("HR", self.named("bag hr, rest ms>os"))
         self.assertNotIn("SS", self.named("sending an ss of my gear"))
+        for name, text in (
+            ("FP", "my fps is terrible"), ("HR", "raid in 1 HR"), ("pst", "raid at 8 pm PST"), ("BiS", "bis morgen"),
+            ("adds", "add 10g and its yours"), ("summs", "sum gold pls"), ("x40 2s each", "x2 10s stun"),
+            ("x40 2s each", "5s each then swap"), ("PC", "new PC for gaming"),
+        ):
+            with self.subTest(text=text):
+                self.assertNotIn(name, self.named(text))
+        self.assertIn("Blessing of Protection", self.named("BoP the healer!")["BoP"])
         self.assertNotIn("pass", self.named("i pass by the bank"))
 
     def test_loot_rules_are_explained_in_the_order_they_appear(self):
