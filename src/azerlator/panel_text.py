@@ -306,6 +306,9 @@ BROWSER_PRIVACY_NOTE = Text(
     "チャットの本文は {} に送信され、保存される可能性があります。",
     "Chat messages are sent to {}, which may keep the text.",
 )
+PRIVACY_BY_CHANNEL = Text(
+    "按频道分别发送：", "依頻道分別傳送：", "チャンネルごとに送信先が異なります：", "Sent by channel:",
+)
 EXPLANATION_UNSUPPORTED = Text(
     "微软和谷歌翻译不支持术语解释",
     "微軟和 Google 翻譯不支援術語解釋",
@@ -432,6 +435,30 @@ LIMIT_REACHED_STATUS = Text(
     "Today’s usage has reached the daily limit, so live translation is paused and resumes tomorrow. You can "
     "raise the limit under “Token usage” in the main window.",
 )
+ONE_CHANNEL = Text("{}频道", "{}頻道", "「{}」チャンネル", "the {} channel")
+ITS_CHANNELS = Text("用它翻译的频道", "用它翻譯的頻道", "このサービスを使うチャンネル", "the channels that use it")
+PART_REFUSED = Text(
+    "{}拒绝了请求，{}已暂停。",
+    "{}拒絕了請求，{}已暫停。",
+    "{} にリクエストを拒否されたため、{}の翻訳を停止しました。",
+    "{} refused the request, so translation of {} is paused.",
+)
+PART_CHANGED = Text(
+    "{}的接口可能变了，{}已暂停。",
+    "{}的介面可能變了，{}已暫停。",
+    "{} の仕様が変わった可能性があるため、{}の翻訳を停止しました。",
+    "{} may have changed, so translation of {} is paused.",
+)
+PART_OTHER = Text("{}{}已暂停。", "{}{}已暫停。", "{}{}の翻訳を停止しました。", "{} Translation of {} is paused.")
+PART_LIMIT = Text(
+    "{} 今天的用量已达到每日上限，{}已暂停，明天自动恢复。",
+    "{} 今天的用量已達到每日上限，{}已暫停，明天自動恢復。",
+    "{} の今日の使用量が1日の上限に達したため、{}の翻訳を停止しました。明日、自動で再開します。",
+    "Today’s {} usage has reached the daily limit, so translation of {} is paused until tomorrow.",
+)
+SENTENCE_END = Text("。", "。", "。", ".")
+NOTICE_COUNT = Text("（{}/{}）", "（{}/{}）", "（{}/{}）", " ({}/{})")
+DISMISS = Text("×", "×", "×", "×")
 OPEN_USAGE = Text("在主窗口调整", "在主視窗調整", "メインウィンドウで変更", "Adjust in main window")
 
 text = catalog(globals())

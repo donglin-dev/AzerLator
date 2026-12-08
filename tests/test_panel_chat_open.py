@@ -114,7 +114,8 @@ class ChatOpeningTests(MousePanelCase):
             (BrowserRefused("微软翻译拒绝了请求，已暂停。"), [panel._resume_button, panel._main_window_button]),
         ):
             with self.subTest(error=type(error).__name__):
-                panel.state.resume(TranslationProvider.OPENAI)
+                if isinstance(error, BrowserRefused):
+                    panel.service.choose_service(TranslationProvider.MICROSOFT)
                 reason = self.pause(error)
                 self.assertIn(str(error), reason)
                 self.assertEqual(panel._status_label.cget("fg"), ALERT)

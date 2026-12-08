@@ -61,6 +61,7 @@ class PanelState:
         self.whispers_enabled = False
         self.error = ""
         self.stops: dict[TranslationProvider, Exception] = {}
+        self.dismissed: set[TranslationProvider] = set()
         self.limit_reached = False
         self._tab: ChatTab | None = None
         self._results: dict[int, list[LiveTranslationResult]] = {}
@@ -151,6 +152,7 @@ class PanelState:
             entries |= {(channel, name) for channel, name, _provider in services.chosen if channel == NAMED_CHANNEL}
         if self.whispers_enabled:
             entries |= {channel_entry(channel, None) for channel in WHISPER_CHANNELS}
+        entries = {(channel, name.casefold()): (channel, name) for channel, name in sorted(entries)}.values()
         found = {provider: frozenset(entry for entry in entries if services.service_for(*entry) is provider)
                  for provider in services.used()}
         found = {provider: channels for provider, channels in found.items() if channels}
@@ -213,6 +215,8 @@ class PanelState:
         stopped = provider or self.provider
         if stopped is not None and isinstance(error, PAUSING_ERRORS):
             self._forget_error(stopped)
+            if stopped not in self.stops:
+                self.dismissed.discard(stopped)
             self.stops[stopped] = error
             return
         self.error = str(error)
@@ -236,6 +240,8 @@ class PanelState:
 
     def switch_live(self, on: bool) -> None:
         self.live_enabled = on
+        if on:
+            self.dismissed.clear()
 
     def _record_success(self, provider: TranslationProvider | None) -> None:
         self._forget_error(provider)

@@ -17,7 +17,11 @@ from azerlator.panel_widgets import (
 )
 from azerlator.settings import BACKDROP_LEVELS, DEFAULT_BACKDROP_ALPHA, LIVE_TEXT_SIZES
 from azerlator.theme import PARCHMENT
-from azerlator.translation_provider import BROWSER_PROVIDERS, company_name
+from azerlator.translation_provider import (
+    BROWSER_PROVIDERS,
+    TranslationProvider,
+    company_name,
+)
 from azerlator.wow_capture import BlockReading
 
 NOTICE_SECONDS = 3
@@ -195,8 +199,9 @@ class SettingsPage:
         privacy = privacy_text(self._state)
         if self.privacy_note.cget("text") != privacy:
             self.privacy_note.configure(text=privacy)
-        unsupported = self._state.provider in BROWSER_PROVIDERS
-        self.explanation_switch.state(["disabled" if unsupported else "!disabled"])
+        used = self._state.services.used()
+        self.explanation_switch.state(["disabled" if used and TranslationProvider.OPENAI not in used else "!disabled"])
+        unsupported = bool(used & BROWSER_PROVIDERS)
         if unsupported == bool(self._explanation_note.winfo_manager()):
             return
         if unsupported:
@@ -206,9 +211,15 @@ class SettingsPage:
 
 
 def privacy_text(state: PanelState) -> str:
-    provider = state.provider
-    if provider is None:
+    if state.provider is None:
         return text.CHOOSE_SERVICE
+    used = state.services.used()
+    notes = [_company_privacy(provider, state)
+             for provider in sorted(used, key=lambda provider: (provider is not state.provider, provider))]
+    return notes[0] if len(notes) == 1 else "\n".join((text.PRIVACY_BY_CHANNEL, *notes))
+
+
+def _company_privacy(provider: TranslationProvider, state: PanelState) -> str:
     if provider in BROWSER_PROVIDERS:
         return text.BROWSER_PRIVACY_NOTE.format(company_name(provider))
     return text.PRIVACY_NOTE.format(provider_label(state.settings.api_base_url))

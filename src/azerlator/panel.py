@@ -7,7 +7,6 @@ from tkinter import ttk
 import httpx
 
 from azerlator import interface_text
-from azerlator.api_errors import BROWSER_PAUSES
 from azerlator.block_presence import Presence
 from azerlator.chat_source import ChatSource
 from azerlator.credentials import CredentialStore
@@ -22,6 +21,7 @@ from azerlator.panel_header import Header
 from azerlator.panel_jobs import TranslationJobs
 from azerlator.panel_live_page import LiveFont, LivePage
 from azerlator.panel_mouse import OverlayMouse
+from azerlator.panel_notices import StopAction, StopNotice, stop_notices
 from azerlator.panel_placement import (
     MIN_HEIGHT,
     MIN_WIDTH,
@@ -213,6 +213,7 @@ class Panel:
         footer.bind("<Configure>", lambda _event: self._wrap_status())
         self._resume_button = ttk.Button(footer, text=text.RETRY, command=self._resume, width=-6)
         self._main_window_button = ttk.Button(footer, text=text.OPEN_MAIN_WINDOW, command=self._open_service, width=-6)
+        self._dismiss_button = ttk.Button(footer, text=text.DISMISS, command=self._dismiss_notice, width=2)
 
         body = tk.Frame(shell, bg=CLEAR)
         body.pack(fill="both", expand=True)
@@ -319,13 +320,21 @@ class Panel:
 
     def _toggle_whispers(self) -> None:
         self.state.whispers_enabled = self._whispers.get()
+        self.state.error = ""
         self.jobs.apply_policy()
 
     def _toggle_live_from_header(self) -> None:
-        if self.jobs.running() or self.jobs.can_start_live():
+        notices = self._notices()
+        only_limited = all(notice.action is StopAction.USAGE for notice in notices)
+        if self.jobs.running() or (self.jobs.can_start_live() and (only_limited or not self.state.live_enabled)):
             self._toggle_live()
-        elif self.jobs.model_job is None:
-            self._resume()
+            return
+        for notice in notices:
+            self._act_on(notice)
+        self._update_controls()
+
+    def _notices(self) -> tuple[StopNotice, ...]:
+        return stop_notices(self.state, self.jobs, self.service)
 
     def _open_service(self) -> None:
         if self._on_service_request is not None:
@@ -339,12 +348,6 @@ class Panel:
         if self._on_show_request is not None:
             self._on_show_request()
 
-    def _limited(self) -> bool:
-        return self.state.live_enabled and self.state.provider in self.state.over_limit
-
-    def _blocked(self) -> bool:
-        return bool(self.state.pause_reason) or (not self.jobs.ready() and not self.jobs.loading(self.state.provider))
-
     def _toggle_live(self) -> None:
         if self.state.live_enabled:
             self.state.switch_live(False)
@@ -356,12 +359,20 @@ class Panel:
         self._update_controls()
 
     def _resume(self) -> None:
-        if not self._blocked() and self._limited():
+        for notice in self._notices()[:1]:
+            self._act_on(notice)
+        self._update_controls()
+
+    def _act_on(self, notice: StopNotice) -> None:
+        if notice.action is StopAction.USAGE:
             self._open_usage()
-        elif self.service.needs_setup():
+        elif notice.action is StopAction.SETUP:
             self._open_service()
         else:
-            self.service.retry(self.state.provider)
+            self.service.retry(notice.provider)
+
+    def _dismiss_notice(self) -> None:
+        self.state.dismissed |= {notice.provider for notice in self._notices()[:1] if notice.dismissible}
         self._update_controls()
 
     def _tick(self) -> None:
@@ -416,20 +427,28 @@ class Panel:
         self.channel_menu.watch()
         self.live_page.sync_windows()
 
+    def _shown_buttons(self) -> list[ttk.Button]:
+        return [button for button in (self._dismiss_button, self._main_window_button, self._resume_button)
+                if button.winfo_manager()]
+
+    def _show_buttons(self, *buttons: ttk.Button) -> None:
+        if self._shown_buttons() == list(buttons):
+            return
+        for button in self._shown_buttons():
+            button.pack_forget()
+        for button in buttons:
+            button.pack(side="right", padx=(BUTTON_GAP, 0))
+
+    def _buttons_width(self) -> int:
+        return sum(button.winfo_reqwidth() + BUTTON_GAP for button in self._shown_buttons())
+
     def _wrap_status(self) -> None:
-        footer = self._status_label.master
-        reserved = self._resume_button.winfo_reqwidth() + STATUS_GAP
-        if self._main_window_button.winfo_manager():
-            reserved += self._main_window_button.winfo_reqwidth() + BUTTON_GAP
-        if self._status_above_buttons():
-            reserved = 3 * STATUS_PAD
-        self._status_label.configure(wraplength=max(1, footer.winfo_width() - reserved))
+        reserved = 3 * STATUS_PAD if self._status_above_buttons() else self._buttons_width() + STATUS_GAP
+        self._status_label.configure(wraplength=max(1, self._footer.winfo_width() - reserved))
 
     def _status_above_buttons(self) -> bool:
-        if not self._main_window_button.winfo_manager():
-            return False
-        buttons = self._resume_button.winfo_reqwidth() + self._main_window_button.winfo_reqwidth() + BUTTON_GAP
-        return self._footer.winfo_width() - buttons - STATUS_GAP < NARROW_STATUS
+        return (len(self._shown_buttons()) > 1
+                and self._footer.winfo_width() - self._buttons_width() - STATUS_GAP < NARROW_STATUS)
 
     def _place_status(self) -> None:
         label = self._status_label
@@ -444,48 +463,28 @@ class Panel:
 
     def _update_controls(self) -> None:
         jobs = self.jobs
-        paused = self.state.pause_reason
-        ready = jobs.ready()
+        notice = next(iter(self._notices()), None)
         replying = jobs.replying()
         loading = jobs.loading(self.state.provider)
-        busy = loading or replying
-        unusable = not ready and not loading
         self.header.fit()
         self.settings_page.update_controls()
-        self.reply_page.update_controls(ready=ready, busy=busy)
-        limited = self._limited()
-        browser_paused = isinstance(self.state.pause_error, BROWSER_PAUSES)
-        if not browser_paused:
-            self._main_window_button.pack_forget()
-        elif not self._main_window_button.winfo_manager():
-            self._resume_button.pack_forget()
-            self._main_window_button.pack(side="right", padx=(BUTTON_GAP, 0))
-        if paused or unusable:
-            self._resume_button.configure(text=text.OPEN_SERVICE if self.service.needs_setup() else text.RETRY)
-            self._resume_button.pack(side="right", padx=(BUTTON_GAP, 0))
-            self._resume_button.state(["disabled" if busy else "!disabled"])
-        elif limited:
-            self._resume_button.configure(text=text.OPEN_USAGE)
-            self._resume_button.pack(side="right", padx=(BUTTON_GAP, 0))
-            self._resume_button.state(["!disabled"])
-        else:
-            self._resume_button.pack_forget()
+        self.reply_page.update_controls(ready=jobs.ready(), busy=loading or replying)
+        self._show_notice_buttons(notice)
         self._wrap_status()
 
+        paused = notice is not None and notice.paused
         incompatible = incompatible_note(self.placement.presence.state)
         hinted = self._click_hint[1] > monotonic()
         if hinted:
             status = self._click_hint[0]
         elif paused:
-            status = paused if browser_paused else text.PAUSED_STATUS.format(paused)
+            status = notice.text
         elif incompatible:
             status = incompatible
         elif self.state.error:
             status = self.state.error
-        elif limited:
-            status = text.LIMIT_REACHED_STATUS
-        elif unusable:
-            status = self._unusable_status()
+        elif notice is not None:
+            status = notice.text
         elif loading and self.state.view != View.LIVE:
             status = text.LOADING_MODELS
         elif replying and self.state.view != View.LIVE:
@@ -494,21 +493,27 @@ class Panel:
             status = self._notice[0]
         else:
             status = ""
-        alert = paused or incompatible or self.state.error or limited
+        alert = incompatible or self.state.error or (notice is not None and notice.alert)
         self._status.set(status)
         self._status_label.configure(fg=NOTE if hinted or not alert else ALERT)
-        self._paint_footer(self.state.view != View.LIVE or bool(status) or bool(paused))
+        self._paint_footer(self.state.view != View.LIVE or bool(status) or paused)
         if status:
             self._place_status()
         else:
             self._status_label.pack_forget()
 
-    def _unusable_status(self) -> str:
-        if self.state.provider is None:
-            return text.CHOOSE_SERVICE
-        if not self.jobs.connected(self.state.provider):
-            return self.jobs.model_error or text.SERVICE_NOT_CONNECTED
-        return text.TYPED_MODEL_NOTE if self.jobs.typed_model else text.CHOOSE_MODEL
+    def _show_notice_buttons(self, notice: StopNotice | None) -> None:
+        if notice is None:
+            self._show_buttons()
+            return
+        self._resume_button.configure(text={
+            StopAction.RETRY: text.RETRY, StopAction.SETUP: text.OPEN_SERVICE, StopAction.USAGE: text.OPEN_USAGE,
+        }[notice.action])
+        busy = notice.action is not StopAction.USAGE and (
+            self.jobs.loading(notice.provider) or (self.jobs.replying() and notice.provider is self.state.provider))
+        self._resume_button.state(["disabled" if busy else "!disabled"])
+        self._show_buttons(*([self._dismiss_button] if notice.dismissible else []),
+                           *([self._main_window_button] if notice.browser else []), self._resume_button)
 
     def change_history(self, **changes) -> bool:
         if not self._saved.persist(**changes):

@@ -79,6 +79,7 @@ class TranslationJobs:
             provider: BrowserTranslationService(http, provider) for provider in BROWSER_PROVIDERS
         }
         self.live = LiveTranslation(self.services, clock=clock)
+        self._translating = state.translating()
         self._settling = False
         self._hold = RateLimitHold()
         self.live_jobs: dict[Future[LiveTranslationResult | None], tuple[LiveTask, float]] = {}
@@ -161,14 +162,24 @@ class TranslationJobs:
             self.apply_policy()
 
     def apply_policy(self) -> None:
-        if not self._settling:
-            self.live.configure(self.state.live_policy(unready=self.unready()))
+        if self._settling:
+            return
+        self._recall_dismissed_notices()
+        self.live.configure(self.state.live_policy(unready=self.unready()))
+
+    def _recall_dismissed_notices(self) -> None:
+        before, self._translating = self._translating, self.state.translating()
+        added = {provider for provider, channels in self._translating.items() if channels - before.get(provider, frozenset())}
+        self.state.dismissed -= added
+        if not self.unstopped() - self.state.over_limit:
+            self.state.dismissed.clear()
 
     def clear_live(self) -> None:
         self.live.clear()
 
     def request_models(self, base_url: str, new_key: str) -> None:
         self.model_error = ""
+        self.state.dismissed.discard(OPENAI)
         self.model_job = self.executor.submit(self._load_models, base_url, new_key)
         self.apply_policy()
 
@@ -321,6 +332,7 @@ class TranslationJobs:
         if reached == self.state.limit_reached:
             return
         self.state.limit_reached = reached
+        self.state.dismissed.discard(OPENAI)
         logger.info("Today's token usage is %s the daily limit", "at" if reached else "below")
         self.apply_policy()
 

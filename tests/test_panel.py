@@ -110,8 +110,10 @@ class PanelTests(PanelCase):
         self.assertEqual(str(self.panel._status_label.cget("foreground")).upper(), ALERT)
 
     def test_panel_has_no_close_button(self):
+        self.assertFalse(self.panel._dismiss_button.winfo_manager())
         self.assertFalse(any(
             isinstance(widget, ttk.Button) and widget.cget("text") in {"×", "关闭小窗"}
+            and widget is not self.panel._dismiss_button
             for widget in [*self.descendants(self.panel.header.window), *self.descendants(self.root)]
         ))
 
