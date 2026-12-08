@@ -55,7 +55,7 @@ class OverlayMouseTests(MousePanelCase):
     def setUp(self):
         super().setUp()
         self.open_with_mouse(*(TranslationRow(order, "party", "Alpha", "收到。", None, None) for order in range(1, 61)))
-        self.wait_until(lambda: self.mouse.layout is not None)
+        self.wait_until(lambda: self.mouse.layout is not None and self.mouse.layout.targets)
 
     def test_hook_is_wanted_only_while_the_live_page_is_shown(self):
         self.assertTrue(self.mouse.running)
