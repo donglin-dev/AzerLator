@@ -79,7 +79,7 @@ Whispers are not translated unless you turn that on in the settings. How to chan
 
 - **Interface language**: 简体中文, 繁體中文, 日本語, English. If yours is not listed, pick English.
 - **Translation language**: 简体中文, 繁體中文, 日本語, 한국어, Español, Português (Brasil). Whatever language the chat was written in, it comes out in the one you picked.
-- The author checked the interface text, the Simplified Chinese, Traditional Chinese and Japanese output, and the English written on the Reply page. The exception is the dictionary of short phrases built into AzerLator: the Traditional Chinese and Japanese entries added in 0.7.0 have not been checked yet. **Korean, Spanish and Portuguese output has not been checked by anyone who speaks these languages.** If something reads wrong, open an issue.
+- The author checked the interface text, the Simplified Chinese, Traditional Chinese and Japanese output, and the English written on the Reply page. **Korean, Spanish and Portuguese output has not been checked by anyone who speaks these languages.** If something reads wrong, open an issue.
 
 ## Privacy
 
