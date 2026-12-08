@@ -59,6 +59,13 @@ class ScreenshotOutputTests(unittest.TestCase):
                 self.assertNotIn('"docs"', text)
                 self.assertNotIn('"verification"', text)
 
+    def test_settings_tool_shoots_services_chosen_by_channel(self):
+        text = (ROOT / "tools" / "settings_screenshots.py").read_text(encoding="utf-8")
+        for name in ("service-1-no-key", "service-2-key-fields", "service-3-usable-key", "channels-no-key", "channels",
+                     "overlay-one-stopped", "overlay-two-stopped"):
+            with self.subTest(name=name):
+                self.assertIn(f'"{name}"', text)
+
     def test_missing_output_folder_is_an_error(self):
         for name in self.TOOLS:
             tree = ast.parse((ROOT / "tools" / name).read_text(encoding="utf-8"))

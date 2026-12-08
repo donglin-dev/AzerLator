@@ -6,6 +6,7 @@ from azerlator.translation_provider import TranslationProvider, provider_from
 NAMED_CHANNEL = "channel"
 WHISPER_ROW_CHANNEL = "whisper"
 ROW_CHANNELS = (*(channel for channel in SELECTABLE_CHANNELS if channel != NAMED_CHANNEL), WHISPER_ROW_CHANNEL)
+INTERFACE_ORDER = tuple(TranslationProvider)
 
 type ChannelEntry = tuple[str, str]
 
@@ -34,6 +35,9 @@ class ChannelServices:
     def used(self) -> frozenset[TranslationProvider]:
         chosen = frozenset(provider for _channel, _name, provider in self.chosen)
         return chosen if self.default is None else chosen | {self.default}
+
+    def in_order(self) -> tuple[TranslationProvider, ...]:
+        return tuple(sorted(self.used(), key=lambda provider: (provider is not self.default, INTERFACE_ORDER.index(provider))))
 
     def with_choice(self, entry: ChannelEntry, provider: TranslationProvider | None) -> ChannelServices:
         others = tuple(choice for choice in self.chosen if not _same((choice[0], choice[1]), entry))

@@ -72,8 +72,8 @@ class ServiceControl:
         )
 
     def _stopped_reason(self) -> str:
-        used = sorted(self._state.services.used(), key=lambda provider: (provider is not self._state.provider, provider))
-        return next((str(self._state.stops[provider]) for provider in used if provider in self._state.stops), "")
+        stops = self._state.stops
+        return next((str(stops[provider]) for provider in self._state.services.in_order() if provider in stops), "")
 
     def _has_key(self) -> bool:
         return self._credentials.saved() or (not is_frozen() and bool(os.getenv("OPENAI_API_KEY", "").strip()))

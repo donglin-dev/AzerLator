@@ -3,7 +3,7 @@ import os
 import sys
 import time
 import tkinter as tk
-from datetime import date, timedelta
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -11,7 +11,13 @@ import httpx
 from PIL import ImageGrab
 
 from azerlator import __version__, desktop_window, interface_text
-from azerlator.chat_source import ChatRecord, ChatSnapshot, ChatSource, ChatTab
+from azerlator.chat_source import (
+    ChatMessage,
+    ChatRecord,
+    ChatSnapshot,
+    ChatSource,
+    ChatTab,
+)
 from azerlator.credentials import CredentialStore
 from azerlator.desktop_history import HistoryAccess
 from azerlator.desktop_state import BlockSection, BlockView, LanguageChoices
@@ -34,6 +40,7 @@ LANGUAGE_FLAG = "--language="
 WORK_HEIGHT_FLAG = "--work-height="
 SERVICE_FLAG = "--service="
 NO_SERVICE = "none"
+BY_CHANNEL = "by-channel"
 ICON = ROOT / "assets" / "icon" / "azerlator.ico"
 GAME = Path(r"C:\Program Files (x86)\World of Warcraft")
 EXECUTABLE = Path(r"C:\Users\Player\AppData\Local\Programs\AzerLator\AzerLator.exe")
@@ -46,6 +53,12 @@ NARROW_PANEL_PLACE = "320x200+80+120"
 CHAT_TAB = ChatTab(11, 1, 1)
 EMPTY_CHAT = ChatSnapshot(CHAT_TAB, 0, 0, ())
 PAUSED_STATUSES = {"refused": 429, "changed": 404}
+TRADE_CODE, GENERAL_CODE = 8, 7
+CHANNEL_CHOICES = {
+    ("trade", ""): TranslationProvider.MICROSOFT,
+    ("channel", "World"): TranslationProvider.MICROSOFT,
+    ("general", ""): TranslationProvider.GOOGLE,
+}
 STYLE_SAMPLES = {
     UILanguage.ZH_HANS: "用口语，短句。游戏术语保留英文缩写。",
     UILanguage.ZH_HANT: "用口語，短句。遊戲術語保留英文縮寫。",
@@ -88,15 +101,15 @@ def respond(request: httpx.Request) -> httpx.Response:
 class Shooter:
     def __init__(
         self, output: Path, data: Path, http: httpx.Client, work_height: int | None,
-        provider: TranslationProvider | None,
+        provider: TranslationProvider | None, *, saved_key: bool = True,
     ) -> None:
         self.output = output
         self.provider = provider
         self.snapshot = EMPTY_CHAT
         store = SettingsStore(data)
-        if provider is None:
+        if provider is None or not saved_key:
             os.environ.pop("OPENAI_API_KEY", None)
-            store.save(Settings())
+            store.save(Settings(translation_service=provider.value if provider is not None else ""))
         else:
             os.environ["OPENAI_API_KEY"] = DEMO_KEY
             store.save(Settings(model_id=MODEL, translation_service=provider.value))
@@ -159,16 +172,73 @@ class Shooter:
         ImageGrab.grab(bbox=physical, include_layered_windows=True).save(self.output / f"{name}.png")
 
     def shoot_main(self, name: str) -> None:
-        self.settle()
-        top = self.window._top
-        left, upper = top.winfo_rootx(), top.winfo_rooty()
-        self.grab((left, upper, left + top.winfo_width(), upper + top.winfo_height()), name)
+        self.shoot(self.window._top, name)
 
     def shoot_panel(self, name: str) -> None:
+        self.shoot(self.root, name)
+
+    def shoot(self, window: tk.Misc, name: str) -> None:
         self.settle()
-        root = self.root
-        left, upper = root.winfo_rootx(), root.winfo_rooty()
-        self.grab((left, upper, left + root.winfo_width(), upper + root.winfo_height()), name)
+        left, upper = window.winfo_rootx(), window.winfo_rooty()
+        self.grab((left, upper, left + window.winfo_width(), upper + window.winfo_height()), name)
+
+    def services_by_channel(self) -> None:
+        window = self.window
+        section = window.service_section
+        service = self.panel.service
+        window.show()
+        window._top.attributes("-topmost", True)
+        self.shoot_main("service-1-no-key")
+        self.channels_window("channels-no-key")
+        section.key_button.invoke()
+        section.key.insert(0, DEMO_KEY)
+        self.shoot_main("service-2-key-fields")
+        section.save_button.invoke()
+        self.wait(lambda: not service.view().busy)
+        service.choose_model(service.view().models[0])
+        section.reset()
+        self.shoot_main("service-3-usable-key")
+        service.choose_service(TranslationProvider.OPENAI)
+        self.panel.state.hear([
+            ChatMessage("channel", "Thrall", "lfm", datetime.now(UTC), channel_scope=name)
+            for name in ("World", "LookingForGroup")
+        ])
+        for entry, provider in CHANNEL_CHOICES.items():
+            service.choose_channel_service(entry, provider)
+        self.channels_window("channels")
+        window._top.attributes("-topmost", False)
+        window.hide()
+        self.stopped_services()
+
+    def channels_window(self, name: str) -> None:
+        section = self.window.service_section
+        section.channels_button.invoke()
+        channels = section.channels.window
+        channels.attributes("-topmost", True)
+        channels.lift()
+        self.shoot(channels, name)
+        channels.destroy()
+
+    def stopped_services(self) -> None:
+        panel = self.panel
+        self.root.geometry(PANEL_PLACE)
+        self.root.deiconify()
+        self.root.lift()
+        panel.header.window.lift()
+        panel._show_view(View.SETTINGS)
+        self.shoot_panel("overlay-privacy")
+        panel._show_view(View.LIVE)
+        panel.state.switch_live(True)
+        panel.jobs.apply_policy()
+        self.settle()
+        for number, (code, name) in enumerate(
+                ((TRADE_CODE, "overlay-one-stopped"), (GENERAL_CODE, "overlay-two-stopped")), 1):
+            self.snapshot = ChatSnapshot(CHAT_TAB, number - 1, number, (ChatRecord(number, code, "Thrall", "refused"),))
+            self.wait(lambda number=number: len(panel.state.stops) == number)
+            self.root.geometry(PANEL_PLACE)
+            self.shoot_panel(name)
+            self.root.geometry(NARROW_PANEL_PLACE)
+            self.shoot_panel(f"{name}-narrow")
 
     def main_window(self) -> dict[str, object]:
         window = self.window
@@ -229,7 +299,7 @@ class Shooter:
     def pause(self, number: int, reason: str) -> None:
         panel = self.panel
         self.root.geometry(PANEL_PLACE)
-        panel.state.retry()
+        panel.state.resume(self.provider)
         panel.state.live_enabled = True
         panel.jobs.apply_policy()
         self.settle()
@@ -271,16 +341,21 @@ def main() -> None:
     height = flag(arguments, WORK_HEIGHT_FLAG)
     service = flag(arguments, SERVICE_FLAG) or TranslationProvider.OPENAI.value
     provider = provider_from(service)
-    if provider is None and service != NO_SERVICE:
-        raise SystemExit(f"{SERVICE_FLAG} 只接受 {NO_SERVICE}、{'、'.join(TranslationProvider)}")
+    if provider is None and service not in {NO_SERVICE, BY_CHANNEL}:
+        raise SystemExit(f"{SERVICE_FLAG} 只接受 {NO_SERVICE}、{BY_CHANNEL}、{'、'.join(TranslationProvider)}")
     interface_text.use(language)
     output = folder / language.value
     if provider in BROWSER_PROVIDERS or provider is None:
         output /= service
     output.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory() as directory, httpx.Client(transport=httpx.MockTransport(respond)) as http:
-        shooter = Shooter(output, Path(directory), http, int(height) if height else None, provider)
+        by_channel = service == BY_CHANNEL
+        shooter = Shooter(output, Path(directory), http, int(height) if height else None,
+                          TranslationProvider.MICROSOFT if by_channel else provider, saved_key=not by_channel)
         try:
+            if by_channel:
+                shooter.services_by_channel()
+                return
             measured = shooter.main_window()
             shooter.panel_pages()
         finally:

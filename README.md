@@ -41,13 +41,15 @@ The settings you rarely touch live in the main window: the translation service, 
 - **Microsoft Translator and Google Translate**: free, no account and no API key. One click and they work. They are not great with game terms. AzerLator uses them through non-public endpoints, which may stop working or be limited at any time.
 - **OpenAI or a compatible endpoint**: knows game terms better, explains slang and follows the style you write. The API key is yours to bring: get one from OpenAI or another provider with an OpenAI-compatible API. The provider bills you for what you use. The main window shows how many tokens went out over the last 7 days, and you can set a daily limit that pauses live translation when it is reached.
 
+You can also mix them: let the busy Trade channel use Microsoft and keep OpenAI for everything else. "Set by channel…" in the main window lists every channel.
+
 Chat is sent to the company you choose, which may keep the text. Until you choose, nothing is sent.
 
 ## Download and install
 
 1. Download the latest `AzerLator-<version>-setup.exe` from the [Releases page](../../releases). That is the only place the installer is published. A copy from anywhere else is not ours.
 2. Double-click it and pick a language. It needs no administrator rights. Leave "Launch AzerLator and install the color block in the game" ticked on the last page. AzerLator finds the game by itself and installs the color block.
-3. In the main window, choose one under "Translation service". For Microsoft or Google, one click is all it takes. For OpenAI, enter your API key, click "Save and refresh models" and pick a translation model.
+3. In the main window, choose one under "Translation service". For Microsoft or Google, one click is all it takes. For OpenAI, click "Enter API key…", enter your key, click "Save and refresh models" and pick a translation model.
 4. Enter the game. If it was already running, type `/reload` in the chat box. The color block shows up in a bottom corner, the overlay pops up, and you are done.
 
 <details>

@@ -47,6 +47,11 @@ class ChannelServicesTests(unittest.TestCase):
         self.assertIsNone(followed.chosen_for(trade))
         self.assertIs(followed.service_for("trade", None), OPENAI)
 
+    def test_services_in_use_are_listed_with_the_default_first(self):
+        services = ChannelServices(OPENAI).with_choice(("general", ""), GOOGLE).with_choice(("trade", ""), MICROSOFT)
+        self.assertEqual(services.in_order(), (OPENAI, MICROSOFT, GOOGLE))
+        self.assertEqual(ChannelServices(None).in_order(), ())
+
     def test_rows_hold_every_fixed_channel_once(self):
         self.assertEqual(ROW_CHANNELS, (
             "say", "yell", "party", "raid", "instance", "general", "trade", "guild", "officer", "raid_warning",

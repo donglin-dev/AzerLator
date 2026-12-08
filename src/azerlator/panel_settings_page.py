@@ -213,9 +213,7 @@ class SettingsPage:
 def privacy_text(state: PanelState) -> str:
     if state.provider is None:
         return text.CHOOSE_SERVICE
-    used = state.services.used()
-    notes = [_company_privacy(provider, state)
-             for provider in sorted(used, key=lambda provider: (provider is not state.provider, provider))]
+    notes = [_company_privacy(provider, state) for provider in state.services.in_order()]
     return notes[0] if len(notes) == 1 else "\n".join((text.PRIVACY_BY_CHANNEL, *notes))
 
 
