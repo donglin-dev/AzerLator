@@ -9,6 +9,9 @@ from azerlator.credentials import CredentialStore
 from azerlator.openai_client import ModelUnavailable, QuotaExceeded
 from azerlator.panel_state import View
 from azerlator.settings import SettingsStore
+from azerlator.translation_provider import TranslationProvider
+
+OPENAI = TranslationProvider.OPENAI
 
 
 class PanelServiceTests(PanelCase):
@@ -128,7 +131,7 @@ class PanelServiceTests(PanelCase):
             self.save("https://api.deepseek.com/v1", "compatible-demo-key")
         self.assertIsNone(CredentialStore(self.profile).load())
         self.assertEqual(self.stored_settings().api_base_url, "")
-        self.assertEqual(self.panel.jobs.service._client.provider, "OpenAI")
+        self.assertEqual(self.panel.jobs.services[OPENAI]._client.provider, "OpenAI")
         self.assertEqual(self.panel._status.get(), "无法保存本地设置。")
         self.assertEqual(self.view().error, "无法保存本地设置。")
 
@@ -138,7 +141,7 @@ class PanelServiceTests(PanelCase):
         self.assertIsNone(CredentialStore(self.profile).load())
         self.assertEqual(self.stored_settings().api_base_url, "")
         self.assertEqual(self.stored_settings().model_id, "gpt-6-luna")
-        self.assertEqual(self.panel.jobs.service._client.provider, "OpenAI")
+        self.assertEqual(self.panel.jobs.services[OPENAI]._client.provider, "OpenAI")
         self.assertEqual(self.view().error, "无法保存本地 API Key。")
 
     def test_saved_model_missing_from_the_list_is_reported_and_cleared_by_choosing(self):
@@ -179,11 +182,11 @@ class PanelServiceTests(PanelCase):
         for error, expected in ((APIKeyRequired("x"), True), (APIKeyRejected("x"), True),
                                 (ModelUnavailable("x"), True), (QuotaExceeded("x"), False)):
             with self.subTest(error=type(error).__name__):
-                self.panel.state.resume()
+                self.panel.state.resume(OPENAI)
                 self.panel.state.record_error(error)
                 self.assertIs(service.needs_setup(), expected)
-        self.panel.state.resume()
+        self.panel.state.resume(OPENAI)
         self.panel.jobs.models = {}
         self.assertTrue(service.needs_setup())
-        self.panel.jobs.service = None
+        self.panel.jobs.connect(None)
         self.assertFalse(service.needs_setup())

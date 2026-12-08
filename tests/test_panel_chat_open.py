@@ -12,6 +12,7 @@ from azerlator.overlay_mouse import LinkClicked, LinkKind
 from azerlator.panel_chat_open import open_message
 from azerlator.panel_state import TranslationRow
 from azerlator.theme import ALERT, NOTE
+from azerlator.translation_provider import TranslationProvider
 
 EMPTY, READY = InputState.CHAT_EMPTY, InputState.OPEN_COMMAND
 ORIGIN = MessageOrigin(11, 5, 0x1A2B3C4D)
@@ -113,7 +114,7 @@ class ChatOpeningTests(MousePanelCase):
             (BrowserRefused("微软翻译拒绝了请求，已暂停。"), [panel._resume_button, panel._main_window_button]),
         ):
             with self.subTest(error=type(error).__name__):
-                panel.state.resume()
+                panel.state.resume(TranslationProvider.OPENAI)
                 reason = self.pause(error)
                 self.assertIn(str(error), reason)
                 self.assertEqual(panel._status_label.cget("fg"), ALERT)

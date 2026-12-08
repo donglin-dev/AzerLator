@@ -17,7 +17,7 @@ from azerlator.api_errors import BrowserRefused
 from azerlator.auth import APIKeyRequired
 from azerlator.chat_source import ChatMessage, ChatTab
 from azerlator.credentials import CredentialStore
-from azerlator.panel_jobs import BROWSER_INTERVAL, TranslationJobs
+from azerlator.panel_jobs import BROWSER_INTERVAL, MAX_WORKERS, TranslationJobs
 from azerlator.panel_saved_settings import SavedSettings
 from azerlator.panel_service import ServiceControl
 from azerlator.settings import Settings, SettingsStore
@@ -67,6 +67,8 @@ class BrowserServiceCase(unittest.TestCase):
         outcome = self.outcomes.pop((service, text), None) or self.outcomes.pop(text, None)
         if isinstance(outcome, Exception):
             raise outcome
+        if isinstance(outcome, httpx.Response):
+            return outcome
         return reply if outcome is None else httpx.Response(outcome)
 
     def start(self):
@@ -214,12 +216,11 @@ class ChoiceTests(BrowserServiceCase):
         self.saved.persist(style_prompt="短句")
         before = self.stored()
         self.assertTrue(self.service.choose_service(GOOGLE))
-        self.assertEqual(self.service.view().models, ())
         self.assertTrue(self.service.choose_service(OPENAI))
         self.run_until(self.jobs.ready)
         self.assertEqual(self.stored(), before)
         self.assertEqual(self.credentials.load(), DEMO_KEY)
-        self.assertEqual(self.requests.count(("openai", "models")), 2)
+        self.assertEqual(self.requests.count(("openai", "models")), 1)
 
     def test_choosing_the_same_service_again_changes_nothing(self):
         self.start_with(MICROSOFT)
@@ -318,15 +319,14 @@ class PauseTests(BrowserServiceCase):
         self.outcomes["Line 1"] = 429
         self.receive("Line 1", "Line 2")
         self.run_until(lambda: isinstance(self.state.pause_error, BrowserRefused))
-        self.assertFalse(self.state.live_enabled)
+        self.assertFalse(self.jobs.running())
         self.assertFalse(self.service.needs_setup())
         self.now += 60
         self.receive("Line 3")
         self.settle()
         self.assertEqual(self.sent(), ["Line 1"])
-        self.state.retry()
-        self.jobs.apply_policy()
-        self.assertTrue(self.state.live_enabled)
+        self.service.retry(MICROSOFT)
+        self.assertTrue(self.jobs.running())
         self.assertEqual((self.state.error, self.state.pause_reason), ("", ""))
         self.receive()
         self.receive("Line 4")
@@ -340,8 +340,7 @@ class PauseTests(BrowserServiceCase):
         self.outcomes["等我一下"] = 403
         self.write_reply("等我一下")
         self.run_until(lambda: isinstance(self.state.pause_error, BrowserRefused))
-        self.state.retry()
-        self.jobs.apply_policy()
+        self.service.retry(MICROSOFT)
         self.assertFalse(self.state.live_enabled)
         self.assertEqual(self.state.pause_reason, "")
         self.assertEqual(self.state.reply_draft, "等我一下")
@@ -472,15 +471,15 @@ class SwitchingTests(BrowserServiceCase):
         self.switch_on()
         self.service.choose_service(OPENAI)
         self.run_until(lambda: self.state.pause_error is not None)
-        self.assertFalse(self.state.live_enabled)
+        self.assertFalse(self.jobs.running())
         self.assertIsInstance(self.state.pause_error, APIKeyRequired)
         self.assertTrue(self.service.needs_setup())
         self.receive("Line 1")
         self.assertEqual(self.service.save(self.state.settings.api_base_url, DEMO_KEY), "")
         self.run_until(lambda: self.jobs.model_job is None)
-        self.assertFalse(self.state.live_enabled)
+        self.assertFalse(self.jobs.running())
         self.assertTrue(self.service.choose_model(self.service.view().models[0]))
-        self.assertTrue(self.state.live_enabled)
+        self.assertTrue(self.jobs.running())
         self.receive()
         self.receive("Line 2")
         self.run_until(lambda: [original for _text, original in self.rows()] == ["Line 2"])
@@ -503,12 +502,12 @@ class SwitchingTests(BrowserServiceCase):
         self.outcomes["models"] = httpx.ConnectError("offline")
         self.service.choose_service(OPENAI)
         self.run_until(lambda: self.jobs.model_job is None)
-        self.assertFalse(self.state.live_enabled)
-        self.assertNotEqual(self.state.error, "")
-        self.service.reload()
+        self.assertFalse(self.jobs.running())
+        self.assertNotEqual(self.service.view().error, "")
+        self.service.retry(OPENAI)
         self.run_until(self.jobs.ready)
-        self.assertTrue(self.state.live_enabled)
-        self.assertEqual(self.state.error, "")
+        self.assertTrue(self.jobs.running())
+        self.assertEqual(self.service.view().error, "")
 
     def test_an_unusable_address_stops_with_the_reason(self):
         self.store.save(Settings(translation_service="microsoft", api_base_url="ftp://example.test"))
@@ -516,18 +515,8 @@ class SwitchingTests(BrowserServiceCase):
         self.switch_on()
         self.service.choose_service(OPENAI)
         self.settle()
-        self.assertFalse(self.state.live_enabled)
-        self.assertNotEqual(self.state.error, "")
-
-    def test_refreshing_the_models_still_turns_translation_off(self):
-        self.start_with(MICROSOFT)
-        self.service.choose_service(OPENAI)
-        self.run_until(self.jobs.ready)
-        self.assertTrue(self.state.live_enabled)
-        self.service.reload()
-        self.run_until(lambda: self.jobs.model_job is None)
-        self.settle()
-        self.assertFalse(self.state.live_enabled)
+        self.assertFalse(self.jobs.running())
+        self.assertNotEqual(self.service.view().error, "")
 
     def test_a_late_failure_of_the_old_service_is_ignored(self):
         self.start_with(OPENAI)
@@ -569,7 +558,7 @@ class SwitchingTests(BrowserServiceCase):
         self.start_with(MICROSOFT)
         gate = Event()
         self.addCleanup(gate.set)
-        blockers = [self.jobs.executor.submit(gate.wait, 5) for _ in range(4)]
+        blockers = [self.jobs.executor.submit(gate.wait, 5) for _ in range(MAX_WORKERS)]
         self.write_reply("等我一下")
         self.tick()
         self.assertIsNotNone(self.jobs.reply_job)
@@ -588,7 +577,7 @@ class SwitchingTests(BrowserServiceCase):
         self.assertIsNone(self.jobs.live.translate(task))
         self.assertEqual(self.requests, [])
 
-    def test_a_model_list_that_arrives_after_switching_is_ignored(self):
+    def test_a_model_list_that_arrives_after_switching_changes_nothing_else(self):
         self.store.save(Settings(translation_service="openai", model_id=MODEL))
         self.credentials.save(DEMO_KEY)
         self.start()
@@ -596,7 +585,7 @@ class SwitchingTests(BrowserServiceCase):
         self.service.choose_service(MICROSOFT)
         job.result(3)
         self.settle()
-        self.assertEqual(self.jobs.models, {})
+        self.assertIs(self.state.provider, MICROSOFT)
         self.assertTrue(self.jobs.ready())
         self.switch_on()
         self.receive("Line 1")
@@ -606,19 +595,20 @@ class SwitchingTests(BrowserServiceCase):
         self.start_with(OPENAI)
         self.saved.persist(daily_token_limit=100)
         self.receive("Line 1")
-        self.run_until(lambda: self.state.limited)
+        self.run_until(lambda: self.state.limit_reached)
+        self.assertFalse(self.jobs.running())
         used = self.ledger.recent(1)[0][1]
         self.assertEqual(used, DayUsage(1, 60, 40, 0))
         self.service.choose_service(MICROSOFT)
-        self.assertFalse(self.state.limited)
         self.switch_on()
+        self.assertTrue(self.jobs.running())
         self.receive("Line 2")
         self.run_until(lambda: ("微软译文", "Line 2") in self.rows())
         self.assertEqual(self.ledger.recent(1)[0][1], used)
         self.service.choose_service(OPENAI)
         self.run_until(self.jobs.ready)
         self.switch_on()
-        self.assertTrue(self.state.limited)
+        self.assertFalse(self.jobs.running())
         self.receive("Line 3")
         self.settle()
         self.assertEqual(self.sent(), ["Line 1", "Line 2"])

@@ -30,16 +30,16 @@ def completed(usage):
 
 
 class LimitStateTests(unittest.TestCase):
-    def test_reached_limit_disables_the_policy_and_keeps_the_switch_on(self):
+    def test_reached_limit_stops_openai_and_keeps_the_switch_on(self):
         state = PanelState(Settings(model_id="gpt-6-luna", translation_service="openai"))
         state.live_enabled = True
-        self.assertTrue(state.live_policy().enabled)
+        self.assertTrue(state.live_policy().allows_channel("say"))
         state.limit_reached = True
-        self.assertFalse(state.live_policy().enabled)
+        self.assertFalse(state.live_policy().allows_channel("say"))
         self.assertTrue(state.live_enabled)
         self.assertEqual(state.pause_reason, "")
         state.limit_reached = False
-        self.assertTrue(state.live_policy().enabled)
+        self.assertTrue(state.live_policy().allows_channel("say"))
 
 
 class UsageLimitTests(unittest.TestCase):

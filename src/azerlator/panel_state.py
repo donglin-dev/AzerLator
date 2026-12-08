@@ -4,7 +4,13 @@ from enum import StrEnum
 
 from azerlator.api_errors import BROWSER_PAUSES
 from azerlator.auth import APIKeyRejected, APIKeyRequired
-from azerlator.channel_services import ChannelServices
+from azerlator.channel_services import (
+    NAMED_CHANNEL,
+    ChannelEntry,
+    ChannelServices,
+    channel_entry,
+    choices_from,
+)
 from azerlator.chat_source import (
     SCOPED_CHANNELS,
     WHISPER_CHANNELS,
@@ -21,11 +27,7 @@ from azerlator.live_translation import (
 from azerlator.openai_client import ModelUnavailable, QuotaExceeded
 from azerlator.settings import Settings
 from azerlator.translation import Direction, TranslationRequest, TranslationResult
-from azerlator.translation_provider import (
-    BROWSER_PROVIDERS,
-    TranslationProvider,
-    provider_from,
-)
+from azerlator.translation_provider import TranslationProvider, provider_from
 
 PAUSING_ERRORS = (APIKeyRequired, APIKeyRejected, ModelUnavailable, QuotaExceeded, *BROWSER_PAUSES)
 TRANSCRIPT_LIMIT = 80
@@ -58,10 +60,8 @@ class PanelState:
         self.live_enabled = False
         self.whispers_enabled = False
         self.error = ""
-        self.pause_error: Exception | None = None
+        self.stops: dict[TranslationProvider, Exception] = {}
         self.limit_reached = False
-        self.live_awaits_service = False
-        self._live_before_pause = False
         self._tab: ChatTab | None = None
         self._results: dict[int, list[LiveTranslationResult]] = {}
         self._pending: tuple[PendingTranslation, ...] = ()
@@ -89,14 +89,16 @@ class PanelState:
         self._results.clear()
         self._pending = ()
 
-    def add_live_result(self, result: LiveTranslationResult, *, local: bool = False) -> bool:
+    def add_live_result(
+        self, result: LiveTranslationResult, *, local: bool = False, provider: TranslationProvider | None = None,
+    ) -> bool:
         if result.tab != self._tab:
             return False
         results = self._results.setdefault(result.tab.tab_id, [])
         insort(results, result, key=lambda kept: kept.order)
         del results[:-TRANSCRIPT_LIMIT]
         if not local:
-            self._record_success()
+            self._record_success(provider)
         return results[0].order <= result.order
 
     def set_pending_messages(self, pending: tuple[PendingTranslation, ...]) -> bool:
@@ -138,41 +140,53 @@ class PanelState:
         return provider_from(self.settings.translation_service)
 
     @property
-    def uses_browser(self) -> bool:
-        return self.provider in BROWSER_PROVIDERS
+    def services(self) -> ChannelServices:
+        return ChannelServices(self.provider, choices_from(self.settings.channel_services))
+
+    def translating(self) -> dict[TranslationProvider, frozenset[ChannelEntry]]:
+        services = self.services
+        entries = {channel_entry(channel, None) for channel in self.settings.live_channels}
+        entries |= {channel_entry(channel, name) for channel, name in self.settings.live_channel_names}
+        if NAMED_CHANNEL in self.settings.live_channels:
+            entries |= {(channel, name) for channel, name, _provider in services.chosen if channel == NAMED_CHANNEL}
+        if self.whispers_enabled:
+            entries |= {channel_entry(channel, None) for channel in WHISPER_CHANNELS}
+        found = {provider: frozenset(entry for entry in entries if services.service_for(*entry) is provider)
+                 for provider in services.used()}
+        found = {provider: channels for provider, channels in found.items() if channels}
+        return found or ({} if self.provider is None else {self.provider: frozenset()})
 
     @property
-    def active_model_id(self) -> str:
-        return self.settings.translation_service if self.uses_browser else self.settings.model_id
+    def over_limit(self) -> frozenset[TranslationProvider]:
+        return frozenset({TranslationProvider.OPENAI}) if self.limit_reached else frozenset()
 
-    @property
-    def limited(self) -> bool:
-        return self.limit_reached and not self.uses_browser
-
-    def live_policy(self) -> LiveTranslationPolicy:
+    def live_policy(self, *, unready: frozenset[TranslationProvider] = frozenset()) -> LiveTranslationPolicy:
         return LiveTranslationPolicy(
-            enabled=self.live_enabled and not self.pause_reason and not self.limited,
+            enabled=self.live_enabled,
             whispers=self.whispers_enabled,
-            model_id=self.active_model_id,
+            model_id=self.settings.model_id,
             style_prompt=self.settings.style_prompt,
             channels=frozenset(self.settings.live_channels) | WHISPER_CHANNELS,
             channel_names=frozenset(self.settings.live_channel_names),
             explain_terms=self.settings.show_term_explanation,
             target=self.target_language,
-            services=ChannelServices(self.provider),
+            services=self.services,
+            stopped=self.stops.keys() | unready | self.over_limit,
         )
 
     def reply_request(self) -> TranslationRequest:
         return TranslationRequest(
-            Direction.REPLY, self.reply_draft.strip(), self.settings.style_prompt, self.active_model_id,
+            Direction.REPLY, self.reply_draft.strip(), self.settings.style_prompt, self.settings.model_id,
             target=self.target_language,
         )
 
-    def complete_reply(self, request: TranslationRequest, result: TranslationResult) -> None:
+    def complete_reply(
+        self, request: TranslationRequest, result: TranslationResult, provider: TranslationProvider | None = None,
+    ) -> None:
         self._reply = result
         self._reply_english = result.text
         self._translated_draft = request.text
-        self._record_success()
+        self._record_success(provider)
 
     @property
     def copy_text(self) -> str | None:
@@ -186,42 +200,45 @@ class PanelState:
     def reply_is_previous(self) -> bool:
         return self._reply is not None and self._translated_draft != self.reply_draft.strip()
 
-    def record_error(self, error: Exception) -> None:
+    @property
+    def error(self) -> str:
+        return self._error
+
+    @error.setter
+    def error(self, message: str) -> None:
+        self._error = message
+        self._error_source: TranslationProvider | None = None
+
+    def record_error(self, error: Exception, provider: TranslationProvider | None = None) -> None:
+        stopped = provider or self.provider
+        if stopped is not None and isinstance(error, PAUSING_ERRORS):
+            self._forget_error(stopped)
+            self.stops[stopped] = error
+            return
         self.error = str(error)
-        if isinstance(error, PAUSING_ERRORS):
-            if self.pause_error is None:
-                self._live_before_pause = self.live_enabled
-            self.pause_error = error
-            self.live_enabled = False
+        self._error_source = provider
+
+    def _forget_error(self, provider: TranslationProvider | None) -> None:
+        if self._error_source in (None, provider):
+            self.error = ""
+
+    @property
+    def pause_error(self) -> Exception | None:
+        return None if self.provider is None else self.stops.get(self.provider)
 
     @property
     def pause_reason(self) -> str:
         return str(self.pause_error) if self.pause_error is not None else ""
 
-    def resume(self) -> None:
-        self.error = ""
-        self.pause_error = None
-
-    def retry(self) -> None:
-        if self.pause_error is not None:
-            self.live_enabled = self._live_before_pause
-        self.resume()
-
-    @property
-    def live_wanted(self) -> bool:
-        return (self.live_enabled or self.live_awaits_service
-                or (self.pause_error is not None and self._live_before_pause))
+    def resume(self, provider: TranslationProvider) -> None:
+        self._forget_error(provider)
+        self.stops.pop(provider, None)
 
     def switch_live(self, on: bool) -> None:
         self.live_enabled = on
-        self.live_awaits_service = False
 
-    def carry_live_over(self) -> None:
-        self.live_enabled = self.live_awaits_service = self.live_wanted
-
-    def _record_success(self) -> None:
-        if self.pause_error is None:
-            self.error = ""
+    def _record_success(self, provider: TranslationProvider | None) -> None:
+        self._forget_error(provider)
 
 
 def _unchanged(message: ChatMessage, translation: TranslationResult | None) -> bool:

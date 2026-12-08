@@ -52,10 +52,12 @@ class Header:
         bind_drag: Callable[[tk.Canvas], None],
         show_view: Callable[[View], None],
         toggle_live: Callable[[], None],
+        running: Callable[[], bool],
     ) -> None:
         self._root = root
         self._state = state
         self._show_view = show_view
+        self._running = running
         self._space = tk.Frame(root, bg=CLEAR, height=26)
         self._space.pack(fill="x")
         header = self.window = tk.Toplevel(root, bg=WOOD)
@@ -95,7 +97,7 @@ class Header:
         drag_area.pack(side="left", fill="both", expand=True)
 
     def fit(self) -> None:
-        live = self._state.live_enabled and not self._state.limited
+        live = self._running()
         texts = (text.CHANNEL_BUTTON, text.LIVE_RUNNING if live else text.LIVE_PAUSED)
         measure = font.Font(root=self._root, font=UI_FONT).measure
         widths = [self.tabs.winfo_reqwidth(), self.settings_button.winfo_reqwidth(), DRAG_MIN_WIDTH]

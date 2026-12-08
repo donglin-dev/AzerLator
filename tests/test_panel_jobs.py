@@ -144,18 +144,16 @@ class PanelJobsTests(PanelCase):
         self.panel._tick()
         self.assertEqual(self.lines(), [])
 
-    def test_results_requested_before_refreshing_models_are_dropped(self):
+    def test_a_message_unanswered_while_refreshing_models_is_sent_again(self):
         self.hold("Line 1")
         self.start_live()
         self.add_messages(("A", "Line 1"))
         self.wait_until(lambda: self.sent == ["Line 1"])
         self.panel.service.reload()
-        self.wait_until(lambda: self.panel.jobs.model_job is None)
-        self.panel.settings_page.live_button.invoke()
+        self.wait_until(lambda: self.sent == ["Line 1", "Line 1"])
         self.gates["Line 1"].set()
         self.wait_until(lambda: not self.panel.jobs.live_jobs)
-        self.panel._tick()
-        self.assertEqual(self.lines(), [])
+        self.assertEqual(self.lines(), ["[附近] A：收到。", "Line 1"])
 
     def test_paused_first_translation_does_not_appear_on_a_new_game_tab(self):
         gate = self.response_gate = Event()

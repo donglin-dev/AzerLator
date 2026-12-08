@@ -2,10 +2,12 @@ import os
 from dataclasses import dataclass, replace
 
 from azerlator.auth import APIKeyRejected, APIKeyRequired
+from azerlator.channel_services import ChannelEntry
 from azerlator.credentials import CredentialStore
 from azerlator.openai_client import (
     InvalidBaseURL,
     ModelUnavailable,
+    QuotaExceeded,
     normalize_base_url,
 )
 from azerlator.panel_jobs import TranslationJobs
@@ -67,14 +69,40 @@ class ServiceControl:
         return ""
 
     def choose_service(self, provider: TranslationProvider) -> bool:
-        if provider is self._state.provider:
-            return True
-        if not self._saved.persist(translation_service=provider.value):
-            return False
-        self._jobs.disconnect()
-        self.reload()
-        self._jobs.settle_live()
+        with self._jobs.settled_together():
+            if provider is not self._state.provider:
+                if not self._saved.persist(translation_service=provider.value):
+                    return False
+                self._jobs.drop_reply()
+                if TranslationProvider.OPENAI not in self._state.services.used():
+                    self._jobs.model_error = ""
+            self._open(provider)
         return True
+
+    def choose_channel_service(self, entry: ChannelEntry, provider: TranslationProvider | None) -> bool:
+        services = self._state.services
+        with self._jobs.settled_together():
+            if provider is not services.chosen_for(entry):
+                chosen = services.with_choice(entry, provider).chosen
+                if not self._saved.persist(channel_services=tuple(
+                        (channel, name, choice.value) for channel, name, choice in chosen)):
+                    return False
+            self._open(provider or services.default)
+        return True
+
+    def _open(self, provider: TranslationProvider | None) -> None:
+        if provider in BROWSER_PROVIDERS:
+            self._state.resume(provider)
+        elif provider is not None and (not self._jobs.connected(provider) or provider in self._state.stops):
+            self._load_saved_service()
+
+    def retry(self, provider: TranslationProvider) -> None:
+        if provider in BROWSER_PROVIDERS or (
+                self._jobs.prepared(provider) and isinstance(self._state.stops.get(provider), QuotaExceeded)):
+            self._state.resume(provider)
+            self._jobs.apply_policy()
+        else:
+            self._load_saved_service()
 
     def _recognize_openai_player(self) -> None:
         uses_openai = self._credentials.saved() or bool(self._state.settings.model_id) or (
@@ -89,22 +117,21 @@ class ServiceControl:
     def reload(self) -> None:
         if self._state.provider is None:
             self._recognize_openai_player()
-        provider = self._state.provider
-        if provider is None:
-            return
-        if provider in BROWSER_PROVIDERS:
-            self._jobs.use_browser(provider)
-            return
+        if TranslationProvider.OPENAI in self._state.services.used():
+            self._load_saved_service()
+
+    def _load_saved_service(self) -> None:
         error = self.save(self._state.settings.api_base_url, "")
         if error:
-            self._state.error = error
+            self._jobs.model_error = error
 
-    def needs_setup(self) -> bool:
-        if self._state.pause_error is not None:
-            return isinstance(self._state.pause_error, SETUP_ERRORS)
-        if self._state.provider is None:
+    def needs_setup(self, provider: TranslationProvider | None = None) -> bool:
+        provider = provider or self._state.provider
+        if provider is None:
             return True
-        return self._jobs.service is not None and not self._jobs.ready()
+        if provider in self._state.stops:
+            return isinstance(self._state.stops[provider], SETUP_ERRORS)
+        return self._jobs.connected(provider) and not self._jobs.prepared(provider)
 
     def choose_model(self, label: str) -> bool:
         option = self._jobs.models.get(label)
@@ -120,7 +147,7 @@ class ServiceControl:
         if not self._saved.persist(model_id=model_id):
             return False
         self._jobs.model_error = ""
-        if isinstance(self._state.pause_error, ModelUnavailable):
-            self._state.resume()
-        self._jobs.settle_live()
+        if isinstance(self._state.stops.get(TranslationProvider.OPENAI), ModelUnavailable):
+            self._state.resume(TranslationProvider.OPENAI)
+        self._jobs.apply_policy()
         return True

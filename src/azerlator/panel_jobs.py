@@ -1,7 +1,8 @@
 import logging
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from concurrent.futures import Future, ThreadPoolExecutor
-from dataclasses import replace
+from contextlib import contextmanager
+from dataclasses import dataclass, replace
 from time import monotonic
 
 import httpx
@@ -25,7 +26,7 @@ from azerlator.openai_client import (
     OpenAIClient,
     RateLimited,
 )
-from azerlator.panel_state import PanelState
+from azerlator.panel_state import PAUSING_ERRORS, PanelState
 from azerlator.panel_text import text
 from azerlator.translation import (
     TranslationRequest,
@@ -37,9 +38,22 @@ from azerlator.usage import UsageLedger
 
 MAX_TRANSLATIONS = 3
 MAX_BROWSER_TRANSLATIONS = 1
+MODEL_LOADS = 1
+ABANDONED_REPLIES = 1
+MAX_WORKERS = MAX_TRANSLATIONS + MAX_BROWSER_TRANSLATIONS * len(BROWSER_PROVIDERS) + MODEL_LOADS + ABANDONED_REPLIES
 BROWSER_INTERVAL = 1.0
+OPENAI = TranslationProvider.OPENAI
 
 logger = logging.getLogger("azerlator.panel")
+
+
+@dataclass(frozen=True)
+class ReplyJob:
+    future: Future[TranslationResult]
+    request: TranslationRequest
+    provider: TranslationProvider
+    translator: ChatTranslator
+    sent_at: float
 
 
 class TranslationJobs:
@@ -59,94 +73,104 @@ class TranslationJobs:
         self.usage = usage
         self._history = history
         self._clock = clock
-        self._next_browser_start = float("-inf")
-        self.executor = ThreadPoolExecutor(max_workers=MAX_TRANSLATIONS + 1, thread_name_prefix="azerlator")
-        self.live: LiveTranslation | None = LiveTranslation(clock=clock)
-        self._connected: TranslationProvider | None = None
-        self.service: ChatTranslator | None = None
+        self._next_browser_start = dict.fromkeys(BROWSER_PROVIDERS, float("-inf"))
+        self.executor = ThreadPoolExecutor(max_workers=MAX_WORKERS, thread_name_prefix="azerlator")
+        self.services: dict[TranslationProvider, ChatTranslator] = {
+            provider: BrowserTranslationService(http, provider) for provider in BROWSER_PROVIDERS
+        }
+        self.live = LiveTranslation(self.services, clock=clock)
+        self._settling = False
         self._hold = RateLimitHold()
-        self.live_jobs: dict[Future[LiveTranslationResult | None], tuple[LiveTranslation, LiveTask, float]] = {}
+        self.live_jobs: dict[Future[LiveTranslationResult | None], tuple[LiveTask, float]] = {}
         self.model_job: Future[tuple[OpenAIClient, list[ModelOption] | None, str]] | None = None
-        self.reply_job: tuple[Future[TranslationResult], TranslationRequest, float] | None = None
+        self.reply_job: ReplyJob | None = None
         self.pending_reply: TranslationRequest | None = None
         self.models: dict[str, ModelOption] = {}
         self.typed_model = False
         self.model_error = ""
 
-    def ready(self) -> bool:
-        if self.state.uses_browser:
-            return self.service is not None
+    def connected(self, provider: TranslationProvider) -> bool:
+        return provider in self.services
+
+    def loading(self, provider: TranslationProvider | None) -> bool:
+        return provider is OPENAI and self.model_job is not None
+
+    def prepared(self, provider: TranslationProvider | None) -> bool:
+        if provider is None or not self.connected(provider):
+            return False
         model_id = self.state.settings.model_id
-        return self.service is not None and (
-            bool(model_id) if self.typed_model else model_id in {option.id for option in self.models.values()}
-        )
+        if provider is not OPENAI or self.typed_model:
+            return provider is not OPENAI or bool(model_id)
+        return model_id in {option.id for option in self.models.values()}
+
+    def ready(self) -> bool:
+        return self.prepared(self.state.provider)
+
+    def unready(self) -> frozenset[TranslationProvider]:
+        return frozenset() if self.prepared(OPENAI) or self.loading(OPENAI) else frozenset({OPENAI})
+
+    def unstopped(self) -> frozenset[TranslationProvider]:
+        return self.state.translating().keys() - self.state.stops.keys() - self.unready()
+
+    def usable(self, provider: TranslationProvider) -> bool:
+        return (self.prepared(provider) and not self.loading(provider)
+                and provider not in self.state.stops.keys() | self.state.over_limit)
 
     def can_start_live(self) -> bool:
-        return self.ready() and not self.state.pause_reason and self.model_job is None
+        return any(not self.loading(provider) for provider in self.unstopped())
+
+    def running(self) -> bool:
+        return self.state.live_enabled and bool(self.unstopped() - self.state.over_limit)
 
     def replying(self) -> bool:
         return self.pending_reply is not None or self.reply_job is not None
 
-    def free_slots(self) -> int:
-        slots = MAX_BROWSER_TRANSLATIONS if self.state.uses_browser else MAX_TRANSLATIONS
-        return slots - len(self.live_jobs) - (self.reply_job is not None)
+    def free_slots(self, provider: TranslationProvider = OPENAI) -> int:
+        slots = MAX_TRANSLATIONS if provider is OPENAI else MAX_BROWSER_TRANSLATIONS
+        replying = self.reply_job is not None and self.reply_job.provider is provider
+        return slots - sum(task.service is provider for task, _sent_at in self.live_jobs.values()) - replying
 
-    def _may_start(self) -> bool:
-        if self.free_slots() <= 0:
+    def _may_start(self, provider: TranslationProvider) -> bool:
+        if self.free_slots(provider) <= 0:
             return False
-        return self._clock() >= self._next_browser_start if self.state.uses_browser else self._hold.ready()
+        return self._hold.ready() if provider is OPENAI else self._clock() >= self._next_browser_start[provider]
 
-    def _note_start(self) -> None:
-        if self.state.uses_browser:
-            self._next_browser_start = self._clock() + BROWSER_INTERVAL
+    def _note_start(self, provider: TranslationProvider) -> None:
+        if provider is not OPENAI:
+            self._next_browser_start[provider] = self._clock() + BROWSER_INTERVAL
 
-    def use_browser(self, provider: TranslationProvider) -> None:
-        self._connect(BrowserTranslationService(self._http, provider))
+    def connect(self, service: ChatTranslator | None) -> None:
+        self.services.pop(OPENAI, None)
+        if service is not None:
+            self.services[OPENAI] = service
+        self.live.connect(OPENAI, service)
 
-    def _connect(self, service: ChatTranslator) -> None:
-        self.service = service
-        self._connected = self.state.provider
-        self.live.connect(self._connected, service)
-        self.apply_policy()
-
-    def disconnect(self) -> None:
-        if self._connected is not None:
-            self.live.connect(self._connected, None)
+    def drop_reply(self) -> None:
         if self.reply_job is not None:
-            self.reply_job[0].cancel()
-        self.service = None
-        self.live_jobs.clear()
+            self.reply_job.future.cancel()
         self.reply_job = None
         self.pending_reply = None
-        self.model_job = None
-        self.models = {}
-        self.typed_model = False
-        self.model_error = ""
-        self.state.carry_live_over()
-        self.state.resume()
 
-    def settle_live(self) -> None:
-        if self.state.live_awaits_service and self.model_job is None:
-            if self.can_start_live():
-                self.state.switch_live(True)
-            else:
-                self.state.live_enabled = False
-        self.apply_policy()
+    @contextmanager
+    def settled_together(self) -> Iterator[None]:
+        self._settling = True
+        try:
+            yield
+        finally:
+            self._settling = False
+            self.apply_policy()
 
     def apply_policy(self) -> None:
-        if self.live is not None:
-            self.live.configure(self.state.live_policy())
+        if not self._settling:
+            self.live.configure(self.state.live_policy(unready=self.unready()))
 
     def clear_live(self) -> None:
-        if self.live is not None:
-            self.live.clear()
+        self.live.clear()
 
     def request_models(self, base_url: str, new_key: str) -> None:
-        if not self.state.live_awaits_service:
-            self.state.live_enabled = False
         self.model_error = ""
-        self.apply_policy()
         self.model_job = self.executor.submit(self._load_models, base_url, new_key)
+        self.apply_policy()
 
     def _load_models(self, base_url: str, new_key: str) -> tuple[OpenAIClient, list[ModelOption] | None, str]:
         try:
@@ -165,6 +189,7 @@ class TranslationJobs:
         if client.base_url != previous.api_base_url and not self._persist(
             api_base_url=client.base_url, model_id=previous.available_model(models or []),
         ):
+            self.model_error = self.state.error
             return
         if new_key:
             try:
@@ -173,87 +198,122 @@ class TranslationJobs:
                 if self.state.settings != previous:
                     self._persist(api_base_url=previous.api_base_url, model_id=previous.model_id)
                 self.state.record_error(APIError(text.KEY_UNSAVED))
+                self.model_error = text.KEY_UNSAVED
                 return
         self.typed_model = models is None
         models = models or []
         self.models = {model_label(option): option for option in models}
         selected = self.state.settings.model_id if self.typed_model else self.state.settings.available_model(models)
-        self._connect(TranslationService(client))
-        self.state.resume()
+        self.connect(TranslationService(client))
+        self.state.resume(OPENAI)
         if self.typed_model:
             return
         if not models:
-            self.state.record_error(ModelUnavailable(text.NO_MODEL_FOR_KEY))
+            self._report_model(text.NO_MODEL_FOR_KEY)
         elif self.state.settings.model_id and not selected:
-            self.state.record_error(ModelUnavailable(text.SAVED_MODEL_MISSING))
+            self._report_model(text.SAVED_MODEL_MISSING)
+
+    def _report_model(self, problem: str) -> None:
+        self.model_error = problem
+        self.state.record_error(ModelUnavailable(problem), OPENAI)
 
     def queue_reply(self) -> bool:
         request = self.state.reply_request()
-        if (self.service is None or not self.ready() or self.state.pause_reason
-                or self.model_job is not None or self.reply_job is not None
-                or self.pending_reply is not None or not request.text):
+        if (not self.ready() or self.state.pause_reason or self.loading(self.state.provider)
+                or self.replying() or not request.text):
             return False
         self.state.error = ""
         self.pending_reply = request
         return True
 
     def start_pending_reply(self) -> None:
-        request = self.pending_reply
-        if request is None or not self._may_start():
+        request, provider = self.pending_reply, self.state.provider
+        if request is None or provider is None or not self._may_start(provider):
             return
         self.pending_reply = None
-        if self.service is not None and self.ready() and not self.state.pause_reason:
+        if self.ready() and not self.state.pause_reason:
             request = replace(request, style_prompt=self.state.settings.style_prompt)
-            self._note_start()
-            self.reply_job = (self.executor.submit(self.service.translate, request), request, monotonic())
+            translator = self.services[provider]
+            self._note_start(provider)
+            self.reply_job = ReplyJob(self.executor.submit(translator.translate, request), request, provider,
+                                      translator, monotonic())
 
     def start_live_translations(self, capture_available: bool) -> None:
-        live = self.live
-        if (live is None or not self.state.live_enabled or not capture_available
-                or self.model_job is not None or self.pending_reply is not None):
+        if not self.state.live_enabled or not capture_available:
             return
-        while self._may_start():
-            task = live.take(self.state.provider, expected_model_id=self.state.active_model_id)
+        for provider in TranslationProvider:
+            if not self.loading(provider) and (self.pending_reply is None or provider is not self.state.provider):
+                self._start_live_translations_of(provider)
+
+    def _start_live_translations_of(self, provider: TranslationProvider) -> None:
+        while self._may_start(provider):
+            task = self.live.take(provider, expected_model_id=self.state.settings.model_id)
             if task is None:
                 return
-            self._note_start()
-            self.live_jobs[self.executor.submit(live.translate, task)] = (live, task, monotonic())
+            self._note_start(provider)
+            self.live_jobs[self.executor.submit(self.live.translate, task)] = (task, monotonic())
 
     def collect_results(self) -> bool:
         transcript_changed = False
-        if self.live is not None:
-            for result in self.live.take_local():
-                self._record_chat(result)
-                transcript_changed = self.state.add_live_result(result, local=True) or transcript_changed
+        for result in self.live.take_local():
+            self._record_chat(result)
+            transcript_changed = self.state.add_live_result(result, local=True) or transcript_changed
         for job in [job for job in self.live_jobs if job.done()]:
-            live, task, sent_at = self.live_jobs.pop(job)
-            live.finish(task, retry=isinstance(job.exception(), RateLimited))
-            result = self.get_result(job, model_id=task.policy.model_id, sent_at=sent_at,
-                                     channel=channel_label(task.message.channel, task.message.channel_scope,
-                                                           task.message.official))
-            failed = result is None and task.service in BROWSER_PROVIDERS and job.exception() is not None
-            if failed:
-                result = task.as_written()
-            if result is not None and live is self.live and live.is_current(task):
-                self._record_chat(result)
-                transcript_changed = self.state.add_live_result(result, local=failed) or transcript_changed
-        if self.reply_job is not None and self.reply_job[0].done():
-            (job, request, sent_at), self.reply_job = self.reply_job, None
-            result = self.get_result(job, model_id=request.model_id, sent_at=sent_at)
-            if result is not None:
-                self.state.complete_reply(request, result)
-                if self._history is not None:
-                    self._history.record_reply(request.text, result.text)
-                self._on_reply_completed()
+            transcript_changed = self._collect_live(job, *self.live_jobs.pop(job)) or transcript_changed
+        if self.reply_job is not None and self.reply_job.future.done():
+            reply, self.reply_job = self.reply_job, None
+            self._collect_reply(reply)
         if self.model_job is not None and self.model_job.done():
             job, self.model_job = self.model_job, None
-            result = self.get_result(job)
-            if result is not None:
-                self.accept_models(*result)
-            self.model_error = self.state.error
-            self.settle_live()
+            self._collect_models(job)
         self.follow_usage()
         return transcript_changed
+
+    def _collect_live(self, job: Future[LiveTranslationResult | None], task: LiveTask, sent_at: float) -> bool:
+        error = job.exception()
+        self.live.finish(task, retry=isinstance(error, RateLimited))
+        result = self.get_result(
+            job, task.service, task.translator, model_id=task.policy.model_id, sent_at=sent_at,
+            channel=channel_label(task.message.channel, task.message.channel_scope, task.message.official),
+            wanted=self.live.is_current(task),
+        )
+        failed = result is None and task.service in BROWSER_PROVIDERS and error is not None
+        if failed:
+            result = task.as_written()
+        if result is None or not self.live.is_current(task):
+            return False
+        self._record_chat(result)
+        return self.state.add_live_result(result, local=failed, provider=task.service)
+
+    def _collect_reply(self, reply: ReplyJob) -> None:
+        request = reply.request
+        result = self.get_result(reply.future, reply.provider, reply.translator, model_id=request.model_id,
+                                 sent_at=reply.sent_at)
+        if result is None:
+            return
+        self.state.complete_reply(request, result, reply.provider)
+        if self._history is not None:
+            self._history.record_reply(request.text, result.text)
+        self._on_reply_completed()
+
+    def _collect_models(self, job: Future[tuple[OpenAIClient, list[ModelOption] | None, str]]) -> None:
+        try:
+            result = job.result()
+        except (APIError, ValueError) as error:
+            self._log_failure(error, None, None)
+            self._fail_models(error)
+        except Exception:
+            logger.exception("Loading the models failed")
+            self._fail_models(APIError(text.UNEXPECTED_ERROR))
+        else:
+            self.accept_models(*result)
+        self.apply_policy()
+
+    def _fail_models(self, error: Exception) -> None:
+        self.connect(None)
+        self.model_error = str(error)
+        if isinstance(error, PAUSING_ERRORS):
+            self.state.record_error(error, OPENAI)
 
     def follow_usage(self) -> None:
         self.usage.flush()
@@ -268,28 +328,37 @@ class TranslationJobs:
         if self._history is not None:
             self._history.record_chat(result.message, result.translation.text)
 
-    def get_result[T](self, job: Future[T], *, model_id: str = "", sent_at: float | None = None,
-                      channel: str | None = None) -> T | None:
+    def get_result[T](
+        self, job: Future[T], provider: TranslationProvider, translator: ChatTranslator, *, model_id: str,
+        sent_at: float, channel: str | None = None, wanted: bool = True,
+    ) -> T | None:
         try:
             result = job.result()
         except (APIError, ValueError) as error:
             self._log_failure(error, sent_at, channel)
-            if isinstance(error, RateLimited):
-                self._hold.limit(error.retry_after, sent_at=monotonic() if sent_at is None else sent_at)
-            if isinstance(error, ModelUnavailable) and model_id:
-                self.models = {label: option for label, option in self.models.items() if option.id != model_id}
-                if model_id != self.state.settings.model_id:
-                    return None
-            self.state.record_error(error)
-            self.apply_policy()
+            if self.services.get(provider) is translator:
+                self._learn_from(error, provider, model_id, sent_at, wanted=wanted)
             return None
         except Exception:
             logger.exception("A translation task failed")
             self.state.error = text.UNEXPECTED_ERROR
             return None
-        if sent_at is not None:
+        if provider is OPENAI:
             self._hold.succeed(sent_at=sent_at)
         return result
+
+    def _learn_from(
+        self, error: Exception, provider: TranslationProvider, model_id: str, sent_at: float, *, wanted: bool,
+    ) -> None:
+        if isinstance(error, RateLimited):
+            self._hold.limit(error.retry_after, sent_at=sent_at)
+        if isinstance(error, ModelUnavailable):
+            self.models = {label: option for label, option in self.models.items() if option.id != model_id}
+            if model_id != self.state.settings.model_id:
+                return
+        if wanted or isinstance(error, PAUSING_ERRORS):
+            self.state.record_error(error, provider)
+            self.apply_policy()
 
     def _log_failure(self, error: Exception, sent_at: float | None, channel: str | None) -> None:
         elapsed = "-" if sent_at is None else f"{monotonic() - sent_at:.2f}s"

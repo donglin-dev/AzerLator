@@ -189,14 +189,13 @@ class SettingsPage:
         self._notify(text.CLEARED_NOTICE, NOTICE_SECONDS)
         self._update_controls()
 
-    def update_controls(self, *, ready: bool) -> None:
-        self.live_on.set(self._state.live_enabled)
-        self.live_button.state(["!disabled" if ready and not self._state.pause_reason
-                                and self._jobs.model_job is None else "disabled"])
+    def update_controls(self) -> None:
+        self.live_on.set(self._state.live_enabled and bool(self._jobs.unstopped()))
+        self.live_button.state(["!disabled" if self._jobs.can_start_live() else "disabled"])
         privacy = privacy_text(self._state)
         if self.privacy_note.cget("text") != privacy:
             self.privacy_note.configure(text=privacy)
-        unsupported = self._state.uses_browser
+        unsupported = self._state.provider in BROWSER_PROVIDERS
         self.explanation_switch.state(["disabled" if unsupported else "!disabled"])
         if unsupported == bool(self._explanation_note.winfo_manager()):
             return

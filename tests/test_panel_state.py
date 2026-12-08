@@ -9,10 +9,8 @@ from azerlator.auth import APIKeyRejected
 from azerlator.chat_source import ChatMessage, ChatTab, MessageOrigin
 from azerlator.languages import TargetLanguage
 from azerlator.live_translation import (
-    LiveTranslation,
     LiveTranslationResult,
     PendingTranslation,
-    RateLimitHold,
 )
 from azerlator.openai_client import (
     ModelOption,
@@ -26,6 +24,7 @@ from azerlator.settings import Settings
 from azerlator.translation import TranslationResult
 from azerlator.translation_provider import TranslationProvider
 
+OPENAI = TranslationProvider.OPENAI
 TAB = ChatTab(11, 1, 1)
 OTHER_TAB = ChatTab(11, 2, 2)
 MESSAGE = ChatMessage("say", "Example", "LoS around the corner.", datetime.now(UTC))
@@ -33,7 +32,7 @@ RESULT = LiveTranslationResult(TAB, MESSAGE, TranslationResult("绕到拐角卡�
 
 
 def waiting(order, text):
-    return PendingTranslation(order, replace(MESSAGE, text=text), (), TranslationProvider.OPENAI)
+    return PendingTranslation(order, replace(MESSAGE, text=text), (), OPENAI)
 
 
 def translated(order, text, translation):
@@ -56,7 +55,7 @@ class PanelStateTests(unittest.TestCase):
         self.state.observe_tab(TAB)
         self.state.add_live_result(replace(RESULT, message=replace(MESSAGE, origin=first)))
         self.state.set_pending_messages((PendingTranslation(2, replace(MESSAGE, origin=second), (),
-                                                             TranslationProvider.OPENAI),))
+                                                             OPENAI),))
         self.assertEqual([row.origin for row in self.state.visible_translations()], [first, second])
 
     def test_waiting_originals_do_not_displace_completed_translations(self):
@@ -184,10 +183,10 @@ class PanelStateTests(unittest.TestCase):
         self.state.complete_reply(self.state.reply_request(), TranslationResult("I'll kick."))
         for error in (QuotaExceeded("额度不足"), APIKeyRejected("密钥无效"), ModelUnavailable("模型不可用")):
             with self.subTest(error=error):
-                self.state.resume()
+                self.state.resume(OPENAI)
                 self.state.live_enabled = True
                 self.state.record_error(error)
-                self.assertFalse(self.state.live_policy().enabled)
+                self.assertFalse(self.state.live_policy().allows_channel("say"))
                 self.assertEqual(self.state.pause_reason, str(error))
                 self.assertEqual(self.state.copy_text, "I'll kick.")
                 self.assertEqual(len(self.state.visible_translations()), 1)
@@ -240,35 +239,30 @@ class PanelStateTests(unittest.TestCase):
         self.assertTrue(self.state.reply_is_previous)
         self.assertEqual(self.state.copy_text, "I'll kick.")
 
+    def jobs(self):
+        jobs = TranslationJobs(Mock(), Mock(), self.state, Mock(return_value=True), on_reply_completed=Mock(),
+                               usage=Mock())
+        self.addCleanup(jobs.shutdown)
+        jobs.executor.shutdown()
+        jobs.executor = Mock()
+        jobs.services[OPENAI] = Mock()
+        jobs.models = {"Current": ModelOption("gpt-6-luna", "Current")}
+        return jobs
+
     def test_reply_waits_for_live_result_to_check_for_pause(self):
         self.state.reply_draft = "我来打断。"
-        jobs = TranslationJobs.__new__(TranslationJobs)
-        jobs.state = self.state
-        jobs.service = Mock()
-        jobs.ready = Mock(return_value=True)
-        jobs.executor = Mock()
-        jobs.model_job = None
-        jobs.reply_job = None
-        jobs.pending_reply = None
-        jobs._hold = RateLimitHold()
-        live_job = Future()
-        live_job.set_exception(QuotaExceeded("额度不足"))
-        jobs.live_jobs = {live_job: (Mock(), Mock())}
-
-        jobs.queue_reply()
+        jobs = self.jobs()
+        self.assertTrue(jobs.queue_reply())
         jobs.executor.submit.assert_not_called()
+        self.state.record_error(QuotaExceeded("额度不足"))
+        jobs.start_pending_reply()
+        jobs.executor.submit.assert_not_called()
+        self.assertFalse(jobs.replying())
 
     def test_pending_reply_uses_style_at_submission(self):
         self.state.reply_draft = "我来打断。"
-        jobs = TranslationJobs.__new__(TranslationJobs)
-        jobs.state = self.state
-        jobs.service = Mock()
-        jobs.ready = Mock(return_value=True)
-        jobs.executor = Mock()
-        jobs.pending_reply = self.state.reply_request()
-        jobs.live_jobs = {}
-        jobs.reply_job = None
-        jobs._hold = RateLimitHold()
+        jobs = self.jobs()
+        jobs.queue_reply()
         self.state.settings = replace(self.state.settings, style_prompt="尽量简短")
 
         jobs.start_pending_reply()
@@ -277,27 +271,17 @@ class PanelStateTests(unittest.TestCase):
         self.assertEqual(request.text, "我来打断。")
 
     def test_old_model_error_does_not_remove_current_model(self):
-        jobs = TranslationJobs.__new__(TranslationJobs)
-        jobs.state = self.state
-        jobs.live = None
-        jobs.models = {
-            "Old": ModelOption("gpt-5-nano", "Old"),
-            "Current": ModelOption("gpt-6-luna", "Current"),
-        }
+        jobs = self.jobs()
+        jobs.models["Old"] = ModelOption("gpt-5-nano", "Old")
         job = Future()
         job.set_exception(ModelUnavailable("旧模型已不可用"))
 
-        jobs.get_result(job, model_id="gpt-5-nano")
-        self.assertIn("Current", jobs.models)
-        self.assertNotIn("Old", jobs.models)
+        jobs.get_result(job, OPENAI, jobs.services[OPENAI], model_id="gpt-5-nano", sent_at=0.0)
+        self.assertEqual(set(jobs.models), {"Current"})
         self.assertFalse(self.state.pause_reason)
 
     def test_refresh_reports_that_saved_model_is_missing(self):
-        jobs = TranslationJobs.__new__(TranslationJobs)
-        jobs.state = self.state
-        jobs.live = LiveTranslation()
-        jobs.apply_policy = Mock()
-
+        jobs = self.jobs()
         jobs.accept_models(Mock(base_url="", provider="OpenAI"), [ModelOption("gpt-5-nano", "GPT-5 nano")])
         self.assertIsInstance(self.state.pause_error, ModelUnavailable)
         self.assertIn("已保存", self.state.pause_reason)

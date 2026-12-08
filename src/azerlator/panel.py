@@ -16,7 +16,6 @@ from azerlator.game_paste import GameWindow
 from azerlator.history import HistoryRecorder, HistoryStore
 from azerlator.languages import TargetLanguage, UILanguage, ui_language_from
 from azerlator.mouse_process import MouseProcess
-from azerlator.openai_client import QuotaExceeded
 from azerlator.panel_channel_menu import ChannelMenu
 from azerlator.panel_chat_open import ChatOpening
 from azerlator.panel_header import Header
@@ -195,7 +194,7 @@ class Panel:
         self.live_page = LivePage(root, self.state, self._live_font(self.state.settings.live_text_size),
                                   self._live_font(LIVE_TEXT_SIZES[0]))
         self.header = Header(root, self.state, bind_drag=self.placement.bind_drag, show_view=self._show_view,
-                             toggle_live=self._toggle_live_from_header)
+                             toggle_live=self._toggle_live_from_header, running=self.jobs.running)
         root.bind("<Map>", self._sync_header)
         root.bind("<Configure>", self._sync_header)
         root.bind("<Unmap>", self._sync_header)
@@ -323,7 +322,7 @@ class Panel:
         self.jobs.apply_policy()
 
     def _toggle_live_from_header(self) -> None:
-        if self.state.live_enabled or self.jobs.can_start_live():
+        if self.jobs.running() or self.jobs.can_start_live():
             self._toggle_live()
         elif self.jobs.model_job is None:
             self._resume()
@@ -341,10 +340,10 @@ class Panel:
             self._on_show_request()
 
     def _limited(self) -> bool:
-        return self.state.limited and self.state.live_enabled
+        return self.state.live_enabled and self.state.provider in self.state.over_limit
 
     def _blocked(self) -> bool:
-        return bool(self.state.pause_reason) or (not self.jobs.ready() and self.jobs.model_job is None)
+        return bool(self.state.pause_reason) or (not self.jobs.ready() and not self.jobs.loading(self.state.provider))
 
     def _toggle_live(self) -> None:
         if self.state.live_enabled:
@@ -361,14 +360,8 @@ class Panel:
             self._open_usage()
         elif self.service.needs_setup():
             self._open_service()
-        elif self.state.uses_browser:
-            self.state.retry()
-            self.jobs.apply_policy()
-        elif self.jobs.ready() and isinstance(self.state.pause_error, QuotaExceeded):
-            self.state.resume()
-            self.jobs.apply_policy()
         else:
-            self.service.reload()
+            self.service.retry(self.state.provider)
         self._update_controls()
 
     def _tick(self) -> None:
@@ -398,7 +391,7 @@ class Panel:
         if self._block_reader is not None:
             self._watch_block(self._block_reader)
             reading_chat = self.placement.presence.state is Presence.SHOWN
-        if reading_chat and jobs.live is not None and (
+        if reading_chat and (
                 self.state.live_enabled or self.state.has_live_results or jobs.live_jobs):
             messages = self._source.read_available()
             self.channel_menu.discover_names(messages)
@@ -416,8 +409,7 @@ class Panel:
         self.chat_opening.collect()
         jobs.start_pending_reply()
         jobs.start_live_translations(self._capture_available)
-        pending = jobs.live.pending_items() if jobs.live is not None else ()
-        if self.state.set_pending_messages(pending) or tab_changed or result_changed:
+        if self.state.set_pending_messages(jobs.live.pending_items()) or tab_changed or result_changed:
             self.live_page.render(follow_latest=tab_changed)
         self._update_controls()
         self.live_page.update_scrollbar()
@@ -455,11 +447,11 @@ class Panel:
         paused = self.state.pause_reason
         ready = jobs.ready()
         replying = jobs.replying()
-        loading = jobs.model_job is not None
+        loading = jobs.loading(self.state.provider)
         busy = loading or replying
         unusable = not ready and not loading
         self.header.fit()
-        self.settings_page.update_controls(ready=ready)
+        self.settings_page.update_controls()
         self.reply_page.update_controls(ready=ready, busy=busy)
         limited = self._limited()
         browser_paused = isinstance(self.state.pause_error, BROWSER_PAUSES)
@@ -514,8 +506,8 @@ class Panel:
     def _unusable_status(self) -> str:
         if self.state.provider is None:
             return text.CHOOSE_SERVICE
-        if self.jobs.service is None:
-            return text.SERVICE_NOT_CONNECTED
+        if not self.jobs.connected(self.state.provider):
+            return self.jobs.model_error or text.SERVICE_NOT_CONNECTED
         return text.TYPED_MODEL_NOTE if self.jobs.typed_model else text.CHOOSE_MODEL
 
     def change_history(self, **changes) -> bool:

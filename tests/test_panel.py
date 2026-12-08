@@ -76,7 +76,7 @@ class PanelTests(PanelCase):
         self.assertTrue(self.panel._resume_button.winfo_manager())
 
     def test_failed_connection_offers_a_retry_that_loads_models_again(self):
-        self.panel.jobs.service = None
+        self.panel.jobs.connect(None)
         self.panel.jobs.models = {}
         self.panel._update_controls()
         self.assertEqual(self.panel._status.get(), "还没有连上翻译服务。")
