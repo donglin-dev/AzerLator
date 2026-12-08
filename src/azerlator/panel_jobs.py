@@ -89,6 +89,7 @@ class TranslationJobs:
         self.models: dict[str, ModelOption] = {}
         self.typed_model = False
         self.model_error = ""
+        self._asked_by_player = False
 
     def connected(self, provider: TranslationProvider) -> bool:
         return provider in self.services
@@ -177,8 +178,9 @@ class TranslationJobs:
     def clear_live(self) -> None:
         self.live.clear()
 
-    def request_models(self, base_url: str, new_key: str) -> None:
+    def request_models(self, base_url: str, new_key: str, *, by_player: bool = True) -> None:
         self.model_error = ""
+        self._asked_by_player = by_player
         self.state.dismissed.discard(OPENAI)
         self.model_job = self.executor.submit(self._load_models, base_url, new_key)
         self.apply_policy()
@@ -317,12 +319,14 @@ class TranslationJobs:
             logger.exception("Loading the models failed")
             self._fail_models(APIError(text.UNEXPECTED_ERROR))
         else:
-            self.accept_models(*result)
+            with self.settled_together():
+                self.accept_models(*result)
         self.apply_policy()
 
     def _fail_models(self, error: Exception) -> None:
         self.connect(None)
-        self.model_error = str(error)
+        if self._asked_by_player or OPENAI in self.state.services.used():
+            self.model_error = str(error)
         if isinstance(error, PAUSING_ERRORS):
             self.state.record_error(error, OPENAI)
 
@@ -349,7 +353,7 @@ class TranslationJobs:
         except (APIError, ValueError) as error:
             self._log_failure(error, sent_at, channel)
             if self.services.get(provider) is translator:
-                self._learn_from(error, provider, model_id, sent_at, wanted=wanted)
+                self._learn_from(error, provider, model_id, sent_at, live=channel is not None, wanted=wanted)
             return None
         except Exception:
             logger.exception("A translation task failed")
@@ -360,7 +364,7 @@ class TranslationJobs:
         return result
 
     def _learn_from(
-        self, error: Exception, provider: TranslationProvider, model_id: str, sent_at: float, *, wanted: bool,
+        self, error: Exception, provider: TranslationProvider, model_id: str, sent_at: float, *, live: bool, wanted: bool,
     ) -> None:
         if isinstance(error, RateLimited):
             self._hold.limit(error.retry_after, sent_at=sent_at)
@@ -369,7 +373,7 @@ class TranslationJobs:
             if model_id != self.state.settings.model_id:
                 return
         if wanted or isinstance(error, PAUSING_ERRORS):
-            self.state.record_error(error, provider)
+            self.state.record_error(error, provider if live or isinstance(error, PAUSING_ERRORS) else None)
             self.apply_policy()
 
     def _log_failure(self, error: Exception, sent_at: float | None, channel: str | None) -> None:

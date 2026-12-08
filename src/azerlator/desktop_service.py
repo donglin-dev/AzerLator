@@ -26,14 +26,15 @@ def service_status(view: ServiceView, *, refused: str, saved: bool, editing: boo
         return refused, True
     if view.busy:
         return text.SERVICE_LOADING, False
-    if view.error:
-        return view.error, True
     default = view.provider is TranslationProvider.OPENAI
-    if not editing or (view.ready if default else view.openai_usable):
-        return ((text.SERVICE_SAVED if default else text.SERVICE_SAVED_FOR_LATER) if saved else ""), False
-    if view.typed_model:
-        return text.SERVICE_TYPE_MODEL, False
-    return (text.SERVICE_CHOOSE_MODEL if view.models else ""), False
+    set_up = view.ready if default else view.openai_usable
+    if editing and view.openai_error:
+        return view.openai_error, True
+    if editing and not set_up and (view.typed_model or view.models):
+        return text.SERVICE_TYPE_MODEL if view.typed_model else text.SERVICE_CHOOSE_MODEL, False
+    if editing and set_up and saved:
+        return text.SERVICE_SAVED if default else text.SERVICE_SAVED_FOR_LATER, False
+    return view.error, bool(view.error)
 
 
 def choice_label(provider: TranslationProvider) -> str:
@@ -148,7 +149,9 @@ class ServiceSection:
         self._show_choice(view)
         if self._saving and not view.busy:
             self._saving = False
-            self._saved = not view.error
+            self._saved = not view.openai_error
+        elif previous is not None and view.error and view.error != previous.error:
+            self._saved = False
         self.key_hint.configure(text=text.KEY_SAVED_HINT if view.key_saved else text.KEY_MISSING_HINT)
         box = self.model
         box.configure(values=view.models, state=model_box_state(view))

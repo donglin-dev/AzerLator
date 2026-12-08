@@ -38,6 +38,7 @@ class ServiceView:
     error: str
     provider: TranslationProvider | None
     openai_usable: bool
+    openai_error: str = ""
 
 
 @dataclass(frozen=True)
@@ -69,6 +70,7 @@ class ServiceControl:
             error=jobs.model_error or self._stopped_reason(),
             provider=self._state.provider,
             openai_usable=self._openai_usable(),
+            openai_error=jobs.model_error or str(self._state.stops.get(TranslationProvider.OPENAI, "")),
         )
 
     def _stopped_reason(self) -> str:
@@ -86,6 +88,9 @@ class ServiceControl:
         return TranslationProvider.OPENAI in self._state.services.used() and self.needs_setup(TranslationProvider.OPENAI)
 
     def save(self, base_url: str, new_key: str) -> str:
+        return self._request_models(base_url, new_key, by_player=True)
+
+    def _request_models(self, base_url: str, new_key: str, *, by_player: bool) -> str:
         if self._jobs.model_job is not None:
             return ""
         new_key = new_key.strip()
@@ -95,7 +100,7 @@ class ServiceControl:
             return str(error)
         if address != self._state.settings.api_base_url and not new_key:
             return text.BASE_URL_NEEDS_KEY
-        self._jobs.request_models(address, new_key)
+        self._jobs.request_models(address, new_key, by_player=by_player)
         return ""
 
     def choose_service(self, provider: TranslationProvider) -> bool:
@@ -106,8 +111,7 @@ class ServiceControl:
                 if not self._saved.persist(translation_service=provider.value):
                     return False
                 self._jobs.drop_reply()
-                if TranslationProvider.OPENAI not in self._state.services.used():
-                    self._jobs.model_error = ""
+                self._forget_unused_model_error()
             self._open(provider)
         return True
 
@@ -121,8 +125,13 @@ class ServiceControl:
                 if not self._saved.persist(channel_services=tuple(
                         (channel, name, choice.value) for channel, name, choice in chosen)):
                     return False
+                self._forget_unused_model_error()
             self._open(provider or services.default)
         return True
+
+    def _forget_unused_model_error(self) -> None:
+        if TranslationProvider.OPENAI not in self._state.services.used():
+            self._jobs.model_error = ""
 
     def channel_rows(self) -> tuple[ChannelRow, ...]:
         services = self._state.services
@@ -163,7 +172,7 @@ class ServiceControl:
             self._load_saved_service()
 
     def _load_saved_service(self) -> None:
-        error = self.save(self._state.settings.api_base_url, "")
+        error = self._request_models(self._state.settings.api_base_url, "", by_player=False)
         if error:
             self._jobs.model_error = error
 

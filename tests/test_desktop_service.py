@@ -302,6 +302,20 @@ class ServiceChoiceTests(DesktopServiceCase):
         self.use(MICROSOFT, model=OFFICIAL[0], openai_usable=True)
         self.assertEqual(self.status(), "已保存，现在可以选用 OpenAI 或兼容接口。")
 
+    def test_a_refusal_by_microsoft_does_not_hide_that_the_key_was_saved(self):
+        reason = "微软翻译拒绝了请求，已暂停。过一会儿再试，或换一个翻译服务。"
+        self.use(MICROSOFT, ready=True, openai_usable=False, error=reason)
+        self.show()
+        self.assertEqual(self.status(), reason)
+        self.section.key_button.invoke()
+        self.section.save_button.invoke()
+        self.use(MICROSOFT, busy=False, models=OFFICIAL, key_saved=True)
+        self.assertEqual(self.status(), "请选择翻译模型。")
+        self.use(MICROSOFT, model=OFFICIAL[0], openai_usable=True)
+        self.assertEqual(self.status(), "已保存，现在可以选用 OpenAI 或兼容接口。")
+        self.use(MICROSOFT, error="另一个问题。")
+        self.assertEqual(self.status(), "另一个问题。")
+
     def test_setup_focus_opens_the_key_fields(self):
         self.use(MICROSOFT, openai_usable=False)
         self.service.openai_trouble = True
@@ -476,7 +490,8 @@ class ServiceSectionTests(DesktopServiceCase):
         self.type_into(self.section.base_url, "https://api.deepseek.com/v1")
         self.type_into(self.section.key, DEMO_KEY)
         self.section.save_button.invoke()
-        self.service.change(busy=False, error="请检查 api.deepseek.com 的 API Key 是否对应当前接口地址。")
+        reason = "请检查 api.deepseek.com 的 API Key 是否对应当前接口地址。"
+        self.service.change(busy=False, error=reason, openai_error=reason)
         self.section.refresh()
         self.assertEqual(self.status(), "请检查 api.deepseek.com 的 API Key 是否对应当前接口地址。")
         self.assertEqual(str(self.section.status.cget("fg")).upper(), ALERT)

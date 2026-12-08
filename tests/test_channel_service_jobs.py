@@ -242,6 +242,47 @@ class TroubleTests(ChannelServiceCase):
 
 
 class ConnectingTests(ChannelServiceCase):
+    def test_a_failed_load_is_forgotten_once_openai_is_not_used(self):
+        self.outcomes["models"] = httpx.ConnectError("offline")
+        self.start_mixed(MICROSOFT, channel_services=(("guild", "", "openai"),))
+        self.assertNotEqual(self.service.view().error, "")
+        self.service.choose_channel_service(GUILD, None)
+        self.assertEqual(self.service.view().error, "")
+
+    def test_a_load_left_behind_fails_silently_unless_the_player_asked_for_it(self):
+        for asked in (False, True):
+            with self.subTest(asked=asked):
+                self.gates.clear()
+                self.hold("models")
+                self.outcomes["models"] = httpx.ConnectError("offline")
+                self.start_mixed(MICROSOFT if asked else OPENAI, live=False, channel_services=())
+                if asked:
+                    self.service.save("", "")
+                self.service.choose_service(GOOGLE)
+                self.gates["models"].set()
+                self.run_until(lambda: self.jobs.model_job is None)
+                self.assertEqual(bool(self.service.view().error), asked)
+
+    def test_messages_that_wait_for_another_address_are_kept(self):
+        self.outcomes["models"] = httpx.ConnectError("offline")
+        self.start_mixed(live=False)
+        self.run_until(lambda: self.jobs.model_job is None)
+        self.hold("models")
+        self.assertEqual(self.service.save("https://example.test/v1", DEMO_KEY), "")
+        self.switch_on()
+        self.receive("Line 1")
+        self.gates["models"].set()
+        self.run_until(lambda: self.jobs.model_job is None)
+        self.assertEqual([item.message.text for item in self.jobs.live.pending_items()], ["Line 1"])
+
+    def test_a_failed_reply_is_forgotten_after_any_success(self):
+        self.start_mixed(MICROSOFT, channel_services=(("party", "", "openai"),))
+        self.outcomes["等我一下"] = 503
+        self.write_reply("等我一下")
+        self.run_until(lambda: self.state.error)
+        self.translated("Line 1")
+        self.assertEqual(self.state.error, "")
+
     def test_refreshing_models_lets_other_channels_run(self):
         self.start_mixed()
         self.hold("models")

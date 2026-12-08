@@ -7,6 +7,7 @@ from test_channel_service_jobs import NO_MODEL, QUOTA, ChannelServiceCase
 
 from azerlator.chat_source import ChatMessage
 from azerlator.panel_notices import StopAction, stop_notices
+from azerlator.panel_state import View
 
 ALL_MICROSOFT = (("trade", "", "microsoft"), ("channel", "World", "microsoft"))
 THREE = (("trade", "", "microsoft"), ("general", "", "google"))
@@ -188,6 +189,14 @@ class StopNoticeTests(ChannelServiceCase):
                 self.assertEqual(self.sent(), ["Refused"])
                 bring_back()
                 self.assertEqual(len(self.notices()), 1)
+
+    def test_the_reply_page_always_tells_why_the_default_stopped(self):
+        self.start_mixed(MICROSOFT, channel_services=(("guild", "", "openai"),), live_channels=("trade", "guild"))
+        self.refuse()
+        self.state.dismissed.add(MICROSOFT)
+        self.assertEqual(self.notices(), ())
+        self.state.change_view(View.REPLY)
+        self.assertEqual(len(self.notices()), 1)
 
     def test_a_stopped_default_without_channels_is_still_told(self):
         self.start_mixed(MICROSOFT, channel_services=(("guild", "", "openai"),), live_channels=("guild",))

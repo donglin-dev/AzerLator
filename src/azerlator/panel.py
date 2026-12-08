@@ -482,10 +482,10 @@ class Panel:
             status = notice.text
         elif incompatible:
             status = incompatible
-        elif self.state.error:
-            status = self.state.error
         elif notice is not None:
             status = notice.text
+        elif self.state.error:
+            status = self.state.error
         elif loading and self.state.view != View.LIVE:
             status = text.LOADING_MODELS
         elif replying and self.state.view != View.LIVE:
@@ -494,7 +494,7 @@ class Panel:
             status = self._notice[0]
         else:
             status = ""
-        alert = incompatible or self.state.error or (notice is not None and notice.alert)
+        alert = incompatible or (self.state.error if notice is None else notice.alert)
         self._status.set(status)
         self._status_label.configure(fg=NOTE if hinted or not alert else ALERT)
         self._paint_footer(self.state.view != View.LIVE or bool(status) or paused)

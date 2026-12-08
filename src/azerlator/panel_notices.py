@@ -6,7 +6,7 @@ from azerlator.channel_services import ChannelEntry
 from azerlator.openai_client import provider_label
 from azerlator.panel_jobs import TranslationJobs
 from azerlator.panel_service import ServiceControl
-from azerlator.panel_state import PanelState
+from azerlator.panel_state import PanelState, View
 from azerlator.panel_text import channel_label, text
 from azerlator.translation_provider import (
     BROWSER_PROVIDERS,
@@ -41,10 +41,11 @@ def stop_notices(state: PanelState, jobs: TranslationJobs, service: ServiceContr
     found = {provider: notice for provider in concerned
              if (notice := _whole_notice(provider, state, jobs, service, translates=provider in translating))}
     working = translating.keys() - found.keys()
+    dismissed = state.dismissed - ({state.provider} if state.view is View.REPLY else set())
     if working:
         found = {provider: replace(notice, dismissible=True) if provider not in translating
                  else replace(notice, dismissible=True, text=_part_text(notice, state, jobs, translating[provider]))
-                 for provider, notice in found.items() if provider not in state.dismissed}
+                 for provider, notice in found.items() if provider not in dismissed}
     notices = sorted(found.values(), key=lambda notice: notice.action is StopAction.USAGE)
     if len(notices) < 2:
         return tuple(notices)

@@ -215,6 +215,25 @@ class PanelBrowserTests(PanelCase):
             self.panel.header.live_switch.invoke()
             self.assertEqual((self.panel.state.live_enabled, self.usage_requests), (False, 0))
 
+    def test_the_text_and_the_buttons_belong_to_the_same_service(self):
+        self.show_wide()
+        self.use_microsoft_nearby()
+        self.start_live()
+        self.browser_statuses["Line 1"] = 503
+        self.add_messages(("A", "Line 1"))
+        self.wait_until(lambda: self.panel.state.error)
+        error = self.panel.state.error
+        with patch.object(self.panel.jobs.usage, "limit_reached", return_value=True):
+            self.settle(0.3)
+            self.assertIn("每日上限", self.status())
+            self.assertEqual(self.buttons(), ["在主窗口调整", "×"])
+            self.panel._dismiss_button.invoke()
+            self.assertEqual((self.status(), self.buttons()), (error, []))
+        self.settle(0.3)
+        self.panel.jobs.connect(None)
+        self.settle(0.2)
+        self.assertEqual((self.status(), self.buttons()), ("还没有连上翻译服务。用它翻译的频道已暂停。", ["重试", "×"]))
+
     def test_three_buttons_fit_the_narrowest_overlay(self):
         self.addCleanup(interface_text.use, UILanguage.ZH_HANS)
         for language in UILanguage:
