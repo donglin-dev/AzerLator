@@ -14,7 +14,6 @@ from test_usage import Calendar
 from test_usage_limit import OFFICIAL_USAGE, completed
 
 from azerlator.api_errors import BrowserRefused
-from azerlator.auth import APIKeyRequired
 from azerlator.chat_source import ChatMessage, ChatTab
 from azerlator.credentials import CredentialStore
 from azerlator.panel_jobs import BROWSER_INTERVAL, MAX_WORKERS, TranslationJobs
@@ -237,6 +236,81 @@ class ChoiceTests(BrowserServiceCase):
         self.assertTrue(self.state.live_enabled)
         self.receive("Pull now")
         self.run_until(lambda: self.rows() == [("微软译文", "Pull now")])
+
+
+class UsableKeyTests(BrowserServiceCase):
+    def usable(self):
+        return self.service.view().openai_usable
+
+    def start_saved(self, *, key=True, model=MODEL, provider=MICROSOFT):
+        self.credentials.path.unlink(missing_ok=True)
+        self.store.save(Settings(translation_service=provider.value if provider else "", model_id=model))
+        if key:
+            self.credentials.save(DEMO_KEY)
+        self.start()
+
+    def test_openai_is_usable_with_a_key_and_a_model(self):
+        for key, model in ((True, ""), (False, MODEL), (True, MODEL)):
+            with self.subTest(key=key, model=model):
+                self.start_saved(key=key, model=model)
+                self.assertIs(self.usable(), key and bool(model))
+        self.settle()
+        self.assertEqual(self.requests, [])
+        self.start_saved(key=False)
+        os.environ["OPENAI_API_KEY"] = DEMO_KEY
+        self.assertTrue(self.usable())
+        with patch("azerlator.panel_service.is_frozen", return_value=True):
+            self.assertFalse(self.usable())
+
+    def test_a_rejected_key_or_model_is_not_usable_until_it_is_saved_again(self):
+        for outcome in (401, httpx.Response(404, json={"error": {"code": "model_not_found"}})):
+            self.start_with(OPENAI)
+            self.outcomes["Trouble"] = outcome
+            self.receive("Trouble")
+            self.run_until(lambda: self.state.pause_error is not None)
+            self.assertFalse(self.usable())
+            self.assertIs(self.state.provider, OPENAI)
+            self.service.save("", DEMO_KEY)
+            self.run_until(lambda: self.jobs.model_job is None)
+            self.assertTrue(self.usable())
+
+    def test_being_offline_does_not_make_the_key_unusable(self):
+        self.outcomes["models"] = httpx.ConnectError("offline")
+        self.start_saved(provider=OPENAI)
+        self.run_until(lambda: self.jobs.model_job is None)
+        self.assertTrue(self.usable())
+
+    def test_openai_cannot_be_chosen_without_a_usable_key(self):
+        self.start_saved(key=False)
+        before = self.stored()
+        self.assertFalse(self.service.choose_service(OPENAI))
+        self.assertFalse(self.service.choose_channel_service(("guild", ""), OPENAI))
+        self.settle()
+        self.assertEqual((self.stored(), self.requests), (before, []))
+
+    def test_a_new_player_gets_openai_after_choosing_a_model(self):
+        for provider, expected in ((None, OPENAI), (MICROSOFT, MICROSOFT)):
+            with self.subTest(provider=provider):
+                self.start_saved(key=False, model="", provider=provider)
+                self.service.save("", DEMO_KEY)
+                self.run_until(lambda: self.jobs.model_job is None)
+                self.assertIs(self.state.provider, provider)
+                self.assertFalse(self.usable())
+                self.assertTrue(self.service.choose_model(self.service.view().models[0]))
+                self.assertTrue(self.usable())
+                self.assertIs(self.state.provider, expected)
+                self.assertEqual(self.stored().translation_service, expected.value)
+                self.assertTrue(self.jobs.ready())
+
+    def test_setup_is_needed_only_while_a_channel_uses_openai(self):
+        self.start_with(OPENAI)
+        self.assertFalse(self.service.openai_needs_setup())
+        self.outcomes["Trouble"] = 401
+        self.receive("Trouble")
+        self.run_until(lambda: self.state.pause_error is not None)
+        self.assertTrue(self.service.openai_needs_setup())
+        self.service.choose_service(MICROSOFT)
+        self.assertFalse(self.service.openai_needs_setup())
 
 
 class SendingTests(BrowserServiceCase):
@@ -465,34 +539,13 @@ class SwitchingTests(BrowserServiceCase):
         self.settle()
         self.assertFalse(self.state.live_enabled)
 
-    def test_openai_without_a_key_stops_with_the_reason_and_continues_once_set_up(self):
-        self.start()
-        self.service.choose_service(MICROSOFT)
-        self.switch_on()
-        self.service.choose_service(OPENAI)
-        self.run_until(lambda: self.state.pause_error is not None)
-        self.assertFalse(self.jobs.running())
-        self.assertIsInstance(self.state.pause_error, APIKeyRequired)
-        self.assertTrue(self.service.needs_setup())
-        self.receive("Line 1")
-        self.assertEqual(self.service.save(self.state.settings.api_base_url, DEMO_KEY), "")
-        self.run_until(lambda: self.jobs.model_job is None)
-        self.assertFalse(self.jobs.running())
-        self.assertTrue(self.service.choose_model(self.service.view().models[0]))
-        self.assertTrue(self.jobs.running())
-        self.receive()
-        self.receive("Line 2")
-        self.run_until(lambda: [original for _text, original in self.rows()] == ["Line 2"])
-        self.assertEqual(self.sent(), ["Line 2"])
-
     def test_leaving_openai_that_could_not_be_used_continues_with_the_next_service(self):
-        self.start()
-        self.service.choose_service(MICROSOFT)
-        self.switch_on()
+        self.start_with(MICROSOFT)
+        self.outcomes["models"] = 401
         self.service.choose_service(OPENAI)
         self.run_until(lambda: self.state.pause_error is not None)
         self.service.choose_service(GOOGLE)
-        self.assertTrue(self.state.live_enabled)
+        self.assertTrue(self.jobs.running())
         self.receive()
         self.receive("Line 1")
         self.run_until(lambda: self.rows() == [("谷歌译文", "Line 1")])
@@ -510,7 +563,8 @@ class SwitchingTests(BrowserServiceCase):
         self.assertEqual(self.service.view().error, "")
 
     def test_an_unusable_address_stops_with_the_reason(self):
-        self.store.save(Settings(translation_service="microsoft", api_base_url="ftp://example.test"))
+        self.store.save(Settings(translation_service="microsoft", api_base_url="ftp://example.test", model_id=MODEL))
+        self.credentials.save(DEMO_KEY)
         self.start()
         self.switch_on()
         self.service.choose_service(OPENAI)

@@ -20,15 +20,16 @@ INDICATOR_SPACE = 28
 MASK = "•"
 
 
-def service_status(view: ServiceView, *, refused: str, saved: bool) -> tuple[str, bool]:
+def service_status(view: ServiceView, *, refused: str, saved: bool, editing: bool) -> tuple[str, bool]:
     if refused:
         return refused, True
     if view.busy:
         return text.SERVICE_LOADING, False
     if view.error:
         return view.error, True
-    if view.ready:
-        return (text.SERVICE_SAVED if saved else ""), False
+    default = view.provider is TranslationProvider.OPENAI
+    if not editing or (view.ready if default else view.openai_usable):
+        return ((text.SERVICE_SAVED if default else text.SERVICE_SAVED_FOR_LATER) if saved else ""), False
     if view.typed_model:
         return text.SERVICE_TYPE_MODEL, False
     return (text.SERVICE_CHOOSE_MODEL if view.models else ""), False
@@ -62,6 +63,7 @@ class ServiceSection:
         self._refused = ""
         self._saving = False
         self._saved = False
+        self._key_opened = False
         px = kit.px
         frame = self.frame = tk.Frame(parent, bg=PARCHMENT)
         self.heading = kit.label(frame, text.SERVICE_HEADING, color=HEADING, face=(kit.kai, 13, "bold"))
@@ -78,6 +80,11 @@ class ServiceSection:
             choice.pack(anchor="w")
         self._choice_note = kit.note(frame, text.CHOICE_NOTE)
         self._choice_note.pack(fill="x", pady=(px(CHOICE_NOTE_GAP), 0))
+        buttons = self._buttons = tk.Frame(frame, bg=PARCHMENT)
+        buttons.pack(fill="x", pady=(px(BUTTON_GAP), 0))
+        self.channels_button = ttk.Button(buttons, text=text.SET_BY_CHANNEL, width=0)
+        self.channels_button.pack(side="left")
+        self.key_button = ttk.Button(buttons, width=0, command=self._toggle_key_fields)
         fields = self.openai_fields = tk.Frame(frame, bg=PARCHMENT)
         fields.columnconfigure(1, weight=1)
         kit.note(fields, text.SERVICE_NOTE).grid(row=2, column=0, columnspan=2, sticky="ew")
@@ -134,7 +141,7 @@ class ServiceSection:
         self._shown = view
         if previous is None or view.base_url != previous.base_url:
             self._address.set(view.base_url)
-        self._show_choice(view.provider)
+        self._show_choice(view)
         if self._saving and not view.busy:
             self._saving = False
             self._saved = not view.error
@@ -145,17 +152,36 @@ class ServiceSection:
         self.save_button.state(["disabled" if view.busy else "!disabled"])
         self._show_status(view)
 
-    def _show_choice(self, provider: TranslationProvider | None) -> None:
+    def _show_choice(self, view: ServiceView) -> None:
+        provider = view.provider
+        default = provider is TranslationProvider.OPENAI
         self._choice.set(provider.value if provider is not None else "")
+        self.choices[TranslationProvider.OPENAI].state(["!disabled" if default or view.openai_usable else "disabled"])
+        self.channels_button.state(["disabled" if provider is None else "!disabled"])
+        self.key_button.configure(text=text.CHANGE_KEY if view.openai_usable else text.ENTER_KEY)
+        if default:
+            self._key_opened = False
+            self.key_button.pack_forget()
+        else:
+            self.key_button.pack(side="left", padx=(self._kit.px(LABEL_GAP), 0))
         fields = self.openai_fields
-        wanted = provider is TranslationProvider.OPENAI
+        wanted = self._editing(view)
         if wanted == bool(fields.winfo_manager()):
             return
         if wanted:
-            fields.pack(fill="x", pady=(self._kit.px(FIELDS_GAP), 0), after=self._choice_note)
+            fields.pack(fill="x", pady=(self._kit.px(FIELDS_GAP), 0), after=self._buttons)
         else:
             fields.pack_forget()
         self._on_resize()
+
+    def _editing(self, view: ServiceView) -> bool:
+        return self._key_opened or view.provider is TranslationProvider.OPENAI
+
+    def _toggle_key_fields(self) -> None:
+        self._key_opened = not self._key_opened
+        self.refresh(redraw=True)
+        if self._key_opened:
+            self.key.focus_set()
 
     def _choose_service(self) -> None:
         self._saving = False
@@ -169,11 +195,14 @@ class ServiceSection:
         self._address.set(self._service.view().base_url)
         self._refused = ""
         self._saved = False
+        self._key_opened = False
         self.refresh(redraw=True)
 
     def focus_setup(self) -> None:
         view = self._service.view()
-        if view.provider is not TranslationProvider.OPENAI:
+        if view.provider is not None and self._service.openai_needs_setup() and not self._editing(view):
+            self._toggle_key_fields()
+        if not self._editing(view):
             self.choices[view.provider or TranslationProvider.MICROSOFT].focus_set()
         elif view.key_saved and model_box_state(view) != "disabled":
             self.model.focus_set()
@@ -181,7 +210,8 @@ class ServiceSection:
             self.key.focus_set()
 
     def _show_status(self, view: ServiceView) -> None:
-        shown, alert = service_status(view, refused=self._refused, saved=self._saved)
+        shown, alert = service_status(view, refused=self._refused, saved=self._saved,
+                                      editing=self._editing(view))
         status = self.status
         changed = shown != status.cget("text") or bool(shown) != bool(status.winfo_manager())
         status.configure(text=shown, fg=ALERT if alert else INK)

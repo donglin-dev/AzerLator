@@ -57,7 +57,8 @@ class StillController:
 class FakeService:
     def __init__(self):
         self.shown = ServiceView(base_url="", key_saved=False, models=(), model="", typed_model=False,
-                                 busy=False, ready=False, error="", provider=TranslationProvider.OPENAI)
+                                 busy=False, ready=False, error="", provider=TranslationProvider.OPENAI, openai_usable=True)
+        self.openai_trouble = False
         self.saves = []
         self.save_error = ""
         self.chosen = []
@@ -71,6 +72,9 @@ class FakeService:
 
     def view(self):
         return self.shown
+
+    def openai_needs_setup(self):
+        return self.openai_trouble
 
     def save(self, base_url, new_key):
         self.saves.append((base_url, new_key))
@@ -242,6 +246,68 @@ class ServiceChoiceTests(DesktopServiceCase):
         self.pump(0.05)
         self.assertIs(self.root.focus_get(), self.section.key)
 
+    def test_the_openai_choice_is_grey_until_it_is_usable(self):
+        self.use(MICROSOFT, openai_usable=False)
+        self.show()
+        choice = self.section.choices[OPENAI]
+        self.assertFalse(self.enabled(choice))
+        choice.invoke()
+        self.assertEqual(self.service.services, [])
+        self.use(MICROSOFT, openai_usable=True)
+        self.assertTrue(self.enabled(choice))
+        choice.invoke()
+        self.assertEqual(self.service.services, [OPENAI])
+        self.use(OPENAI, openai_usable=False)
+        self.assertTrue(self.enabled(choice))
+
+    def test_the_key_button_opens_and_closes_the_fields(self):
+        self.use(MICROSOFT, openai_usable=False)
+        self.show()
+        button, fields = self.section.key_button, self.section.openai_fields
+        self.assertEqual((button.cget("text"), fields.winfo_ismapped()), ("填写 API Key…", 0))
+        for shown in (True, False, True):
+            button.invoke()
+            self.pump(0.05)
+            self.assertEqual(bool(fields.winfo_ismapped()), shown)
+            self.assertEqual(self.window._top.winfo_height(), self.window._frame.winfo_reqheight())
+        self.assertLess(button.winfo_rooty(), self.section.key.winfo_rooty())
+        self.use(MICROSOFT, openai_usable=True)
+        self.assertEqual((button.cget("text"), fields.winfo_ismapped()), ("修改 API Key 或模型…", 1))
+        self.window.hide()
+        self.show()
+        self.assertFalse(fields.winfo_ismapped())
+        self.use(OPENAI)
+        self.assertEqual((button.winfo_ismapped(), fields.winfo_ismapped()), (0, 1))
+
+    def test_a_key_saved_beside_microsoft_says_what_comes_next(self):
+        self.use(MICROSOFT, ready=True, openai_usable=False)
+        self.show()
+        self.section.key_button.invoke()
+        self.section.save_button.invoke()
+        self.assertEqual(self.status(), "正在查询可用模型…")
+        self.use(MICROSOFT, busy=False, models=OFFICIAL, key_saved=True)
+        self.assertEqual(self.status(), "请选择翻译模型。")
+        self.use(MICROSOFT, model=OFFICIAL[0], openai_usable=True)
+        self.assertEqual(self.status(), "已保存，现在可以选用 OpenAI 或兼容接口。")
+
+    def test_setup_focus_opens_the_key_fields(self):
+        self.use(MICROSOFT, openai_usable=False)
+        self.service.openai_trouble = True
+        self.window.show_service()
+        self.pump(0.05)
+        self.assertTrue(self.section.openai_fields.winfo_ismapped())
+        self.assertIs(self.root.focus_get(), self.section.key)
+
+    def test_channels_button_needs_a_default(self):
+        self.use(None)
+        self.show()
+        button = self.section.channels_button
+        self.assertEqual(button.cget("text"), "按频道设置…")
+        self.assertFalse(self.enabled(button))
+        self.use(GOOGLE)
+        self.assertTrue(self.enabled(button))
+        self.assertLess(button.winfo_rootx(), self.section.key_button.winfo_rootx())
+
     def test_a_paused_browser_service_shows_the_reason(self):
         reason = "微软翻译拒绝了请求，已暂停。过一会儿再试，或换一个翻译服务。"
         self.use(MICROSOFT, ready=True, error=reason)
@@ -259,6 +325,16 @@ class ServiceChoiceTests(DesktopServiceCase):
                 self.root.update()
                 for choice in window.service_section.choices.values():
                     self.assertLessEqual(choice.winfo_reqwidth(), window._content_width)
+                section = window.service_section
+                for usable in (False, True):
+                    self.service.change(provider=MICROSOFT, openai_usable=usable)
+                    section.refresh()
+                    self.root.update()
+                    right = window._content.winfo_rootx() + window._content.winfo_width()
+                    for button in (section.channels_button, section.key_button):
+                        self.assertTrue(button.winfo_ismapped())
+                        self.assertLessEqual(button.winfo_reqwidth(), button.winfo_width())
+                        self.assertLessEqual(button.winfo_rootx() + button.winfo_width(), right)
 
 
 class ServiceSectionTests(DesktopServiceCase):

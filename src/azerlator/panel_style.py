@@ -7,8 +7,8 @@ class StyleControl:
     def __init__(self, saved: SavedSettings) -> None:
         self._saved = saved
 
-    def provider(self) -> TranslationProvider | None:
-        return self._saved.state.provider
+    def services(self) -> frozenset[TranslationProvider]:
+        return self._saved.state.services.used()
 
     def style(self) -> str:
         return self._saved.state.settings.style_prompt

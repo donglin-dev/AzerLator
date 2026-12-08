@@ -43,9 +43,9 @@ class FakeStyle:
         self.accept = True
         self.saves = []
         self.resets = 0
-        self.used = TranslationProvider.OPENAI
+        self.used = frozenset({TranslationProvider.OPENAI})
 
-    def provider(self):
+    def services(self):
         return self.used
 
     def style(self):

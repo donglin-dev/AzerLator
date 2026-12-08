@@ -53,28 +53,28 @@ class StyleSection:
         self.reset_button = ttk.Button(buttons, text=text.RESET_STYLE, width=0, command=self._reset)
         self.reset_button.pack(side="left", padx=(px(BUTTON_GAP), 0))
         self.status = kit.label(frame, wrap=kit.content_width)
-        self._follow_provider(style.provider())
+        self._follow_services(style.services())
 
     def reset(self) -> None:
         self._show_status("", alert=False)
         self.refresh()
 
     def refresh(self) -> None:
-        provider = self._style.provider()
-        if provider is self._provider:
+        services = self._style.services()
+        if services == self._services:
             return
         self._show_status("", alert=False)
-        self._follow_provider(provider)
+        self._follow_services(services)
         self._on_resize()
 
-    def _follow_provider(self, provider: TranslationProvider | None) -> None:
-        self._provider = provider
-        usable = provider is TranslationProvider.OPENAI
+    def _follow_services(self, services: frozenset[TranslationProvider]) -> None:
+        self._services = services
+        usable = TranslationProvider.OPENAI in services
         self.box.configure(state="normal" if usable else "disabled", fg=INK if usable else NOTE,
                            bg=FIELD if usable else FIELD_DISABLED)
         for button in (self.save_button, self.reset_button):
             button.state(["!disabled" if usable else "disabled"])
-        if provider in BROWSER_PROVIDERS:
+        if services & BROWSER_PROVIDERS:
             self._unsupported.pack(fill="x", pady=(0, self._kit.px(NOTE_GAP)), before=self.box)
         else:
             self._unsupported.pack_forget()

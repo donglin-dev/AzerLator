@@ -30,6 +30,7 @@ class ServiceView:
     ready: bool
     error: str
     provider: TranslationProvider | None
+    openai_usable: bool
 
 
 class ServiceControl:
@@ -51,9 +52,24 @@ class ServiceControl:
             typed_model=jobs.typed_model,
             busy=jobs.model_job is not None,
             ready=jobs.ready(),
-            error=jobs.model_error or self._state.pause_reason,
+            error=jobs.model_error or self._stopped_reason(),
             provider=self._state.provider,
+            openai_usable=self._openai_usable(),
         )
+
+    def _stopped_reason(self) -> str:
+        used = sorted(self._state.services.used(), key=lambda provider: (provider is not self._state.provider, provider))
+        return next((str(self._state.stops[provider]) for provider in used if provider in self._state.stops), "")
+
+    def _has_key(self) -> bool:
+        return self._credentials.saved() or (not is_frozen() and bool(os.getenv("OPENAI_API_KEY", "").strip()))
+
+    def _openai_usable(self) -> bool:
+        return (bool(self._state.settings.model_id) and self._has_key()
+                and not isinstance(self._state.stops.get(TranslationProvider.OPENAI), SETUP_ERRORS))
+
+    def openai_needs_setup(self) -> bool:
+        return TranslationProvider.OPENAI in self._state.services.used() and self.needs_setup(TranslationProvider.OPENAI)
 
     def save(self, base_url: str, new_key: str) -> str:
         if self._jobs.model_job is not None:
@@ -69,6 +85,8 @@ class ServiceControl:
         return ""
 
     def choose_service(self, provider: TranslationProvider) -> bool:
+        if provider is TranslationProvider.OPENAI and not self._openai_usable():
+            return provider is self._state.provider
         with self._jobs.settled_together():
             if provider is not self._state.provider:
                 if not self._saved.persist(translation_service=provider.value):
@@ -81,6 +99,8 @@ class ServiceControl:
 
     def choose_channel_service(self, entry: ChannelEntry, provider: TranslationProvider | None) -> bool:
         services = self._state.services
+        if provider is TranslationProvider.OPENAI and not self._openai_usable():
+            return provider is services.chosen_for(entry)
         with self._jobs.settled_together():
             if provider is not services.chosen_for(entry):
                 chosen = services.with_choice(entry, provider).chosen
@@ -105,10 +125,7 @@ class ServiceControl:
             self._load_saved_service()
 
     def _recognize_openai_player(self) -> None:
-        uses_openai = self._credentials.saved() or bool(self._state.settings.model_id) or (
-            not is_frozen() and bool(os.getenv("OPENAI_API_KEY", "").strip())
-        )
-        if not uses_openai:
+        if not self._has_key() and not self._state.settings.model_id:
             return
         choice = TranslationProvider.OPENAI.value
         if not (self._saved.intact and self._saved.persist(translation_service=choice)):
@@ -144,7 +161,8 @@ class ServiceControl:
         return self._use_model(model_id)
 
     def _use_model(self, model_id: str) -> bool:
-        if not self._saved.persist(model_id=model_id):
+        first = {"translation_service": TranslationProvider.OPENAI.value} if self._state.provider is None else {}
+        if not self._saved.persist(model_id=model_id, **first):
             return False
         self._jobs.model_error = ""
         if isinstance(self._state.stops.get(TranslationProvider.OPENAI), ModelUnavailable):

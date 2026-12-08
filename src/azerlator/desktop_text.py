@@ -298,6 +298,17 @@ SERVICE_SAVED = Text(
     "保存しました。オーバーレイはこの設定を使います。",
     "Saved. The overlay now uses these settings.",
 )
+SERVICE_SAVED_FOR_LATER = Text(
+    "已保存，现在可以选用 OpenAI 或兼容接口。",
+    "已儲存，現在可以選用 OpenAI 或相容介面。",
+    "保存しました。OpenAI または互換エンドポイントを選べるようになりました。",
+    "Saved. You can now choose OpenAI or a compatible endpoint.",
+)
+SET_BY_CHANNEL = Text("按频道设置…", "依頻道設定…", "チャンネルごとに設定…", "Set by channel…")
+ENTER_KEY = Text("填写 API Key…", "填寫 API Key…", "APIキーを入力…", "Enter API key…")
+CHANGE_KEY = Text(
+    "修改 API Key 或模型…", "修改 API Key 或模型…", "APIキーまたはモデルを変更…", "Change API key or model…",
+)
 SERVICE_CHOOSE_MODEL = Text(
     "请选择翻译模型。", "請選擇翻譯模型。", "翻訳モデルを選んでください。", "Choose a translation model.",
 )

@@ -87,10 +87,10 @@ class StyleSectionTests(DesktopSettingsCase):
         return [section.box.cget("state") == "normal", self.enabled(section.save_button),
                 self.enabled(section.reset_button)]
 
-    def use(self, provider):
-        self.style.used = provider
+    def use(self, *services):
+        self.style.used = frozenset(services)
         self.pump(0.3)
-        self.assertEqual(self.controls(), [provider is TranslationProvider.OPENAI] * 3)
+        self.assertEqual(self.controls(), [TranslationProvider.OPENAI in services] * 3)
 
     def test_style_is_greyed_out_for_browser_services(self):
         self.show()
@@ -99,14 +99,19 @@ class StyleSectionTests(DesktopSettingsCase):
         self.use(TranslationProvider.MICROSOFT)
         self.assertEqual(self.texts(), ["翻译风格", "微软和谷歌翻译不支持翻译风格"])
         self.assertEqual(self.status(), "")
-        self.use(None)
+        self.use()
         self.assertEqual(self.texts(), ["翻译风格"])
         self.use(TranslationProvider.OPENAI)
         self.assertEqual(self.texts(), ["翻译风格"])
         self.assertEqual(self.typed(), "还没保存的字")
 
+    def test_style_follows_the_services_in_use(self):
+        self.show()
+        self.use(TranslationProvider.MICROSOFT, TranslationProvider.OPENAI)
+        self.assertEqual(self.texts(), ["翻译风格", "微软和谷歌翻译不支持翻译风格"])
+
     def test_style_is_greyed_out_from_the_start(self):
-        self.style.used = None
+        self.style.used = frozenset()
         self.style.stored = "短句"
         shown = self.window_on(self.make_root(), style=self.style).style_section
         self.assertEqual((shown.box.cget("state"), shown.box.get("1.0", "end-1c")), ("disabled", "短句"))
