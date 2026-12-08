@@ -37,6 +37,7 @@ class GameGlossaryTests(unittest.TestCase):
             with self.subTest(text=text):
                 self.assertEqual(relevant(text), [])
         self.assertNotIn("HR", self.named("10g per hr farming"))
+        self.assertIn("HR", self.named("bag hr, rest ms>os"))
         self.assertNotIn("SS", self.named("sending an ss of my gear"))
         self.assertNotIn("pass", self.named("i pass by the bank"))
 

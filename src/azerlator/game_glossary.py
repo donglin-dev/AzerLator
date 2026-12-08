@@ -8,7 +8,7 @@ GLOSSARY = (
     (r"\bwipe\b|[团團][灭滅]", "wipe: the entire group dies in an encounter."),
     (r"\brez\b|[复復]活", "rez: resurrect another player."),
     (r"\bcc\b|控[场場]", "CC: crowd control that temporarily disables an enemy."),
-    (r"(?-i:\bHR\b)|\bhr'?e?d\b|\bis hr\b", "HR: hard reserved: already promised to someone, nobody else can roll on it. Not 'need' and not an hour."),
+    (r"(?-i:\bHR\b)|\bhr'?e?d\b|\bis hr\b|\bhr\b(?=.*\b(?:ms|os|sr|rest)\b)", "HR: hard reserved: already promised to someone, nobody else can roll on it. Not 'need' and not an hour."),
     (r"\b\d?x?sr\b(?! (?:gear|pots?|set)\b)", "SR: soft reserve, each player names items to roll on first. With gear or potions: shadow resistance."),
     (r"\bms ?(?:>|over|/) ?os\b", "MS>OS: players rolling for their main specialization get loot before those rolling for an off specialization."),
     (r"(?<![\w+])\+1\b(?=.*\b(?:loot|roll|ms|os|raid)\b)|\b(?:loot|roll|ms|os|raid)\b.*(?<![\w+])\+1\b", "+1: loot rule where players who already won an item roll after those who have not."),
