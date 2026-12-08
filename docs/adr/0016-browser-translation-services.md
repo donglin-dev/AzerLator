@@ -1,6 +1,6 @@
 # ADR 0016: Microsoft and Google translation without an API key
 
-**Status** Implemented on 2026-12-07. The user played with Microsoft for one or two hours and with Google for a while and noticed no refusal. Adds to [ADR 0002](0002-chatgpt-authorization-and-translation.md).
+**Status** Implemented on 2026-12-07. The user played with Microsoft for one or two hours and with Google for a while and noticed no refusal. Adds to [ADR 0002](0002-chatgpt-authorization-and-translation.md). [ADR 0019](0019-live-translation-speed-and-game-terms.md) spells out far more shorthand.
 
 ## Context
 
