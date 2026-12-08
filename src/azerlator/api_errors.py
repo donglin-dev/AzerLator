@@ -93,9 +93,9 @@ def raise_api_error(
     raise APIError(errors.REQUEST_FAILED.format(provider), **details)
 
 
-def sse_events(response: httpx.Response, provider: str) -> Iterator[dict]:
+def sse_events(lines: Iterator[str], provider: str) -> Iterator[dict]:
     data = []
-    for line in response.iter_lines():
+    for line in lines:
         if line.startswith("data:"):
             data.append(line[5:].removeprefix(" "))
         elif not line and data:

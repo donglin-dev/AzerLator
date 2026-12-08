@@ -3,6 +3,7 @@ from collections.abc import Callable, Iterator
 from concurrent.futures import Future, ThreadPoolExecutor
 from contextlib import contextmanager
 from dataclasses import dataclass, replace
+from threading import Event
 from time import monotonic
 
 import httpx
@@ -18,6 +19,7 @@ from azerlator.live_translation import (
     LiveTranslation,
     LiveTranslationResult,
     RateLimitHold,
+    SubmissionCancelled,
 )
 from azerlator.openai_client import (
     ModelListUnavailable,
@@ -54,6 +56,7 @@ class ReplyJob:
     provider: TranslationProvider
     translator: ChatTranslator
     sent_at: float
+    dropped: Event
 
 
 class TranslationJobs:
@@ -149,6 +152,7 @@ class TranslationJobs:
 
     def drop_reply(self) -> None:
         if self.reply_job is not None:
+            self.reply_job.dropped.set()
             self.reply_job.future.cancel()
         self.reply_job = None
         self.pending_reply = None
@@ -247,9 +251,15 @@ class TranslationJobs:
         if self.ready() and not self.state.pause_reason:
             request = replace(request, style_prompt=self.state.settings.style_prompt)
             translator = self.services[provider]
+            dropped = Event()
+
+            def before_submit() -> None:
+                if dropped.is_set():
+                    raise SubmissionCancelled
+
             self._note_start(provider)
-            self.reply_job = ReplyJob(self.executor.submit(translator.translate, request), request, provider,
-                                      translator, monotonic())
+            future = self.executor.submit(translator.translate, request, before_submit=before_submit)
+            self.reply_job = ReplyJob(future, request, provider, translator, monotonic(), dropped)
 
     def start_live_translations(self, capture_available: bool) -> None:
         if not self.state.live_enabled or not capture_available:

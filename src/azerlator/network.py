@@ -2,7 +2,8 @@ import socket
 
 import httpx
 
-from azerlator.browser_translation import MICROSOFT_URL
+from azerlator.browser_translation import GOOGLE_URL, MICROSOFT_URL
+from azerlator.reusing_transport import ReusingTransport
 
 ANY_IPV4_ADDRESS = "0.0.0.0"
 UNUSED_PUBLIC_ADDRESS = ("192.0.2.1", 443)
@@ -33,5 +34,7 @@ class IPv4FirstTransport(httpx.BaseTransport):
 
 
 def create_client() -> httpx.Client:
-    microsoft = f"https://{httpx.URL(MICROSOFT_URL).host}"
-    return httpx.Client(timeout=REQUEST_WAIT, trust_env=False, mounts={microsoft: IPv4FirstTransport()})
+    microsoft, google = (f"https://{httpx.URL(url).host}" for url in (MICROSOFT_URL, GOOGLE_URL))
+    return httpx.Client(timeout=REQUEST_WAIT, trust_env=False, transport=ReusingTransport(), mounts={
+        microsoft: IPv4FirstTransport(), google: httpx.HTTPTransport(trust_env=False),
+    })

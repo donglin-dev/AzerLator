@@ -1,7 +1,8 @@
 import os
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass
-from threading import RLock
+from threading import RLock, Thread
+from time import monotonic
 from urllib.parse import urlsplit
 
 import httpx
@@ -22,6 +23,7 @@ from azerlator.auth import APIError, validate_api_key
 from azerlator.credentials import CredentialStore
 from azerlator.diagnostics import register_secret
 from azerlator.error_text import text as errors
+from azerlator.reusing_transport import BEFORE_SUBMIT_EXTENSION
 from azerlator.runtime import is_frozen
 from azerlator.usage import Usage, usage_from
 
@@ -40,7 +42,8 @@ __all__ = [
 ]
 
 API_URL = "https://api.openai.com/v1"
-BEFORE_SUBMIT_EXTENSION = "azerlator.before_submit"
+ENDING_THREAD = "azerlator-ending"
+LONGEST_ENDING = 2.0
 LUNA_MODEL = "gpt-6-luna"
 MODEL_LABELS = {LUNA_MODEL: "GPT-6 Luna", "gpt-5-nano": "GPT-5 nano"}
 LOCAL_HOSTS = frozenset({"localhost", "127.0.0.1", "::1"})
@@ -210,7 +213,7 @@ class OpenAIClient:
 
     def _submit(
         self, url: str, payload: dict, api_key: str, before_submit: Callable[[], None] | None,
-        read: Callable[[httpx.Response], tuple[str, Usage | None]], *, refusable: bool = False,
+        read: Callable[[httpx.Response, Iterator[str]], tuple[str, Usage | None]], *, refusable: bool = False,
     ) -> str:
         request = self._http.build_request(
             "POST", url, headers={**_headers(api_key), "Accept": "text/event-stream"}, json=payload,
@@ -218,19 +221,22 @@ class OpenAIClient:
         if before_submit is not None:
             request.extensions[BEFORE_SUBMIT_EXTENSION] = before_submit
         response = self._http.send(request, stream=True, auth=None, follow_redirects=False)
+        lines = response.iter_lines()
         try:
             if refusable and response.status_code == BAD_REQUEST:
                 raise _UsageOptionRefused
             check_status(response, self.provider)
             usage = None
             try:
-                text, usage = read(response)
+                text, usage = read(response, lines)
             finally:
                 if self._on_usage is not None:
                     self._on_usage(usage)
-            return text
-        finally:
+            Thread(target=_read_ending, args=(response, lines), name=ENDING_THREAD, daemon=True).start()
+        except BaseException:
             response.close()
+            raise
+        return text
 
 
 class _UsageOptionRefused(Exception):
@@ -252,18 +258,30 @@ def _responses_payload(model_id: str, instructions: str, input_text: str, output
 
 
 def _verify_submission(request: httpx.Request) -> None:
-    before_submit = request.extensions.pop(BEFORE_SUBMIT_EXTENSION, None)
+    before_submit = request.extensions.get(BEFORE_SUBMIT_EXTENSION)
     if before_submit is not None:
         before_submit()
+
+
+def _read_ending(response: httpx.Response, lines: Iterator[str]) -> None:
+    give_up_at = monotonic() + LONGEST_ENDING
+    try:
+        for _line in lines:
+            if monotonic() >= give_up_at:
+                return
+    except (httpx.HTTPError, httpx.StreamError):
+        return
+    finally:
+        response.close()
 
 
 def _headers(api_key: str) -> dict[str, str]:
     return {"Authorization": f"Bearer {api_key}"}
 
 
-def _read_completed(response: httpx.Response) -> tuple[str, Usage | None]:
+def _read_completed(response: httpx.Response, lines: Iterator[str]) -> tuple[str, Usage | None]:
     request_id = response.headers.get("x-request-id")
-    for event in sse_events(response, OFFICIAL_PROVIDER):
+    for event in sse_events(lines, OFFICIAL_PROVIDER):
         match event.get("type"):
             case "response.completed":
                 completed = event.get("response")

@@ -9,7 +9,10 @@ from azerlator.chat_source import (
     ChatSnapshot,
     ChatTab,
 )
+from azerlator.live_translation import SubmissionCancelled
 from azerlator.panel_state import View
+from azerlator.reusing_transport import BEFORE_SUBMIT_EXTENSION
+from azerlator.translation_provider import TranslationProvider
 
 
 class PanelJobsTests(PanelCase):
@@ -242,6 +245,29 @@ class PromptDeliveryTests(PanelCase):
         self.settle(0.4)
         self.gates["我来打断。"].set()
         self.wait_until(lambda: self.panel.state.copy_text == "收到。")
+
+    def test_a_reply_is_not_sent_again_after_choosing_another_service(self):
+        gate = Event()
+        self.addCleanup(gate.set)
+        asked = []
+
+        def wait_for_the_gate(request):
+            asked.append(request)
+            gate.wait(5)
+            return httpx.Response(500)
+
+        self.outcomes["我来打断。"] = wait_for_the_gate
+        self.panel.header.tabs.select(1)
+        self.wait_until(lambda: self.panel.state.view == View.REPLY)
+        self.panel.reply_page.draft.insert("1.0", "我来打断。")
+        self.wait_until(lambda: self.panel.state.reply_draft == "我来打断。")
+        self.panel.reply_page.preview.invoke()
+        self.wait_until(lambda: asked)
+        check = asked[0].extensions[BEFORE_SUBMIT_EXTENSION]
+        check()
+        self.panel.service.choose_service(TranslationProvider.MICROSOFT)
+        with self.assertRaises(SubmissionCancelled):
+            check()
 
     def test_watching_continues_after_an_unexpected_error(self):
         self.hold("Line 1", "Line 2")

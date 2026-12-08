@@ -8,6 +8,7 @@ import httpx
 
 from azerlator import network
 from azerlator.network import IPv4FirstTransport, create_client
+from azerlator.reusing_transport import ReusingTransport
 
 
 class NamedAnswer(BaseHTTPRequestHandler):
@@ -78,18 +79,18 @@ class IPv4FirstTests(unittest.TestCase):
 
 
 class ClientTests(unittest.TestCase):
-    def test_only_microsoft_prefers_ipv4(self):
+    def test_each_company_has_its_own_way_to_connect(self):
         with create_client() as http:
             for address, expected in (
-                ("https://edge.microsoft.com/translate/translatetext", True),
-                ("https://translate.googleapis.com/translate_a/single", False),
-                ("https://api.openai.com/v1/models", False),
-                ("https://example.com/v1/models", False),
-                ("http://localhost:1234/v1/models", False),
+                ("https://edge.microsoft.com/translate/translatetext", IPv4FirstTransport),
+                ("https://translate.googleapis.com/translate_a/single", httpx.HTTPTransport),
+                ("https://api.openai.com/v1/models", ReusingTransport),
+                ("https://example.com/v1/models", ReusingTransport),
+                ("http://localhost:1234/v1/models", ReusingTransport),
             ):
                 with self.subTest(address=address):
                     transport = http._transport_for_url(httpx.URL(address))
-                    self.assertIs(isinstance(transport, IPv4FirstTransport), expected)
+                    self.assertIs(type(transport), expected)
             self.assertEqual(http.timeout, httpx.Timeout(15.0))
             self.assertFalse(http.trust_env)
 

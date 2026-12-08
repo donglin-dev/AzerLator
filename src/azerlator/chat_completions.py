@@ -1,3 +1,5 @@
+from collections.abc import Iterator
+
 import httpx
 
 from azerlator.api_errors import StreamInterrupted, raise_api_error, sse_events
@@ -20,10 +22,10 @@ def request_payload(model_id: str, instructions: str, input_text: str, *, includ
     return payload
 
 
-def read_reply(response: httpx.Response) -> tuple[str, Usage | None]:
+def read_reply(response: httpx.Response, lines: Iterator[str] | None = None) -> tuple[str, Usage | None]:
     provider = response.request.url.host
     request_id = response.headers.get("x-request-id")
-    events = sse_events(response, provider)
+    events = sse_events(response.iter_lines() if lines is None else lines, provider)
     parts = []
     usage = None
     for chunk in events:
