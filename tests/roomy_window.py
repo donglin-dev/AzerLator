@@ -3,7 +3,7 @@ from unittest.mock import patch
 from azerlator import desktop_window
 
 ROOMY_HEIGHT = 4000
-COMPACT_SCALE = 0.75
+COMPACT_SCALE = 0.6
 POINTS_PER_INCH = 72
 BASE_DPI = 96
 
