@@ -6,7 +6,7 @@ BEFORE_SUBMIT_EXTENSION = "azerlator.before_submit"
 IDLE_CONNECTION = 60.0
 STALE_CONNECTION_BREAKS_WITHIN = 2.0
 MAX_CONNECTIONS = 100
-MAX_IDLE_CONNECTIONS = 20
+MAX_IDLE_CONNECTIONS = 0
 NEW_CONNECTION_EVENT = "connection.connect_tcp.started"
 BROKEN_CONNECTION = (httpx.RemoteProtocolError, httpx.ReadError, httpx.WriteError)
 

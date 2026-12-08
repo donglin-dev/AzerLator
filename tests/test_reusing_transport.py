@@ -9,9 +9,8 @@ from time import monotonic, sleep
 
 import httpx
 
-from azerlator.live_translation import SubmissionCancelled
 from azerlator.openai_client import ENDING_THREAD, OpenAIClient, StreamInterrupted
-from azerlator.reusing_transport import IDLE_CONNECTION, ReusingTransport
+from azerlator.reusing_transport import ReusingTransport
 
 MODELS = json.dumps({"data": [{"id": "gpt-6-luna"}]}).encode()
 COMPLETED = json.dumps({"type": "response.completed", "response": {"status": "completed", "output": [{
@@ -30,6 +29,7 @@ class LocalService:
         self.connections = 0
         self.received = []
         self.sockets = []
+        self.unreachable = set()
         self.ending = Event()
         self.ending.set()
         self.break_after = None
@@ -46,6 +46,9 @@ class LocalService:
         self.listener.close()
         for connection in self.sockets:
             connection.close()
+
+    def change_network(self):
+        self.unreachable.update(self.sockets)
 
     def _accept(self):
         while True:
@@ -74,6 +77,8 @@ class LocalService:
             if match := re.fullmatch(rb"content-length: (\d+)\r\n", line, re.IGNORECASE):
                 length = int(match[1])
         stream.read(length)
+        if connection in self.unreachable:
+            return True
         path = request_line.split()[1].decode()
         self.received.append(path)
         if self.break_after is not None and len(self.received) > self.break_after:
@@ -127,23 +132,41 @@ class ReusingTransportTests(unittest.TestCase):
                 thread.join(5)
                 self.assertFalse(thread.is_alive())
 
-    def test_requests_in_a_row_share_one_connection(self):
+    def test_every_request_opens_a_new_connection(self):
+        for official in (True, False):
+            with self.subTest(official=official):
+                client = self.client(official=official)
+                before = self.service.connections
+                for _ in range(3):
+                    client.list_models()
+                    self.assertEqual(self.translate(client), "收到")
+                    self.finish_reading()
+                self.assertEqual(self.service.connections, before + 6)
+
+    def test_no_idle_connection_is_left(self):
         for official in (True, False):
             with self.subTest(official=official):
                 client = self.client(official=official)
                 client.list_models()
-                before = self.service.connections
-                for _ in range(5):
-                    self.assertEqual(self.translate(client), "收到")
-                    self.finish_reading()
-                self.assertEqual(self.service.connections, before)
+                self.assertEqual(self.http._transport._kept._pool.connections, [])
+                self.translate(client)
+                self.finish_reading()
+                self.assertEqual(self.http._transport._kept._pool.connections, [])
 
-    def test_an_idle_connection_is_kept_for_a_minute(self):
-        self.assertEqual(IDLE_CONNECTION, 60.0)
-        self.client().list_models()
-        pool = self.http._transport._kept._pool
-        self.assertEqual(pool._keepalive_expiry, IDLE_CONNECTION)
-        self.assertEqual(len(pool.connections), 1)
+    def test_a_network_change_neither_loses_nor_delays_the_next_request(self):
+        self.http.timeout = httpx.Timeout(5, read=1)
+        for official in (True, False):
+            client = self.client(official=official)
+            requests = (("models", client.list_models), ("translation", lambda client=client: self.translate(client)))
+            for name, send in requests:
+                with self.subTest(official=official, request=name):
+                    client.list_models()
+                    self.translate(client)
+                    self.finish_reading()
+                    self.service.change_network()
+                    asked = monotonic()
+                    self.assertTrue(send())
+                    self.assertLess(monotonic() - asked, 0.5)
 
     def test_a_slow_ending_does_not_delay_the_text(self):
         for official in (True, False):
@@ -175,28 +198,15 @@ class ReusingTransportTests(unittest.TestCase):
         self.finish_reading()
         self.assertLess(monotonic() - started, 1)
 
-    def test_a_closed_idle_connection_is_replaced_once(self):
+    def test_a_break_after_an_earlier_answer_is_not_sent_again(self):
         client = self.client()
         client.list_models()
         self.service.break_after = 1
-        self.assertEqual(self.translate(client), "收到")
-        self.assertEqual(self.service.received, ["/v1/models", "/v1/responses", "/v1/responses"])
-        self.assertEqual(self.service.connections, 2)
-
-    def test_a_second_break_is_reported(self):
-        client = self.client()
-        client.list_models()
-        self.service.break_after = 1
-        answer = self.service._answer
-
-        def keep_breaking(connection, stream):
-            self.service.break_after = 1
-            return answer(connection, stream)
-
-        self.service._answer = keep_breaking
+        checks = []
         with self.assertRaises(StreamInterrupted):
-            self.translate(client)
-        self.assertEqual(len(self.service.received), 3)
+            self.translate(client, lambda: checks.append(1))
+        self.assertEqual(self.service.received, ["/v1/models", "/v1/responses"])
+        self.assertEqual(len(checks), 1)
 
     def test_a_new_connection_that_breaks_is_not_tried_again(self):
         client = self.client(official=False)
@@ -247,22 +257,6 @@ class ReusingTransportTests(unittest.TestCase):
 
         with self.assertRaises(StreamInterrupted):
             self.translate(client, close_at_the_second)
-        self.assertEqual(self.service.received, ["/v1/models", "/v1/responses"])
-
-    def test_a_cancelled_message_is_not_sent_again(self):
-        client = self.client()
-        client.list_models()
-        self.service.break_after = 1
-        checks = []
-
-        def cancel_the_second():
-            checks.append(1)
-            if len(checks) == 2:
-                raise SubmissionCancelled
-
-        with self.assertRaises(SubmissionCancelled):
-            self.translate(client, cancel_the_second)
-        sleep(0.2)
         self.assertEqual(self.service.received, ["/v1/models", "/v1/responses"])
 
     def test_closing_the_program_does_not_send_again(self):

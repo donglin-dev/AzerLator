@@ -1,6 +1,6 @@
 # ADR 0002: OpenAI API key and translation requests
 
-**Status** Confirmed on 2026-11-23. In version 1, both manual and live translation use an OpenAI API key. On 2026-11-26, step 10 of version 2 added item 5, which supersedes item 2. Since 2026-12-07 an API key is no longer required: the player can choose Microsoft or Google instead, see [ADR 0016](0016-browser-translation-services.md). This ADR applies when OpenAI or a compatible endpoint is chosen. Connections, the one resend and the glossary are described in [ADR 0019](0019-live-translation-speed-and-game-terms.md).
+**Status** Confirmed on 2026-11-23. In version 1, both manual and live translation use an OpenAI API key. On 2026-11-26, step 10 of version 2 added item 5, which supersedes item 2. Since 2026-12-07 an API key is no longer required: the player can choose Microsoft or Google instead, see [ADR 0016](0016-browser-translation-services.md). This ADR applies when OpenAI or a compatible endpoint is chosen. Every request opens a new connection, and a broken connection never causes a resend. Both points and the glossary are described in [ADR 0019](0019-live-translation-speed-and-game-terms.md).
 
 ## Context
 
