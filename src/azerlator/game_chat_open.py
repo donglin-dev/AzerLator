@@ -90,14 +90,19 @@ def open_chat_in_game(game: GameWindow, clipboard: Clipboard, command: str, *, f
             return OpenOutcome.FOREGROUND_FAILED
         if not wait_for_state(game, window, InputState.CHAT_EMPTY, state_timeout):
             return OpenOutcome.CHAT_NOT_OPENED
-    with _borrowed(clipboard, command) as ready:
-        if not ready:
-            return OpenOutcome.CLIPBOARD_FAILED
-        if not press(game.press_paste):
-            return OpenOutcome.FOREGROUND_FAILED
-        if not wait_for_state(game, window, InputState.OPEN_COMMAND, state_timeout):
-            return OpenOutcome.PASTE_NOT_SEEN
-        return OpenOutcome.OPENED if press(game.press_enter) else OpenOutcome.FOREGROUND_FAILED
+    try:
+        kept = clipboard.read_text()
+    except ClipboardBusy:
+        return OpenOutcome.CLIPBOARD_FAILED
+    ready = clipboard.write_text(command) and _holds(clipboard, command)
+    pasted = ready and press(game.press_paste)
+    if pasted and not wait_for_state(game, window, InputState.OPEN_COMMAND, state_timeout):
+        return OpenOutcome.PASTE_NOT_SEEN
+    opened = pasted and press(game.press_enter)
+    _put_back(clipboard, command, kept)
+    if not ready:
+        return OpenOutcome.CLIPBOARD_FAILED
+    return OpenOutcome.OPENED if opened else OpenOutcome.FOREGROUND_FAILED
 
 
 def _keys_released(game: GameWindow, timeout: float) -> bool:
@@ -109,21 +114,13 @@ def _keys_released(game: GameWindow, timeout: float) -> bool:
     return True
 
 
-@contextmanager
-def _borrowed(clipboard: Clipboard, command: str) -> Iterator[bool]:
-    try:
-        kept = clipboard.read_text()
-    except ClipboardBusy:
-        yield False
+def _put_back(clipboard: Clipboard, command: str, kept: str | None) -> None:
+    if not _holds(clipboard, command):
         return
-    try:
-        yield clipboard.write_text(command) and _holds(clipboard, command)
-    finally:
-        if _holds(clipboard, command):
-            if kept is None:
-                clipboard.clear()
-            else:
-                clipboard.write_text(kept)
+    if kept is None:
+        clipboard.clear()
+    else:
+        clipboard.write_text(kept)
 
 
 def _holds(clipboard: Clipboard, command: str) -> bool:

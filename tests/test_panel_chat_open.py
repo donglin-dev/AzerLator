@@ -166,6 +166,12 @@ class ChatOpeningTests(MousePanelCase):
         self.click()
         self.wait_for_status(open_message(OpenOutcome.OTHER_INPUT))
 
+    def test_unseen_paste_says_that_the_old_clipboard_is_not_back(self):
+        self.turn_on()
+        self.game.states = [EMPTY]
+        self.click()
+        self.wait_for_status("没能把命令粘贴进游戏聊天框，剪贴板里原来的内容没有放回。请等游戏恢复后再重新复制")
+
     def test_unexpected_errors_are_reported_and_do_not_block_later_clicks(self):
         self.turn_on()
         with patch.object(self.game, "find", side_effect=RuntimeError), self.assertLogs("azerlator.panel", "ERROR"):

@@ -126,7 +126,29 @@ class OpenChatInGameTests(unittest.TestCase):
     def test_stops_when_paste_never_shows_up(self):
         self.assertIs(self.open([EMPTY]), OpenOutcome.PASTE_NOT_SEEN)
         self.assertEqual(self.game.presses, ["paste"])
-        self.assertEqual(self.clipboard.text, "English reply")
+
+    def test_a_frozen_game_can_only_paste_the_command_later(self):
+        for states in ([EMPTY], [EMPTY, TEXT], [EMPTY, NONE], [EMPTY, OTHER], [EMPTY, None]):
+            for kept in ("Old secret", None):
+                with self.subTest(states=states, kept=kept):
+                    self.assertIs(self.open(states, kept=kept), OpenOutcome.PASTE_NOT_SEEN)
+                    self.assertEqual(self.clipboard.text, COMMAND)
+
+    def test_a_second_click_while_the_game_is_frozen_does_not_bring_the_old_text_back(self):
+        self.open([EMPTY], kept="Old secret")
+        for states, outcome in (([EMPTY], OpenOutcome.PASTE_NOT_SEEN), ([EMPTY, READY], OpenOutcome.OPENED)):
+            self.game.states = states
+            self.assertIs(open_chat_in_game(self.game, self.clipboard, COMMAND + "x", state_timeout=0.05), outcome)
+            self.assertIn(self.clipboard.text, (COMMAND, COMMAND + "x"))
+
+    def test_an_error_while_waiting_for_the_paste_leaves_the_command(self):
+        with patch("azerlator.game_chat_open.wait_for_state", side_effect=OSError), self.assertRaises(OSError):
+            self.open([EMPTY])
+        self.assertEqual((self.game.presses, self.clipboard.text), (["paste"], COMMAND))
+
+    def test_text_copied_while_the_game_is_frozen_is_kept(self):
+        self.assertIs(self.open([EMPTY], copied="Copied just now"), OpenOutcome.PASTE_NOT_SEEN)
+        self.assertEqual(self.clipboard.text, "Copied just now")
 
     def test_does_not_press_enter_when_typed_text_got_into_the_command(self):
         self.assertIs(self.open([EMPTY, TEXT]), OpenOutcome.PASTE_NOT_SEEN)

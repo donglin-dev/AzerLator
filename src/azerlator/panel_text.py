@@ -286,10 +286,12 @@ OPEN_CLIPBOARD_FAILED = Text(
     "Another program is using the clipboard. The chat box was not opened",
 )
 OPEN_PASTE_NOT_SEEN = Text(
-    "没能把命令粘贴进游戏聊天框",
-    "無法把指令貼進遊戲聊天框",
-    "コマンドをゲームのチャット欄に貼り付けられませんでした",
-    "Could not paste the command into the game chat box",
+    "没能把命令粘贴进游戏聊天框，剪贴板里原来的内容没有放回。请等游戏恢复后再重新复制",
+    "無法把指令貼進遊戲聊天框，剪貼簿裡原來的內容沒有放回。請等遊戲恢復後再重新複製",
+    "コマンドをゲームのチャット欄に貼り付けられませんでした。クリップボードの元の内容は戻していません。"
+    "コピーし直すのは、ゲームが復帰してからにしてください",
+    "Could not paste the command into the game chat box. The old clipboard content was not put back. "
+    "Wait until the game responds before you copy it again",
 )
 
 LIVE_HEADING = Text("实时翻译", "即時翻譯", "リアルタイム翻訳", "Live translation")
